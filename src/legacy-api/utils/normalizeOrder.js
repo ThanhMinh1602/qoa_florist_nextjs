@@ -1,0 +1,116 @@
+const STATUS_VALUES = ['pending', 'arranging', 'ready', 'done', 'reviewed']
+const SHIPPING_VALUES = ['pending', 'booked', 'shipping', 'delivered']
+const PAYMENT_VALUES = ['unpaid', 'deposit', 'paid']
+
+export function fallbackInvoiceCode(id) {
+  const compact = String(id || '')
+    .replace(/-/g, '')
+    .toUpperCase()
+  return compact.slice(0, 8) || ''
+}
+
+export function parseFlexibleDate(value) {
+  if (!value) return null
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value
+  }
+
+  const raw = String(value).trim()
+  if (!raw) return null
+
+  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (iso) {
+    const date = new Date(`${iso[1]}-${iso[2]}-${iso[3]}T00:00:00+07:00`)
+    return Number.isNaN(date.getTime()) ? null : date
+  }
+
+  const dmy = raw.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/)
+  if (dmy) {
+    const day = Number(dmy[1])
+    const month = Number(dmy[2])
+    const year = Number(dmy[3])
+    const date = new Date(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T00:00:00+07:00`)
+    if (
+      date.getFullYear() === year &&
+      date.getMonth() === month - 1 &&
+      date.getDate() === day
+    ) {
+      return date
+    }
+  }
+
+  const parsed = new Date(raw)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+export function toIsoSafe(value) {
+  const date = parseFlexibleDate(value)
+  if (!date) return null
+  try {
+    return date.toISOString()
+  } catch {
+    return null
+  }
+}
+
+export function normalizeOrderItems(items) {
+  if (!Array.isArray(items)) return []
+  return items.map((item) => ({
+    productId: item?.productId || '',
+    productName: String(item?.productName || item?.name || '').trim() || 'Sản phẩm',
+    quantity: Math.max(1, Number(item?.quantity) || 1),
+    unitPrice: Math.max(0, Number(item?.unitPrice) || 0),
+    unitCost: Math.max(0, Number(item?.unitCost) || 0),
+    color: String(item?.color || '').trim(),
+    note: String(item?.note || '').trim(),
+  }))
+}
+
+function pickStatus(value, allowed, fallback) {
+  return allowed.includes(value) ? value : fallback
+}
+
+/** Chuẩn hóa đơn cũ → shape hiện tại, không làm vỡ khi thiếu field. */
+export function serializeOrder(doc) {
+  if (!doc || typeof doc !== 'object') return doc
+
+  const invoiceCode = String(doc.invoiceCode || fallbackInvoiceCode(doc.id) || '')
+    .trim()
+    .toUpperCase()
+  const customerName = String(doc.customerName || '').trim()
+
+  return {
+    ...doc,
+    invoiceCode,
+    customerName,
+    customerPhone: String(doc.customerPhone || '').trim(),
+    deliveryRecipientName: String(doc.deliveryRecipientName || customerName || '').trim(),
+    deliveryPhone: String(doc.deliveryPhone || doc.customerPhone || '').trim(),
+    deliveryAddress: String(doc.deliveryAddress || '').trim(),
+    deliveryDate: String(doc.deliveryDate || '').trim(),
+    deliveryTimeSlot: String(doc.deliveryTimeSlot || '').trim(),
+    deliveryNote: String(doc.deliveryNote || '').trim(),
+    note: String(doc.note || '').trim(),
+    items: normalizeOrderItems(doc.items),
+    orderDate: toIsoSafe(doc.orderDate || doc.createdAt),
+    shipDate:
+      toIsoSafe(doc.shipDate) ||
+      toIsoSafe(doc.deliveryDate) ||
+      toIsoSafe(doc.deliveryTimeSlot) ||
+      null,
+    createdAt: toIsoSafe(doc.createdAt),
+    status: pickStatus(doc.status, STATUS_VALUES, 'pending'),
+    shippingStatus: pickStatus(doc.shippingStatus, SHIPPING_VALUES, 'pending'),
+    paymentStatus: pickStatus(doc.paymentStatus, PAYMENT_VALUES, 'unpaid'),
+    addOnAmount: Math.max(0, Number(doc.addOnAmount) || 0),
+    productsTotal: Math.max(0, Number(doc.productsTotal) || 0),
+    subtotal: Math.max(0, Number(doc.subtotal) || 0),
+    deposit: Math.max(0, Number(doc.deposit) || 0),
+    shippingFee: Math.max(0, Number(doc.shippingFee) || 0),
+    actualShippingFee: Math.max(0, Number(doc.actualShippingFee) || 0),
+    incidentalAmount: Math.max(0, Number(doc.incidentalAmount) || 0),
+    codAmount: Math.max(0, Number(doc.codAmount) || 0),
+    paidAmount: Math.max(0, Number(doc.paidAmount) || 0),
+    monthEndChecked: Boolean(doc.monthEndChecked),
+  }
+}

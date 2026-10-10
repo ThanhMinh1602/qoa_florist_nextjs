@@ -1,0 +1,67 @@
+.particle-screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000000;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  height: 100svh;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.particle-screen__canvas {
+  position: fixed;
+  inset: 0;
+  display: block;
+}
+
+.particle-screen__canvas--bg {
+  z-index: 1;
+}
+
+.particle-screen__canvas--fg {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.particle-screen--preview {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.particle-screen--preview .particle-screen__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.particle-screen__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: rgba(0, 0, 0, 0.85);
+  color: rgba(255, 182, 193, 0.95);
+  font-size: clamp(1rem, 4vw, 1.5rem);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.6s ease;
+  border: none;
+  width: 100%;
+  font-family: inherit;
+}
+
+.particle-screen__overlay--hidden {
+  opacity: 0;
+  pointer-events: none;
+}

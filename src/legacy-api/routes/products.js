@@ -1,0 +1,597 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { Router } from 'express'
+import { requireAuth } from '../middleware/requireAuth.js'
+import { Product } from '../models/Product.js'
+import { Category } from '../models/Category.js'
+
+const router = Router()
+
+/** Chưa xóa mềm */
+const NOT_DELETED = { deletedAt: null }
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+
+function generateProductCode(length = 8) {
+  const bytes = randomBytes(length)
+  let code = ''
+  for (let i = 0; i < length; i += 1) {
+    code += CODE_CHARS[bytes[i] % CODE_CHARS.length]
+  }
+  return code
+}
+
+async function createUniqueProductCode() {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const code = generateProductCode(8)
+    const exists = await Product.exists({ code, ...NOT_DELETED })
+    if (!exists) return code
+  }
+  throw new Error('Không thể tạo mã sản phẩm.')
+}
+
+/** Convert tên SP → mã (bỏ dấu, chỉ A-Z0-9) */
+function codeFromProductName(name, { maxLength = 20 } = {}) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '')
+    .slice(0, maxLength)
+}
+
+async function createUniqueCodeFromName(name) {
+  const base = codeFromProductName(name)
+  if (!isValidProductCode(base)) {
+    return createUniqueProductCode()
+  }
+
+  if (!(await Product.exists({ code: base, ...NOT_DELETED }))) {
+    return base
+  }
+
+  for (let index = 2; index < 100; index += 1) {
+    const suffix = String(index)
+    const code = `${base.slice(0, Math.max(2, 20 - suffix.length))}${suffix}`
+    if (isValidProductCode(code) && !(await Product.exists({ code, ...NOT_DELETED }))) {
+      return code
+    }
+  }
+
+  return createUniqueProductCode()
+}
+
+function normalizeImages(images, { enforceMain = true } = {}) {
+  if (!Array.isArray(images)) return []
+
+  const normalized = images
+    .map((image) => ({
+      id: image.id || randomUUID(),
+      url: String(image.url || '').trim(),
+      publicId: String(image.publicId || '').trim(),
+      isMain: Boolean(image.isMain),
+    }))
+    .filter((image) => image.url)
+
+  if (normalized.length === 0) return []
+
+  if (!enforceMain) {
+    return normalized.map((image) => ({ ...image, isMain: false }))
+  }
+
+  const mainCount = normalized.filter((image) => image.isMain).length
+  if (mainCount === 0) {
+    normalized[0].isMain = true
+  } else if (mainCount > 1) {
+    let seen = false
+    for (const image of normalized) {
+      if (image.isMain && !seen) {
+        seen = true
+      } else {
+        image.isMain = false
+      }
+    }
+  }
+
+  return normalized
+}
+
+const MAX_IMAGES_PER_COLOR = 3
+const HEX_COLOR_RE = /^#([0-9A-F]{6}|[0-9A-F]{3})$/
+
+function normalizeHexColor(value) {
+  let hex = String(value || '').trim().toUpperCase()
+  if (!hex) return '#C4A484'
+  if (!hex.startsWith('#')) hex = `#${hex}`
+  if (/^#[0-9A-F]{3}$/.test(hex)) {
+    hex = `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+  }
+  return HEX_COLOR_RE.test(hex) ? hex : '#C4A484'
+}
+
+function flattenColorImages(colors = []) {
+  const images = []
+  colors.forEach((color, colorIndex) => {
+    ;(color.images || []).forEach((image, imageIndex) => {
+      images.push({
+        ...image,
+        isMain: colorIndex === 0 && imageIndex === 0,
+      })
+    })
+  })
+  return images
+}
+
+function colorsFromLegacyImages(images = []) {
+  if (!images.length) return []
+  const colors = []
+  for (let index = 0; index < images.length; index += MAX_IMAGES_PER_COLOR) {
+    const chunk = images.slice(index, index + MAX_IMAGES_PER_COLOR)
+    colors.push({
+      id: randomUUID(),
+      name: colors.length === 0 ? 'Mặc định' : `Màu ${colors.length + 1}`,
+      hex: '#C4A484',
+      images: chunk.map((image, imageIndex) => ({
+        ...image,
+        isMain: imageIndex === 0,
+      })),
+    })
+  }
+  return colors
+}
+
+function normalizeColors(colors, fallbackImages = []) {
+  let source = Array.isArray(colors) ? colors : []
+  if (source.length === 0) {
+    source = colorsFromLegacyImages(fallbackImages)
+  }
+
+  return source
+    .map((color, colorIndex) => {
+      const images = normalizeImages(color?.images, { enforceMain: false })
+        .slice(0, MAX_IMAGES_PER_COLOR)
+        .map((image, imageIndex) => ({
+          ...image,
+          isMain: imageIndex === 0,
+        }))
+      return {
+        id: color?.id || randomUUID(),
+        name:
+          String(color?.name || '').trim() ||
+          (colorIndex === 0 ? 'Mặc định' : `Màu ${colorIndex + 1}`),
+        hex: normalizeHexColor(color?.hex),
+        images,
+      }
+    })
+    .filter((color) => color.images.length > 0 || color.name || color.hex)
+}
+
+function suggestedListPrice(costPrice) {
+  return Math.round((Number(costPrice) || 0) * 1.7)
+}
+
+function normalizeCategoryIds(value) {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.map((item) => String(item || '').trim()).filter(Boolean))]
+}
+
+function normalizeProductCode(value) {
+  return String(value || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+}
+
+function isValidProductCode(code) {
+  return /^[A-Z0-9]{2,20}$/.test(code)
+}
+
+function normalizeProductBody(body = {}) {
+  const costPrice = Number(body.costPrice) || 0
+  const otherCost = Number(body.otherCost) || 0
+  const sellPrice = Number(body.sellPrice) || 0
+  const listPrice =
+    body.listPrice !== undefined && body.listPrice !== ''
+      ? Number(body.listPrice) || 0
+      : suggestedListPrice(costPrice)
+
+  const legacyImages = normalizeImages(body.images)
+  const colors = normalizeColors(body.colors, legacyImages)
+  const images = colors.length ? flattenColorImages(colors) : legacyImages
+
+  const payload = {
+    code: normalizeProductCode(body.code),
+    name: body.name?.trim() ?? '',
+    materials: body.materials?.trim() ?? '',
+    description: body.description?.trim() ?? '',
+    images,
+    colors,
+    costPrice,
+    makeMinutes: Number(body.makeMinutes) || 0,
+    listPrice,
+    sellPrice: sellPrice || listPrice,
+    otherCost,
+    soldCount: Math.max(0, Math.floor(Number(body.soldCount) || 0)),
+    stock: Number.isFinite(Number(body.stock)) ? Math.trunc(Number(body.stock)) : 0,
+    active: body.active !== false && body.active !== 'false',
+  }
+
+  if (body.categoryIds !== undefined) {
+    payload.categoryIds = normalizeCategoryIds(body.categoryIds)
+  }
+
+  return payload
+}
+
+async function loadCategoryMap(categoryIds = []) {
+  const ids = [...new Set(categoryIds.filter(Boolean))]
+  if (!ids.length) return new Map()
+  const categories = await Category.find({ id: { $in: ids } }).lean()
+  return new Map(categories.map((item) => [item.id, item]))
+}
+
+function attachCategories(product, categoryMap) {
+  const categoryIds = Array.isArray(product.categoryIds) ? product.categoryIds : []
+  const categories = categoryIds
+    .map((id) => categoryMap.get(id))
+    .filter(Boolean)
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      slug: item.slug,
+    }))
+  return { categoryIds, categories }
+}
+
+function resolveProductColors(product) {
+  const images = product.images || []
+  const colors =
+    Array.isArray(product.colors) && product.colors.length
+      ? product.colors
+      : colorsFromLegacyImages(images)
+  return { images, colors }
+}
+
+function serializeProduct(product, categoryMap = new Map()) {
+  const { images, colors } = resolveProductColors(product)
+  const { categoryIds, categories } = attachCategories(product, categoryMap)
+  return {
+    ...product,
+    images,
+    colors,
+    materials: product.materials || '',
+    description: product.description || '',
+    stock: product.stock ?? 0,
+    categoryIds,
+    categories,
+    mainImage: images.find((image) => image.isMain)?.url || images[0]?.url || '',
+    profit: (product.sellPrice || 0) - (product.costPrice || 0) - (product.otherCost || 0),
+    createdAt: product.createdAt?.toISOString?.() ?? product.createdAt,
+  }
+}
+
+/** Catalog công khai — không lộ giá cost */
+function serializePublicProduct(product, categoryMap = new Map()) {
+  const { images, colors } = resolveProductColors(product)
+  const price = product.sellPrice || product.listPrice || 0
+  const { categoryIds, categories } = attachCategories(product, categoryMap)
+  return {
+    id: product.id,
+    code: product.code,
+    name: product.name,
+    materials: product.materials || '',
+    description: product.description || '',
+    images,
+    colors,
+    mainImage: images.find((image) => image.isMain)?.url || images[0]?.url || '',
+    price,
+    listPrice: product.listPrice || price,
+    makeMinutes: product.makeMinutes || 0,
+    categoryIds,
+    categories,
+    soldCount: product.soldCount || 0,
+  }
+}
+
+router.get('/catalog', async (req, res, next) => {
+  try {
+    const { q, minPrice, maxPrice, sort, tag, category, categoryId } = req.query
+    const page = Math.max(1, Number(req.query.page) || 1)
+    const limit = Math.min(48, Math.max(1, Number(req.query.limit) || 12))
+    const filter = { active: true, ...NOT_DELETED }
+
+    const andClauses = []
+    if (q?.trim()) {
+      const keyword = q.trim()
+      andClauses.push({
+        $or: [
+          { name: new RegExp(keyword, 'i') },
+          { code: new RegExp(keyword, 'i') },
+          { description: new RegExp(keyword, 'i') },
+          { materials: new RegExp(keyword, 'i') },
+        ],
+      })
+    }
+    if (tag?.trim()) {
+      const tagKeyword = tag.trim()
+      andClauses.push({
+        $or: [
+          { name: new RegExp(tagKeyword, 'i') },
+          { description: new RegExp(tagKeyword, 'i') },
+          { materials: new RegExp(tagKeyword, 'i') },
+        ],
+      })
+    }
+
+    let resolvedCategoryId = String(categoryId || '').trim()
+    if (!resolvedCategoryId && category?.trim()) {
+      const found = await Category.findOne({
+        active: true,
+        $or: [{ slug: category.trim().toLowerCase() }, { id: category.trim() }],
+      }).lean()
+      if (found) resolvedCategoryId = found.id
+      else {
+        return res.json({
+          success: true,
+          data: [],
+          pagination: { page, limit, total: 0, hasMore: false, totalPages: 1 },
+        })
+      }
+    }
+    if (resolvedCategoryId) {
+      andClauses.push({ categoryIds: resolvedCategoryId })
+    }
+
+    if (andClauses.length === 1) {
+      Object.assign(filter, andClauses[0])
+    } else if (andClauses.length > 1) {
+      filter.$and = andClauses
+    }
+
+    const sellPrice = {}
+    if (minPrice !== undefined && minPrice !== '') {
+      sellPrice.$gte = Math.max(0, Number(minPrice) || 0)
+    }
+    if (maxPrice !== undefined && maxPrice !== '') {
+      sellPrice.$lte = Math.max(0, Number(maxPrice) || 0)
+    }
+    if (Object.keys(sellPrice).length > 0) {
+      filter.sellPrice = sellPrice
+    }
+
+    let sortSpec = { name: 1 }
+    if (sort === 'price_asc') sortSpec = { sellPrice: 1 }
+    if (sort === 'price_desc') sortSpec = { sellPrice: -1 }
+    if (sort === 'newest') sortSpec = { createdAt: -1 }
+    // Bán chạy trên web user: xếp theo doanh số (soldCount) giảm dần
+    if (sort === 'popular') sortSpec = { soldCount: -1, createdAt: -1 }
+
+    const [total, products] = await Promise.all([
+      Product.countDocuments(filter),
+      Product.find(filter)
+        .sort(sortSpec)
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+    ])
+
+    const categoryMap = await loadCategoryMap(products.flatMap((item) => item.categoryIds || []))
+    const hasMore = page * limit < total
+    res.json({
+      success: true,
+      data: products.map((product) => serializePublicProduct(product, categoryMap)),
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.get('/catalog/:id', async (req, res, next) => {
+  try {
+    const product = await Product.findOne({ id: req.params.id, active: true, ...NOT_DELETED }).lean()
+    if (!product) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm.' })
+    }
+    const categoryMap = await loadCategoryMap(product.categoryIds || [])
+    res.json({ success: true, data: serializePublicProduct(product, categoryMap) })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.use(requireAuth)
+
+router.get('/', async (req, res, next) => {
+  try {
+    const { active, q } = req.query
+    const filter = { ...NOT_DELETED }
+    if (active === 'true') filter.active = true
+    if (active === 'false') filter.active = false
+
+    if (q?.trim()) {
+      const keyword = q.trim()
+      filter.$or = [
+        { name: new RegExp(keyword, 'i') },
+        { code: new RegExp(keyword, 'i') },
+        { description: new RegExp(keyword, 'i') },
+        { materials: new RegExp(keyword, 'i') },
+      ]
+    }
+
+    const wantsPagination = req.query.page !== undefined || req.query.limit !== undefined
+
+    if (!wantsPagination) {
+      const products = await Product.find(filter).sort({ name: 1 }).lean()
+      const categoryMap = await loadCategoryMap(products.flatMap((item) => item.categoryIds || []))
+      const data = products.map((product) => serializeProduct(product, categoryMap))
+      return res.json({ success: true, data })
+    }
+
+    const page = Math.max(1, Number(req.query.page) || 1)
+    const limit = Math.min(2000, Math.max(1, Number(req.query.limit) || 25))
+
+    const [total, products] = await Promise.all([
+      Product.countDocuments(filter),
+      Product.find(filter)
+        .sort({ name: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+    ])
+
+    const categoryMap = await loadCategoryMap(products.flatMap((item) => item.categoryIds || []))
+    const data = products.map((product) => serializeProduct(product, categoryMap))
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+
+    res.json({
+      success: true,
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore: page * limit < total,
+        totalPages,
+      },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.get('/:id', async (req, res, next) => {
+  try {
+    const product = await Product.findOne({ id: req.params.id, ...NOT_DELETED }).lean()
+    if (!product) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm.' })
+    }
+    const categoryMap = await loadCategoryMap(product.categoryIds || [])
+    res.json({
+      success: true,
+      data: serializeProduct(product, categoryMap),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.post('/', async (req, res, next) => {
+  try {
+    const payload = normalizeProductBody(req.body)
+    if (!payload.name) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập tên sản phẩm.' })
+    }
+    if (payload.categoryIds === undefined) payload.categoryIds = []
+
+    if (!payload.code || !isValidProductCode(payload.code)) {
+      payload.code = await createUniqueCodeFromName(payload.name)
+    } else {
+      const exists = await Product.exists({ code: payload.code, ...NOT_DELETED })
+      if (exists) {
+        return res.status(409).json({ success: false, message: 'Mã sản phẩm đã tồn tại.' })
+      }
+    }
+
+    const product = await Product.create({
+      id: randomUUID(),
+      ...payload,
+      deletedAt: null,
+      createdAt: new Date(),
+    })
+    const lean = product.toObject()
+    const categoryMap = await loadCategoryMap(lean.categoryIds || [])
+    res.status(201).json({ success: true, data: serializeProduct(lean, categoryMap) })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.patch('/:id', async (req, res, next) => {
+  try {
+    const existing = await Product.findOne({ id: req.params.id, ...NOT_DELETED })
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm.' })
+    }
+
+    const payload = normalizeProductBody({
+      ...existing.toObject(),
+      ...req.body,
+    })
+    if (!payload.name) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập tên sản phẩm.' })
+    }
+
+    if (!payload.code || !isValidProductCode(payload.code)) {
+      payload.code = existing.code
+    } else if (payload.code !== existing.code) {
+      const exists = await Product.exists({
+        code: payload.code,
+        id: { $ne: existing.id },
+        ...NOT_DELETED,
+      })
+      if (exists) {
+        return res.status(409).json({ success: false, message: 'Mã sản phẩm đã tồn tại.' })
+      }
+    }
+
+    Object.assign(existing, payload)
+    await existing.save()
+    const lean = existing.toObject()
+    const categoryMap = await loadCategoryMap(lean.categoryIds || [])
+    res.json({ success: true, data: serializeProduct(lean, categoryMap) })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.post('/bulk-delete', async (req, res, next) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : [])
+      .map((id) => String(id || '').trim())
+      .filter(Boolean))]
+
+    if (ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Chưa chọn sản phẩm để xóa.' })
+    }
+
+    const result = await Product.updateMany(
+      { id: { $in: ids }, ...NOT_DELETED },
+      { $set: { deletedAt: new Date(), active: false } },
+    )
+
+    res.json({
+      success: true,
+      message: `Đã xóa ${result.modifiedCount || 0} sản phẩm.`,
+      data: { deletedCount: result.modifiedCount || 0 },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const product = await Product.findOneAndUpdate(
+      { id: req.params.id, ...NOT_DELETED },
+      { $set: { deletedAt: new Date(), active: false } },
+      { new: true },
+    )
+    if (!product) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm.' })
+    }
+
+    res.json({ success: true, data: product.toJSON() })
+  } catch (error) {
+    next(error)
+  }
+})
+
+export default router

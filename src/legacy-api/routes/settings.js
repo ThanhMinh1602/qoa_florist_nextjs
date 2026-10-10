@@ -1,0 +1,163 @@
+import { randomUUID } from 'node:crypto'
+import { Router } from 'express'
+import { requireAuth } from '../middleware/requireAuth.js'
+import { SiteSettings } from '../models/SiteSettings.js'
+import { deleteCloudinaryImage } from '../config/cloudinary.js'
+
+const router = Router()
+const LANDING_KEY = 'landing'
+
+const PRICE_TIER_IDS = ['under-100', '100-150', '150-200', 'over-200']
+
+const COPY_FIELDS = [
+  'heroTitle',
+  'heroSubtitle',
+  'heroCtaPrimary',
+  'heroCtaSecondary',
+  'priceTiersTitle',
+  'featuredTitle',
+  'customCardTitle',
+  'customCardEyebrow',
+  'customCardHeading',
+  'customCardBody',
+  'customCardCta',
+  'footerBrand',
+  'footerTagline',
+  'footerCopyright',
+  'footerEmail',
+  'footerZaloPhone',
+]
+
+function normalizeImages(images) {
+  if (!Array.isArray(images)) return []
+  return images
+    .map((image) => ({
+      id: image.id || randomUUID(),
+      url: String(image.url || '').trim(),
+      publicId: String(image.publicId || '').trim(),
+    }))
+    .filter((image) => image.url)
+}
+
+function normalizePriceTiers(tiers) {
+  const byId = new Map()
+  if (Array.isArray(tiers)) {
+    for (const tier of tiers) {
+      const id = String(tier?.id || '').trim()
+      if (!PRICE_TIER_IDS.includes(id)) continue
+      byId.set(id, {
+        id,
+        description: String(tier?.description || '').trim(),
+        images: normalizeImages(tier?.images),
+      })
+    }
+  }
+
+  return PRICE_TIER_IDS.map((id) => byId.get(id) || { id, description: '', images: [] })
+}
+
+function normalizeCopy(source = {}, fallback = {}) {
+  const next = {}
+  for (const key of COPY_FIELDS) {
+    const raw = source[key]
+    if (typeof raw === 'string') {
+      next[key] = raw.trim()
+    } else if (typeof fallback[key] === 'string') {
+      next[key] = fallback[key]
+    } else {
+      next[key] = ''
+    }
+  }
+  return next
+}
+
+function collectPublicIds(images = []) {
+  return [
+    ...new Set(
+      images
+        .map((image) => String(image?.publicId || '').trim())
+        .filter(Boolean),
+    ),
+  ]
+}
+
+function collectAllPublicIds(heroImages = [], priceTiers = []) {
+  const tierImages = (priceTiers || []).flatMap((tier) => tier.images || [])
+  return collectPublicIds([...heroImages, ...tierImages])
+}
+
+async function deleteRemovedImages(previousIds = [], nextIds = []) {
+  const nextSet = new Set(nextIds)
+  const removedIds = previousIds.filter((id) => !nextSet.has(id))
+  if (removedIds.length === 0) return
+  await Promise.allSettled(removedIds.map((publicId) => deleteCloudinaryImage(publicId)))
+}
+
+function serializeLanding(doc) {
+  return {
+    heroImages: doc.heroImages || [],
+    heroAutoPlayMs: doc.heroAutoPlayMs || 5000,
+    priceTiers: normalizePriceTiers(doc.priceTiers),
+    ...normalizeCopy(doc),
+  }
+}
+
+async function getOrCreateLandingSettings() {
+  let doc = await SiteSettings.findOne({ key: LANDING_KEY })
+  if (!doc) {
+    doc = await SiteSettings.create({
+      key: LANDING_KEY,
+      heroImages: [],
+      heroAutoPlayMs: 5000,
+      priceTiers: normalizePriceTiers([]),
+    })
+  }
+  return doc
+}
+
+router.get('/landing', async (_req, res, next) => {
+  try {
+    const doc = await getOrCreateLandingSettings()
+    res.json({
+      success: true,
+      data: serializeLanding(doc),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.put('/landing', requireAuth, async (req, res, next) => {
+  try {
+    const existing = await getOrCreateLandingSettings()
+    const heroImages = normalizeImages(req.body?.heroImages)
+    const priceTiers = Array.isArray(req.body?.priceTiers)
+      ? normalizePriceTiers(req.body.priceTiers)
+      : normalizePriceTiers(existing.priceTiers)
+    const autoPlay = Number(req.body?.heroAutoPlayMs)
+    const heroAutoPlayMs =
+      Number.isFinite(autoPlay) && autoPlay >= 2000 && autoPlay <= 30000 ? autoPlay : 5000
+
+    const copy = normalizeCopy(req.body, existing)
+
+    const previousIds = collectAllPublicIds(existing.heroImages, existing.priceTiers)
+    const nextIds = collectAllPublicIds(heroImages, priceTiers)
+
+    const doc = await SiteSettings.findOneAndUpdate(
+      { key: LANDING_KEY },
+      { $set: { heroImages, heroAutoPlayMs, priceTiers, ...copy } },
+      { new: true, upsert: true, setDefaultsOnInsert: true },
+    )
+
+    await deleteRemovedImages(previousIds, nextIds).catch(() => null)
+
+    res.json({
+      success: true,
+      data: serializeLanding(doc),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+export default router

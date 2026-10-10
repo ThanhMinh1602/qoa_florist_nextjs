@@ -1,0 +1,254 @@
+import mongoose from 'mongoose'
+import { serializeOrder } from '../utils/normalizeOrder.js'
+
+const orderItemSchema = new mongoose.Schema(
+  {
+    productId: { type: String, default: '' },
+    productName: { type: String, default: 'Sản phẩm', trim: true },
+    quantity: { type: Number, default: 1, min: 1 },
+    unitPrice: { type: Number, default: 0, min: 0 },
+    unitCost: { type: Number, default: 0, min: 0 },
+    /** Màu / biến thể (vd: hồng, 2 xanh 3 hồng) */
+    color: { type: String, default: '', trim: true },
+    note: { type: String, default: '', trim: true },
+  },
+  { _id: false },
+)
+
+const customerRequestSchema = new mongoose.Schema(
+  {
+    id: {
+      type: String,
+      required: true,
+      unique: true,
+      index: true,
+    },
+    invoiceCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+      uppercase: true,
+      trim: true,
+      default: undefined,
+    },
+    cardId: {
+      type: String,
+      default: '',
+      index: true,
+    },
+    topicId: {
+      type: String,
+      default: '',
+      index: true,
+    },
+    customerName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    customerPhone: {
+      type: String,
+      default: '',
+      trim: true,
+      index: true,
+    },
+    /** Nguồn đơn: shop | custom | admin | zalo */
+    source: {
+      type: String,
+      enum: ['shop', 'custom', 'admin', 'zalo'],
+      default: 'custom',
+      index: true,
+    },
+    /** ID người dùng Zalo (nếu có từ OA / Mini App) */
+    zaloUserId: {
+      type: String,
+      default: '',
+      trim: true,
+      index: true,
+    },
+    senderName: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    recipientName: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    message: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    note: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    deliveryRecipientName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    deliveryPhone: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    deliveryAddress: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    deliveryDate: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    /** Thời gian ship / người ship (free text, vd: "Minh ship") */
+    deliveryTimeSlot: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    deliveryNote: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    /** Ngày đặt hàng */
+    orderDate: {
+      type: Date,
+      default: Date.now,
+      index: true,
+    },
+    /** Ngày cần / ngày ship */
+    shipDate: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    items: {
+      type: [orderItemSchema],
+      default: [],
+    },
+    /** Tổng giá sản phẩm (sum dòng hàng) */
+    productsTotal: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    /** Thêm theo yêu cầu */
+    addOnAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    /** Tổng giá trị đơn = productsTotal + addOnAmount */
+    subtotal: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    /** Cọc + chuyển khoản */
+    deposit: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    /** Tiền ship báo khách */
+    shippingFee: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    /** Ship thực tế */
+    actualShippingFee: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    /** Tiền phát sinh / đền bù */
+    incidentalAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    /**
+     * COD = Tổng đơn + ship báo khách - cọc
+     */
+    codAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    paidAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['unpaid', 'deposit', 'paid'],
+      default: 'unpaid',
+      index: true,
+    },
+    paymentNote: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    shippingProvider: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    shippingTrackingCode: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    shippingStatus: {
+      type: String,
+      enum: ['pending', 'booked', 'shipping', 'delivered'],
+      default: 'pending',
+      index: true,
+    },
+    /** Check cuối tháng */
+    monthEndChecked: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    status: {
+      type: String,
+      enum: ['pending', 'arranging', 'ready', 'done', 'reviewed'],
+      default: 'pending',
+      index: true,
+    },
+    /** Google Calendar event id (sync lịch giao) */
+    googleCalendarEventId: {
+      type: String,
+      default: '',
+      trim: true,
+      index: true,
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now,
+      index: true,
+    },
+  },
+  {
+    versionKey: false,
+  },
+)
+
+customerRequestSchema.set('toJSON', {
+  transform(_doc, ret) {
+    return serializeOrder(ret)
+  },
+})
+
+export const CustomerRequest = mongoose.models.CustomerRequest || mongoose.model('CustomerRequest', customerRequestSchema)
