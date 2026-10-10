@@ -1,5 +1,6 @@
 import { formatMoney } from '../../../utils/money'
 import { calcOrderMoney } from '../../../utils/orderMoney'
+import { sumAddOnItems } from '../../../../lib/order-add-ons'
 import MoneyInput from './MoneyInput'
 
 const inputClass =
@@ -8,7 +9,7 @@ const inputClass =
 function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment = false }) {
   const money = calcOrderMoney({
     productsTotal,
-    addOnAmount: values.addOnAmount,
+    addOnAmount: sumAddOnItems(values.addOnItems),
     deposit: values.deposit,
     shippingFee: values.shippingFee,
     actualShippingFee: values.actualShippingFee,
@@ -32,16 +33,55 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
         </span>
       </div>
 
+      <div className="rounded-lg border border-outline-variant/25 p-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-on-surface">Yêu cầu thêm</span>
+          <button
+            type="button"
+            onClick={() => onChange('addOnItems', [...(values.addOnItems || []), { name: '', amount: '' }])}
+            className="rounded-md border border-outline-variant/40 px-2 py-1 text-xs font-medium text-primary hover:bg-surface-container-low"
+          >
+            + Thêm mục
+          </button>
+        </div>
+        {(values.addOnItems || []).length === 0 ? (
+          <p className="mt-2 text-xs text-on-surface-variant">Chưa có yêu cầu thêm.</p>
+        ) : (
+          <div className="mt-2 space-y-2">
+            {values.addOnItems.map((item, index) => (
+              <div key={index} className="flex items-center gap-1.5">
+                <input
+                  value={item.name}
+                  onChange={(event) => onChange('addOnItems', values.addOnItems.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))}
+                  placeholder="Tên yêu cầu (vd: thiệp viết tay)"
+                  aria-label={`Tên yêu cầu thêm ${index + 1}`}
+                  className={`${inputClass} min-w-0 flex-1`}
+                />
+                <MoneyInput
+                  value={item.amount}
+                  onChange={(amount) => onChange('addOnItems', values.addOnItems.map((entry, i) => i === index ? { ...entry, amount } : entry))}
+                  placeholder="Số tiền"
+                  aria-label={`Số tiền yêu cầu thêm ${index + 1}`}
+                  className={`${inputClass} w-28 shrink-0`}
+                />
+                <button
+                  type="button"
+                  onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))}
+                  aria-label={`Xóa yêu cầu thêm ${index + 1}`}
+                  className="shrink-0 rounded-md px-1.5 py-1 text-red-600 hover:bg-red-50"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="mt-2 text-right text-xs text-on-surface-variant">
+          Tổng yêu cầu thêm: <strong className="text-on-surface">{formatMoney(money.addOnAmount)}</strong>
+        </p>
+      </div>
+
       <div className="grid grid-cols-2 gap-2">
-        <label className="block">
-          <span className="mb-0.5 block text-[11px] text-on-surface-variant">Thêm y/c</span>
-          <MoneyInput
-            value={values.addOnAmount}
-            onChange={(next) => onChange('addOnAmount', next)}
-            placeholder="0"
-            className={inputClass}
-          />
-        </label>
         <label className="block">
           <span className="mb-0.5 block text-[11px] text-on-surface-variant">{readOnlyPayment ? 'Đã thu (sổ quỹ)' : 'Cọc / CK'}</span>
           <MoneyInput

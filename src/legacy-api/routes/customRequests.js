@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { normalizeAddOnItems, sumAddOnItems } from '../../lib/order-add-ons.js'
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { Card } from '../models/Card.js'
@@ -158,6 +159,7 @@ router.post('/', async (req, res, next) => {
       orderDate,
       shipDate,
       items,
+      addOnItems,
       addOnAmount,
       deposit,
       shippingFee,
@@ -246,6 +248,15 @@ router.post('/', async (req, res, next) => {
       })
     }
 
+    let normalizedAddOns = []
+    if (!isShopOrder && addOnItems !== undefined) {
+      try {
+        normalizedAddOns = normalizeAddOnItems(addOnItems)
+      } catch (error) {
+        return res.status(400).json({ success: false, message: error.message })
+      }
+    }
+
     const stockShortages = await getStockShortages(normalizedItems)
     if (stockShortages.length && req.body.confirmNegativeStock !== true) {
       return res.status(409).json({
@@ -265,7 +276,7 @@ router.post('/', async (req, res, next) => {
         })
       : calcOrderTotals({
           productsTotal,
-          addOnAmount,
+          addOnAmount: addOnItems !== undefined ? sumAddOnItems(normalizedAddOns) : addOnAmount,
           deposit,
           shippingFee,
           actualShippingFee,
@@ -321,6 +332,7 @@ router.post('/', async (req, res, next) => {
           items: normalizedItems,
           productsTotal: money.productsTotal,
           addOnAmount: money.addOnAmount,
+          addOnItems: normalizedAddOns,
           subtotal: money.subtotal,
           deposit: money.deposit,
           shippingFee: money.shippingFee,
@@ -755,6 +767,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       orderDate,
       shipDate,
       items,
+      addOnItems,
       addOnAmount,
       subtotal,
       deposit,
@@ -819,8 +832,21 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       existing.items = normalizeItems(items)
     }
 
+    let normalizedAddOns
+    if (addOnItems !== undefined) {
+      try {
+        normalizedAddOns = normalizeAddOnItems(addOnItems)
+      } catch (error) {
+        return res.status(400).json({ success: false, message: error.message })
+      }
+      existing.addOnItems = normalizedAddOns
+    } else if (addOnAmount !== undefined) {
+      existing.addOnItems = []
+    }
+
     const shouldRecalcMoney =
       items !== undefined ||
+      addOnItems !== undefined ||
       addOnAmount !== undefined ||
       deposit !== undefined ||
       shippingFee !== undefined ||
@@ -834,14 +860,16 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
         items !== undefined ? calcSubtotal(existing.items) : existing.productsTotal || calcSubtotal(existing.items || [])
       const money = calcOrderTotals({
         productsTotal,
-        addOnAmount: addOnAmount !== undefined ? addOnAmount : existing.addOnAmount,
+        addOnAmount: normalizedAddOns !== undefined
+          ? sumAddOnItems(normalizedAddOns)
+          : addOnAmount !== undefined ? addOnAmount : existing.addOnAmount,
         deposit: deposit !== undefined ? deposit : existing.deposit,
         shippingFee: shippingFee !== undefined ? shippingFee : existing.shippingFee,
         actualShippingFee:
           actualShippingFee !== undefined ? actualShippingFee : existing.actualShippingFee,
         incidentalAmount:
           incidentalAmount !== undefined ? incidentalAmount : existing.incidentalAmount,
-        codAmount: codAmount !== undefined ? codAmount : existing.codAmount,
+        codAmount: codAmount !== undefined ? codAmount : undefined,
       })
       existing.productsTotal = money.productsTotal
       existing.addOnAmount = money.addOnAmount

@@ -1,7 +1,7 @@
 import './globals.css'
 
 export const metadata = {
-  title: 'QOA Florist | Hoa tươi & thiệp số',
+  title: 'QOA Florist | Hoa handmade & thiệp số',
   description: 'Cửa hàng hoa QOA Florist',
   icons: { icon: '/logo.jpg' },
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent' },

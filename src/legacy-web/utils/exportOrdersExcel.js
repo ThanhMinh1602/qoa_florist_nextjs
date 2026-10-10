@@ -1,5 +1,4 @@
 import * as XLSX from 'xlsx'
-import { ORDER_STATUS_LABELS } from '../constants/orderStatus'
 import { SHIPPING_STATUS_LABELS } from '../constants/customRequestDefaults'
 import { getInvoiceCode } from './invoiceCode'
 import { calcOrderMoney } from './orderMoney'
@@ -30,7 +29,6 @@ const HEADERS = [
   'Mã vận đơn',
   'Check cuối tháng',
   'Đơn vị vận chuyển',
-  'Trạng thái làm hàng',
   'Trạng thái giao hàng',
   'Mã hóa đơn',
 ]
@@ -191,7 +189,6 @@ export function buildOrdersExportRows(orders = []) {
         isPrimary ? normalizeTrackingCode(order.shippingTrackingCode) : '',
         isPrimary ? (order.monthEndChecked ? 'Đã check' : '') : '',
         isPrimary ? order.shippingProvider || '' : '',
-        isPrimary ? statusLabel(ORDER_STATUS_LABELS, order.status) : '',
         isPrimary
           ? statusLabel(SHIPPING_STATUS_LABELS, order.shippingStatus || 'pending')
           : '',

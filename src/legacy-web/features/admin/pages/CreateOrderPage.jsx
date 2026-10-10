@@ -11,6 +11,7 @@ import {
 } from '../../../constants/customRequestDefaults'
 import { useIsLgUp } from '../../../hooks/useMediaQuery'
 import { calcOrderMoney } from '../../../utils/orderMoney'
+import { normalizeAddOnItems, sumAddOnItems } from '../../../../lib/order-add-ons'
 import { normalizeTrackingCode } from '../../../utils/trackingCode'
 import {
   OrderCustomerFields,
@@ -41,7 +42,7 @@ function CreateOrderPage() {
     () =>
       calcOrderMoney({
         productsTotal,
-        addOnAmount: money.addOnAmount,
+        addOnAmount: sumAddOnItems(money.addOnItems),
         deposit: money.deposit,
         shippingFee: money.shippingFee,
         actualShippingFee: money.actualShippingFee,
@@ -82,6 +83,7 @@ function CreateOrderPage() {
 
     setIsSubmitting(true)
     try {
+      const addOnItems = normalizeAddOnItems(money.addOnItems)
       const customerName = deliveryData.customerName.trim()
       const customerPhone = deliveryData.customerPhone.trim()
       const orderPayload = {
@@ -101,6 +103,7 @@ function CreateOrderPage() {
         shippingProvider: deliveryData.shippingProvider || '',
         shippingTrackingCode: normalizeTrackingCode(deliveryData.shippingTrackingCode),
         items,
+        addOnItems,
         addOnAmount: totals.addOnAmount,
         subtotal: totals.orderTotal,
         deposit: totals.deposit,

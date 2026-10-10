@@ -25,7 +25,7 @@ export const DEFAULT_DELIVERY_STEP = {
 }
 
 export const EMPTY_ORDER_MONEY = {
-  addOnAmount: '',
+  addOnItems: [],
   deposit: '',
   shippingFee: '30000',
   actualShippingFee: '',

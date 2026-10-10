@@ -7,62 +7,89 @@ import {
   isAdminSectionActive,
 } from '../constants/adminNavItems'
 
-function linkClass(isActive, nested = false) {
+function linkClass(isActive, nested = false, animatedCompact = false) {
   return [
-    'flex items-center gap-3 rounded-xl text-sm font-medium transition-colors',
+    'group relative flex items-center gap-3 rounded-xl text-sm font-medium transition-[background-color,color,box-shadow] duration-200',
     nested ? 'px-3 py-2.5' : 'px-4 py-3',
     isActive
-      ? 'bg-primary text-on-primary shadow-[0_8px_20px_rgba(74,48,32,0.16)]'
-      : 'text-on-surface-variant hover:bg-surface-container-low hover:text-primary',
+      ? animatedCompact ? 'text-on-primary' : 'bg-primary text-on-primary shadow-[0_8px_20px_rgba(74,48,32,0.16)]'
+      : animatedCompact ? 'text-on-surface-variant hover:text-primary' : 'text-on-surface-variant hover:bg-surface-container-low hover:text-primary',
   ].join(' ')
 }
 
-function NavItemLink({ item, nested = false, onNavigate }) {
+function insetBackgroundClass(compact, active, group = false) {
+  return [
+    'pointer-events-none absolute inset-y-0 z-0 transition-[left,width,background-color,box-shadow,border-radius] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+    compact
+      ? '-left-1.5 w-[3.25rem] rounded-tl-2xl rounded-bl-2xl rounded-br-2xl rounded-tr-md'
+      : 'left-0 w-full rounded-xl',
+    active
+      ? group ? 'bg-primary/10' : 'bg-primary shadow-[0_8px_20px_rgba(74,48,32,0.16)]'
+      : 'bg-transparent group-hover:bg-surface-container-low',
+  ].join(' ')
+}
+
+function animatedLabelClass(compact) {
+  return `min-w-0 truncate transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${compact ? '-translate-x-2 opacity-0' : 'translate-x-0 opacity-100 delay-100'}`
+}
+
+function NavItemLink({ item, nested = false, onNavigate, compact = false, animatedCompact = false }) {
   return (
     <NavLink
       to={item.to}
       end={Boolean(item.end)}
       onClick={onNavigate}
-      className={({ isActive }) => linkClass(isActive, nested)}
+      className={({ isActive }) => `${linkClass(isActive, nested, animatedCompact)} ${compact && !animatedCompact ? '!justify-center !gap-0 !px-2' : ''}`}
+      title={compact ? item.label : undefined}
+      aria-label={compact ? item.label : undefined}
     >
-      <MaterialIcon name={item.icon} className={nested ? 'text-[1.15rem]' : 'text-[1.25rem]'} />
-      <span className="truncate">{item.label}</span>
+      {({ isActive }) => <>
+        {animatedCompact ? <span aria-hidden="true" className={insetBackgroundClass(compact, isActive)} /> : null}
+        <MaterialIcon name={item.icon} className={`relative z-10 shrink-0 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 motion-reduce:transition-none ${animatedCompact && compact ? '-translate-x-[7px]' : 'translate-x-0'} ${nested ? 'text-[1.15rem]' : 'text-[1.25rem]'}`} />
+        {animatedCompact || !compact ? <span className={`relative z-10 ${animatedCompact ? animatedLabelClass(compact) : 'truncate'}`}>{item.label}</span> : null}
+      </>}
     </NavLink>
   )
 }
 
-function AccordionGroup({ section, open, onToggle, onNavigate }) {
+function AccordionGroup({ section, open, onToggle, onNavigate, compact = false, animatedCompact = false }) {
   const location = useLocation()
   const sectionActive = isAdminSectionActive(location.pathname, section)
+  const showActive = sectionActive && (compact || !open)
 
   return (
     <div className="space-y-1">
       <button
         type="button"
         onClick={onToggle}
-        aria-expanded={open}
+        aria-expanded={compact ? undefined : open}
         className={[
-          'flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition-colors',
-          sectionActive && !open
-            ? 'bg-primary/10 text-primary'
-            : 'text-on-surface hover:bg-surface-container-low hover:text-primary',
+          'group relative flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition-colors',
+          compact && !animatedCompact ? '!justify-center !gap-0 !px-2' : '',
+          showActive
+            ? animatedCompact ? 'text-primary' : 'bg-primary/10 text-primary'
+            : animatedCompact ? 'text-on-surface hover:text-primary' : 'text-on-surface hover:bg-surface-container-low hover:text-primary',
         ].join(' ')}
+        title={compact ? section.label : undefined}
+        aria-label={section.label}
       >
-        <MaterialIcon name={section.icon} className="text-[1.25rem]" />
-        <span className="min-w-0 flex-1 truncate">{section.label}</span>
-        <MaterialIcon
+        {animatedCompact ? <span aria-hidden="true" className={insetBackgroundClass(compact, showActive, true)} /> : null}
+        <MaterialIcon name={section.icon} className={`relative z-10 shrink-0 text-[1.25rem] transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 motion-reduce:transition-none ${animatedCompact && compact ? '-translate-x-[7px]' : 'translate-x-0'}`} />
+        {animatedCompact || !compact ? <span className={`relative z-10 flex-1 ${animatedCompact ? animatedLabelClass(compact) : 'min-w-0 truncate'}`}>{section.label}</span> : null}
+        {animatedCompact || !compact ? <MaterialIcon
           name="expand_more"
           className={[
-            'text-[1.25rem] text-outline transition-transform duration-200',
-            open ? 'rotate-180' : '',
+            'relative z-10 shrink-0 text-[1.25rem] text-outline transition-[opacity,transform] duration-300',
+            open && !compact ? 'rotate-180' : '',
+            compact ? 'opacity-0' : 'opacity-100 delay-100',
           ].join(' ')}
-        />
+        /> : null}
       </button>
 
-      <div
+      {animatedCompact || !compact ? <div
         className={[
-          'grid transition-[grid-template-rows] duration-200 ease-out',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+          'grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none',
+          open && !compact ? 'grid-rows-[1fr] opacity-100 delay-100' : 'grid-rows-[0fr] opacity-0',
         ].join(' ')}
       >
         <div className="overflow-hidden">
@@ -72,24 +99,26 @@ function AccordionGroup({ section, open, onToggle, onNavigate }) {
             ))}
           </div>
         </div>
-      </div>
+      </div> : null}
     </div>
   )
 }
 
-function LinkSection({ section, onNavigate }) {
+function LinkSection({ section, onNavigate, compact = false, animatedCompact = false }) {
   return (
     <div className="space-y-1.5">
-      <p className="px-4 text-[10px] font-semibold tracking-[0.14em] text-outline uppercase">
-        {section.label}
-      </p>
-      <NavItemLink item={section.item} onNavigate={onNavigate} />
+      {animatedCompact ? (
+        <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${compact ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100 delay-100'}`}>
+          <p className="overflow-hidden px-4 text-[10px] font-semibold tracking-[0.14em] text-outline uppercase">{section.label}</p>
+        </div>
+      ) : !compact ? <p className="px-4 text-[10px] font-semibold tracking-[0.14em] text-outline uppercase">{section.label}</p> : null}
+      <NavItemLink item={section.item} onNavigate={onNavigate} compact={compact} animatedCompact={animatedCompact} />
     </div>
   )
 }
 
 /** Menu sidebar/drawer dạng nhóm accordion */
-function AdminNavMenu({ onNavigate, className = '', sections = ADMIN_SIDEBAR_SECTIONS }) {
+function AdminNavMenu({ onNavigate, className = '', sections = ADMIN_SIDEBAR_SECTIONS, compact = false, animatedCompact = false }) {
   const location = useLocation()
   const [openIds, setOpenIds] = useState(() =>
     sections
@@ -121,11 +150,11 @@ function AdminNavMenu({ onNavigate, className = '', sections = ADMIN_SIDEBAR_SEC
   return (
     <nav
       data-scroll-lock-scrollable
-      className={['flex flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4', className].join(' ')}
+      className={['flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-color:theme(colors.stone.300)_transparent] [scrollbar-width:thin]', animatedCompact ? 'gap-3 p-4' : compact ? 'gap-1 p-2' : 'gap-3 p-4', className].join(' ')}
     >
       {sections.map((section) => {
         if (section.type === 'link') {
-          return <LinkSection key={section.id} section={section} onNavigate={onNavigate} />
+          return <LinkSection key={section.id} section={section} onNavigate={onNavigate} compact={compact} animatedCompact={animatedCompact} />
         }
 
         return (
@@ -135,6 +164,8 @@ function AdminNavMenu({ onNavigate, className = '', sections = ADMIN_SIDEBAR_SEC
             open={openIds.includes(section.id)}
             onToggle={() => toggleGroup(section.id)}
             onNavigate={onNavigate}
+            compact={compact}
+            animatedCompact={animatedCompact}
           />
         )
       })}

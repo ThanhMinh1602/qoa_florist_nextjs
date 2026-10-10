@@ -145,6 +145,14 @@ const customerRequestSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    addOnItems: {
+      type: [{
+        name: { type: String, required: true, trim: true },
+        amount: { type: Number, required: true, min: 0 },
+        _id: false,
+      }],
+      default: [],
+    },
     /** Tổng giá trị đơn = productsTotal + addOnAmount */
     subtotal: {
       type: Number,

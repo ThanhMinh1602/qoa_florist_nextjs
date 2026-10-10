@@ -3,7 +3,6 @@ import {
   PAYMENT_STATUS_OPTIONS,
   SHIPPING_STATUS_OPTIONS,
 } from '../../../constants/customRequestDefaults'
-import { ORDER_STATUS_OPTIONS } from '../../../constants/orderStatus'
 import {
   ORDER_DATE_FIELD_OPTIONS,
   ORDER_DATE_PRESETS,
@@ -173,21 +172,7 @@ function OrderFilters({
 
             <div className="min-w-0 border-t border-outline-variant/20 pt-3 lg:border-t-0 lg:pl-3 lg:pt-0">
               <h4 className={headingClass}>Trạng thái</h4>
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <FilterField label="Làm hàng">
-                  <select
-                    value={filters.status}
-                    onChange={(event) => onChange({ status: event.target.value })}
-                    className={controlClass}
-                  >
-                    <option value="">Tất cả</option>
-                    {ORDER_STATUS_OPTIONS.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                </FilterField>
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <FilterField label="Giao hàng">
                   <select
                     value={filters.shippingStatus}

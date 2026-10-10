@@ -1,6 +1,6 @@
 /** Copy mặc định trang chủ — dùng khi Settings chưa set */
 export const LANDING_COPY_DEFAULTS = {
-  heroTitle: 'Hoa tươi chọn tay.\nThiệp số gắn QR.',
+  heroTitle: 'Hoa handmade chọn tay.\nThiệp số gắn QR.',
   heroSubtitle:
     'Trải nghiệm tặng hoa hoàn toàn mới với thông điệp cá nhân hóa được mã hóa qua QR code, mang đến bất ngờ tinh tế cho người nhận.',
   heroCtaPrimary: 'Khám phá bộ sưu tập',
@@ -13,7 +13,7 @@ export const LANDING_COPY_DEFAULTS = {
   customCardBody: 'Gắn thiệp số vào bó hoa — người nhận chỉ cần một lần quét.',
   customCardCta: 'Tạo thiệp ngay',
   footerBrand: 'QOA Florist',
-  footerTagline: 'Hoa tươi chọn tay · Thiệp số gắn QR · Giao tận nơi',
+  footerTagline: 'Hoa handmade chọn tay · Thiệp số gắn QR · Giao tận nơi',
   footerCopyright: 'Đánh thức vẻ đẹp tự nhiên.',
   footerEmail: 'hello@qoaflorist.com',
   footerZaloPhone: '',

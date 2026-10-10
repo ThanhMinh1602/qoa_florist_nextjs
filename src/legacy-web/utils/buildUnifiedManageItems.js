@@ -3,6 +3,7 @@ import { getInvoiceCode } from './invoiceCode'
 import { normalizeOrderItems, summarizeItems, toDateInputValue } from './money'
 import { calcOrderMoney } from './orderMoney'
 import { normalizeTrackingCode } from './trackingCode'
+import { editableAddOnItems } from '../../lib/order-add-ons'
 
 function safeTime(value) {
   const time = new Date(value).getTime()
@@ -39,7 +40,7 @@ export function buildUnifiedManageItems(orders = []) {
         id: order.id,
         createdAt: order.createdAt,
         orderDate: order.orderDate || order.createdAt || null,
-        neededDate: shipDate,
+        neededDate: order.deliveryDate || shipDate,
         shipTime:
           isoToDmY(
             toDateInputValue(order.shipDate) ||
@@ -54,7 +55,11 @@ export function buildUnifiedManageItems(orders = []) {
         deliveryLine: order.deliveryRecipientName || order.recipientName || order.customerName || '—',
         addressLine: order.deliveryAddress || '',
         productsLine: summarizeItems(items),
+        items,
         note: order.note || '',
+        productsTotal: money.productsTotal,
+        addOnAmount: money.addOnAmount,
+        addOnItems: editableAddOnItems(order),
         subtotal: money.orderTotal,
         deposit: money.deposit,
         shippingFee: money.shippingFee,

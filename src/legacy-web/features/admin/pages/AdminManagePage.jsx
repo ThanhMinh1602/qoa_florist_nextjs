@@ -325,7 +325,6 @@ function AdminManagePage() {
   const showPagination = total > 0
   const emptyLabel =
     filters.q?.trim() ||
-    filters.status ||
     filters.shippingStatus ||
     filters.paymentStatus ||
     filters.from ||
@@ -455,6 +454,7 @@ function AdminManagePage() {
           ) : isLgUp ? (
             <ManageUnifiedTable
               items={unifiedItems}
+              startIndex={pageFrom}
               selectedIds={selectedIds}
               onToggleSelect={toggleSelect}
               onToggleSelectAll={toggleSelectAll}

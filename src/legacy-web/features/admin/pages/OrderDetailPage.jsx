@@ -3,11 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   fetchCustomRequestByIdApi,
   updateCustomRequestApi,
-  updateCustomRequestStatusApi,
 } from '../../../api/notificationsApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
-import { SHIPPING_STATUS_LABELS } from '../../../constants/customRequestDefaults'
+import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
 import { useDialog } from '../../../context/DialogContext'
 import { formatViDate } from '../../../utils/dateFormat'
 import { getInvoiceCode } from '../../../utils/invoiceCode'
@@ -90,22 +88,6 @@ function OrderDetailPage() {
     }
   }
 
-  async function handleStatusChange(id, status) {
-    setUpdatingId(id)
-    try {
-      const result = await updateCustomRequestStatusApi(id, status)
-      setRequest(result.data)
-    } catch (err) {
-      await alert({
-        title: 'Không thể cập nhật',
-        message: err.message || 'Không thể cập nhật trạng thái.',
-        variant: 'error',
-      })
-    } finally {
-      setUpdatingId(null)
-    }
-  }
-
   async function handleShippingStatusChange(id, shippingStatus) {
     setUpdatingId(id)
     try {
@@ -122,10 +104,8 @@ function OrderDetailPage() {
     }
   }
 
-  const status = request
-    ? ORDER_STATUS_LABELS[request.status] ?? ORDER_STATUS_LABELS.pending
-    : null
   const shippingKey = request?.shippingStatus || 'pending'
+  const shippingStatus = SHIPPING_STATUS_META[shippingKey] ?? SHIPPING_STATUS_META.pending
 
   const headerActions = isEditing ? (
     <>
@@ -191,13 +171,8 @@ function OrderDetailPage() {
                     {formatViDate(request.createdAt)}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${status.className}`}
-                    >
-                      {status.label}
-                    </span>
-                    <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-medium text-on-surface ring-1 ring-slate-200">
-                      {SHIPPING_STATUS_LABELS[shippingKey] || 'Chưa giao'}
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${shippingStatus.className}`}>
+                      {shippingStatus.label}
                     </span>
                     <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-medium text-on-surface ring-1 ring-slate-200">
                       {formatMoney(request.subtotal)}
@@ -220,7 +195,6 @@ function OrderDetailPage() {
                 ref={contentRef}
                 request={request}
                 isEditing={isEditing}
-                onStatusChange={handleStatusChange}
                 onShippingStatusChange={handleShippingStatusChange}
                 onUpdated={setRequest}
                 isUpdating={updatingId === request.id}

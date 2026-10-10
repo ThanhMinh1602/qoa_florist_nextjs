@@ -3,8 +3,8 @@ import {
   SHIPPING_STATUS_META,
   SHIPPING_STATUS_OPTIONS,
 } from '../../../constants/customRequestDefaults'
-import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
 import { formatMoney } from '../../../utils/money'
+import { getOrderDeliveryTone, ORDER_DELIVERY_ROW_CLASS } from '../../../utils/orderDeliveryTone'
 import { formatShipDate } from '../components/ManageUnifiedTable'
 
 function ManageUnifiedListMobile({
@@ -29,16 +29,14 @@ function ManageUnifiedListMobile({
   return (
     <div className="divide-y divide-outline-variant/20 overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest">
       {items.map((item) => {
-        const workStatus = item.status
-          ? ORDER_STATUS_LABELS[item.status] ?? ORDER_STATUS_LABELS.pending
-          : null
         const shipKey = item.shippingStatus || 'pending'
         const shipMeta = SHIPPING_STATUS_META[shipKey] ?? SHIPPING_STATUS_META.pending
+        const rowTone = getOrderDeliveryTone(item)
         const checked = selectedIds.includes(item.id)
         const isRowUpdating = updatingId === item.id
 
         return (
-          <div key={`${item.kind}-${item.id}`} className="px-2.5 py-2">
+          <div key={`${item.kind}-${item.id}`} className={`px-2.5 py-2 transition-colors ${ORDER_DELIVERY_ROW_CLASS[rowTone]}`}>
             <div className="flex items-start gap-2">
               <input
                 type="checkbox"
@@ -67,7 +65,6 @@ function ManageUnifiedListMobile({
                       <span className="font-mono">{item.code}</span>
                       {' · '}
                       {formatShipDate(item.neededDate)}
-                      {workStatus ? ` · ${workStatus.label}` : ''}
                     </p>
                     <p className="mt-0.5 line-clamp-1 text-[11px] text-outline">{item.productsLine}</p>
                     <p className="mt-0.5 text-[10px] text-on-surface-variant">

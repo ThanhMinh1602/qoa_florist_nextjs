@@ -92,6 +92,9 @@ export function serializeOrder(doc) {
     deliveryNote: String(doc.deliveryNote || '').trim(),
     note: String(doc.note || '').trim(),
     items: normalizeOrderItems(doc.items),
+    addOnItems: Array.isArray(doc.addOnItems)
+      ? doc.addOnItems.map((item) => ({ name: String(item.name || '').trim(), amount: Number(item.amount) || 0 }))
+      : [],
     orderDate: toIsoSafe(doc.orderDate || doc.createdAt),
     shipDate:
       toIsoSafe(doc.shipDate) ||

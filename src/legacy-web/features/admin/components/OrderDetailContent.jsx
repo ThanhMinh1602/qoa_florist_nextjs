@@ -1,5 +1,4 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
-import { ORDER_STATUS_OPTIONS } from '../../../constants/orderStatus'
 import {
   SHIPPING_PROVIDERS,
   SHIPPING_STATUS_OPTIONS,
@@ -9,6 +8,7 @@ import { updateCustomRequestApi, recordOrderPaymentApi } from '../../../api/noti
 import { toIsoDateInput, formatViDate } from '../../../utils/dateFormat'
 import { formatMoney, normalizeOrderItems, toDateInputValue } from '../../../utils/money'
 import { calcOrderMoney } from '../../../utils/orderMoney'
+import { editableAddOnItems, normalizeAddOnItems, sumAddOnItems } from '../../../../lib/order-add-ons'
 import { normalizeTrackingCode } from '../../../utils/trackingCode'
 import { buildZaloChatUrlToCustomer, openZaloChatWithCustomer } from '../../../utils/zalo'
 import MaterialIcon from '../../../components/common/MaterialIcon'
@@ -19,7 +19,7 @@ import DateDmYField from './DateDmYField'
 
 function moneyStateFromRequest(request) {
   return {
-    addOnAmount: request.addOnAmount ?? '',
+    addOnItems: editableAddOnItems(request),
     deposit: request.paidAmount ?? '',
     shippingFee: request.shippingFee ?? '',
     actualShippingFee: request.actualShippingFee ?? '',
@@ -80,7 +80,6 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     request,
     isEditing,
     onUpdated,
-    onStatusChange,
     onShippingStatusChange,
     isUpdating,
   },
@@ -125,7 +124,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     () =>
       calcOrderMoney({
         productsTotal,
-        addOnAmount: money.addOnAmount,
+        addOnAmount: sumAddOnItems(money.addOnItems),
         deposit: money.deposit,
         shippingFee: money.shippingFee,
         actualShippingFee: money.actualShippingFee,
@@ -170,8 +169,10 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     setIsSaving(true)
     setError('')
     try {
+      const addOnItems = normalizeAddOnItems(money.addOnItems)
       const result = await updateCustomRequestApi(request.id, {
         items,
+        addOnItems,
         addOnAmount: totals.addOnAmount,
         shippingFee: totals.shippingFee,
         actualShippingFee: totals.actualShippingFee,
@@ -243,19 +244,6 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
           </button>
         ) : null}
         <RequestExportButton request={request} />
-        <select
-          value={request.status === 'reviewed' ? 'arranging' : request.status}
-          disabled={isUpdating}
-          onChange={(event) => onStatusChange(request.id, event.target.value)}
-          className="rounded-xl border border-outline-variant/25 px-3 py-2 text-sm text-on-surface outline-none focus:ring-2 focus:ring-secondary/20"
-          title="Trạng thái làm hàng"
-        >
-          {ORDER_STATUS_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
         <select
           value={shippingKey}
           disabled={isUpdating}
@@ -461,7 +449,14 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
               <ViewField label="Tổng đơn">
                 <span className="font-semibold text-emerald-700">{formatMoney(totals.orderTotal)}</span>
               </ViewField>
-              <ViewField label="Thêm y/c">{formatMoney(totals.addOnAmount)}</ViewField>
+              <ViewField label="Yêu cầu thêm">
+                <span>{formatMoney(totals.addOnAmount)}</span>
+                {editableAddOnItems(request).map((extra, index) => (
+                  <p key={`${extra.name}-${index}`} className="text-xs text-on-surface-variant">
+                    {extra.name}: {formatMoney(extra.amount)}
+                  </p>
+                ))}
+              </ViewField>
               <ViewField label="Cọc / CK">{formatMoney(totals.deposit)}</ViewField>
               <ViewField label="Ship báo KH">{formatMoney(totals.shippingFee)}</ViewField>
               <ViewField label="Ship thực">{formatMoney(totals.actualShippingFee)}</ViewField>

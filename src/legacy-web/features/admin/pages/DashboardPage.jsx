@@ -5,7 +5,7 @@ import { useStatsOverview } from '../../../hooks/swr'
 import { easeOut, fadeUp, staggerFast } from '../../../lib/motion'
 import { formatMoney } from '../../../utils/money'
 import { getInvoiceCode } from '../../../utils/invoiceCode'
-import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
+import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
 
 function KpiCard({ icon, label, value, hint, accent = 'primary' }) {
   const accents = {
@@ -45,7 +45,7 @@ function DashboardPage() {
           <div className="min-w-0">
             <h2 className="font-display text-lg text-primary lg:text-4xl">Tổng quan Boutique</h2>
             <p className="mt-0.5 hidden text-sm text-on-surface-variant lg:mt-1 lg:block">
-              Dưới đây là thông tin hoạt động kinh doanh hoa tươi ngày hôm nay.
+              Dưới đây là thông tin hoạt động kinh doanh hoa handmade ngày hôm nay.
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5 lg:gap-2">
@@ -209,8 +209,7 @@ function DashboardPage() {
                 </div>
                 <ul className="mt-4 divide-y divide-surface-container">
                   {(data.pendingOrders || []).slice(0, 6).map((order) => {
-                    const status =
-                      ORDER_STATUS_LABELS[order.status] ?? ORDER_STATUS_LABELS.pending
+                    const status = SHIPPING_STATUS_META[order.shippingStatus] ?? SHIPPING_STATUS_META.pending
                     return (
                       <li key={order.id} className="flex items-center justify-between gap-3 py-3">
                         <div className="flex min-w-0 items-center gap-3">
