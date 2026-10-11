@@ -5,12 +5,11 @@ import {
   updateCustomRequestApi,
 } from '../../../api/notificationsApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
+import { SHIPPING_STATUS_OPTIONS } from '../../../constants/customRequestDefaults'
 import { useDialog } from '../../../context/DialogContext'
-import { formatViDate } from '../../../utils/dateFormat'
-import { getInvoiceCode } from '../../../utils/invoiceCode'
-import { formatMoney } from '../../../utils/money'
+import { buildZaloChatUrlToCustomer, openZaloChatWithCustomer } from '../../../utils/zalo'
 import OrderDetailContent from '../components/OrderDetailContent'
+import RequestExportButton from '../components/RequestExportButton'
 
 function OrderDetailPage() {
   const { orderId } = useParams()
@@ -105,7 +104,6 @@ function OrderDetailPage() {
   }
 
   const shippingKey = request?.shippingStatus || 'pending'
-  const shippingStatus = SHIPPING_STATUS_META[shippingKey] ?? SHIPPING_STATUS_META.pending
 
   const headerActions = isEditing ? (
     <>
@@ -113,7 +111,7 @@ function OrderDetailPage() {
         type="button"
         onClick={handleCancel}
         disabled={isSaving}
-        className="btn-glass !px-3 !py-2 text-xs sm:text-sm"
+        className="rounded-xl border border-outline-variant/35 bg-white px-3 py-2 text-xs font-semibold text-primary transition hover:bg-surface-container-low disabled:opacity-60"
       >
         Hủy
       </button>
@@ -121,88 +119,68 @@ function OrderDetailPage() {
         type="button"
         onClick={() => void handleSave()}
         disabled={isSaving}
-        className="btn-primary !px-3 !py-2 text-xs sm:text-sm disabled:opacity-60"
+        className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary transition hover:bg-primary-container disabled:opacity-60"
       >
         {isSaving ? 'Đang lưu...' : 'Lưu'}
       </button>
     </>
   ) : (
-    <button type="button" onClick={enterEdit} className="btn-primary !px-3 !py-2 text-xs sm:text-sm">
-      Sửa
+    <button type="button" onClick={enterEdit} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary transition hover:bg-primary-container">
+      <MaterialIcon name="edit" className="text-sm" />
+      Sửa đơn
     </button>
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col p-2 pb-[calc(var(--admin-bottom-nav-offset)+1rem)] sm:p-3 lg:p-4 lg:pb-4">
-        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-outline-variant/15 bg-white shadow-[0_8px_30px_rgba(74,48,32,0.06)]">
-          <header className="shrink-0 border-b border-outline-variant/15 px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4">
-            <Link
-              to="/admin/manage"
-              className="mb-1.5 inline-flex items-center gap-1 text-xs font-medium text-on-surface-variant transition hover:text-primary"
-            >
-              <MaterialIcon name="arrow_back" className="text-base" />
+    <div className="min-h-full w-full bg-background pb-[calc(var(--admin-bottom-nav-offset)+1rem)] lg:pb-6">
+      <header className="border-b border-outline-variant/25 bg-surface-container-lowest px-4 py-3 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <Link to="/admin/manage" className="inline-flex items-center gap-1 rounded-xl border border-outline-variant/35 px-3 py-1.5 text-xs font-semibold text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary">
+              <MaterialIcon name="arrow_back" className="text-sm" />
               Đơn hàng
             </Link>
-
             {isLoading ? (
               <p className="text-sm text-on-surface-variant">Đang tải đơn…</p>
             ) : loadError || !request ? (
-              <div>
-                <p className="text-sm text-red-600">{loadError || 'Không tìm thấy đơn.'}</p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin/manage')}
-                  className="mt-2 text-sm font-semibold text-primary"
-                >
-                  Về danh sách
-                </button>
+              <div className="flex items-center gap-3 text-sm text-red-600">
+                {loadError || 'Không tìm thấy đơn.'}
+                <button type="button" onClick={() => navigate('/admin/manage')} className="font-semibold underline">Về danh sách</button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-mono text-xs font-bold tracking-wide text-on-surface-variant">
-                    {getInvoiceCode(request)}
-                  </p>
-                  <h2 className="mt-1 truncate font-display text-lg leading-tight text-primary sm:text-xl lg:text-2xl">
-                    {request.customerName || '—'}
-                  </h2>
-                  <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">
-                    {formatViDate(request.createdAt)}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${shippingStatus.className}`}>
-                      {shippingStatus.label}
-                    </span>
-                    <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs font-medium text-on-surface ring-1 ring-slate-200">
-                      {formatMoney(request.subtotal)}
-                    </span>
-                    {request.monthEndChecked ? (
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-100">
-                        Đã check cuối tháng
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">{headerActions}</div>
-              </div>
+              <>
+                <span className="hidden h-5 w-px bg-outline-variant/60 sm:block" />
+                <h2 className="font-display min-w-0 truncate text-xl font-semibold tracking-tight text-primary">{request.customerName || '—'}</h2>
+              </>
             )}
-          </header>
-
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 lg:p-6">
-            {!isLoading && request ? (
-              <OrderDetailContent
-                ref={contentRef}
-                request={request}
-                isEditing={isEditing}
-                onShippingStatusChange={handleShippingStatusChange}
-                onUpdated={setRequest}
-                isUpdating={updatingId === request.id}
-              />
-            ) : null}
           </div>
-        </section>
-      </div>
+          {request && !loadError ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {request.customerPhone ? (
+                <button type="button" onClick={() => openZaloChatWithCustomer(request)} title={buildZaloChatUrlToCustomer(request)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0068ff] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0053cc]">
+                  <MaterialIcon name="chat" className="text-base" />
+                  Chat Zalo khách
+                </button>
+              ) : null}
+              <RequestExportButton request={request} />
+              <select value={shippingKey} disabled={updatingId === request.id} onChange={(event) => void handleShippingStatusChange(request.id, event.target.value)} aria-label="Trạng thái giao hàng" className="rounded-xl border border-outline-variant/35 bg-white px-2.5 py-2 text-xs font-semibold text-primary outline-none focus:ring-2 focus:ring-primary/20">
+                {SHIPPING_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+              {headerActions}
+            </div>
+          ) : null}
+        </div>
+      </header>
+      {!isLoading && request ? (
+        <div className="w-full px-4 py-5 sm:px-6 lg:px-8">
+          <OrderDetailContent
+            ref={contentRef}
+            request={request}
+            isEditing={isEditing}
+            onUpdated={setRequest}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

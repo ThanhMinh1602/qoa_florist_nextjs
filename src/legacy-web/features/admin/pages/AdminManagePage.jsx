@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   bulkDeleteCustomRequestsApi,
@@ -18,6 +19,7 @@ import {
   toOrderListQuery,
 } from '../../../utils/orderFilters'
 import ManageUnifiedTable, { ManageUnifiedTableHeader, ManageUnifiedTableSkeleton } from '../components/ManageUnifiedTable'
+import ManageUnifiedGrid, { ManageUnifiedGridSkeleton } from '../components/ManageUnifiedGrid'
 import ExportOrdersExcelModal from '../components/ExportOrdersExcelModal'
 import OrderFilters from '../components/OrderFilters'
 import ManageUnifiedListMobile, {
@@ -66,7 +68,27 @@ function AdminManagePage() {
   const skipScrollOnMount = useRef(true)
   const lastScrollTopRef = useRef(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [viewMode, setViewMode] = useState('table')
+  const reduceMotion = useReducedMotion()
   const loadSeqRef = useRef(0)
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('qoa:orders:view') === 'grid') setViewMode('grid')
+    } catch {
+      // Trình duyệt có thể tắt lưu trữ cục bộ.
+    }
+  }, [])
+
+  function toggleViewMode() {
+    const nextMode = viewMode === 'table' ? 'grid' : 'table'
+    setViewMode(nextMode)
+    try {
+      window.localStorage.setItem('qoa:orders:view', nextMode)
+    } catch {
+      // Vẫn chuyển chế độ xem khi không lưu được tùy chọn.
+    }
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -151,7 +173,7 @@ function AdminManagePage() {
   const unifiedItems = useMemo(() => buildUnifiedManageItems(orders), [orders])
 
   useEffect(() => {
-    if (!isLgUp || !listScrollRef.current) return undefined
+    if (!isLgUp || viewMode !== 'table' || !listScrollRef.current) return undefined
     const scrollable = listScrollRef.current
     const updateWidth = () => setListScrollbarWidth(scrollable.offsetWidth - scrollable.clientWidth)
     updateWidth()
@@ -159,7 +181,7 @@ function AdminManagePage() {
     observer.observe(scrollable)
     if (scrollable.firstElementChild) observer.observe(scrollable.firstElementChild)
     return () => observer.disconnect()
-  }, [isLgUp, isLoadingOrders, unifiedItems])
+  }, [isLgUp, isLoadingOrders, unifiedItems, viewMode])
   const safePage = Math.min(page, totalPages)
   const pageFrom = total ? (safePage - 1) * PAGE_SIZE + 1 : 0
   const pageTo = Math.min(safePage * PAGE_SIZE, total)
@@ -411,17 +433,42 @@ function AdminManagePage() {
                   </div>
                 ) : null}
 
-                <OrderFilters
-                  filters={filters}
-                  search={search}
-                  onSearchChange={setSearch}
-                  onChange={patchFilters}
-                  onReset={resetFilters}
-                  expanded={filtersOpen}
-                  onToggleExpanded={() => setFiltersOpen((open) => !open)}
-                  onExpand={() => setFiltersOpen(true)}
-                  onCollapse={() => setFiltersOpen(false)}
-                />
+                <div className="flex min-w-0 items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <OrderFilters
+                      filters={filters}
+                      search={search}
+                      onSearchChange={setSearch}
+                      onChange={patchFilters}
+                      onReset={resetFilters}
+                      expanded={filtersOpen}
+                      onToggleExpanded={() => setFiltersOpen((open) => !open)}
+                      onExpand={() => setFiltersOpen(true)}
+                      onCollapse={() => setFiltersOpen(false)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleViewMode}
+                    aria-pressed={viewMode === 'grid'}
+                    aria-label={viewMode === 'table' ? 'Chuyển sang dạng lưới' : isLgUp ? 'Chuyển sang dạng bảng' : 'Chuyển sang dạng danh sách'}
+                    title={viewMode === 'table' ? 'Chuyển sang dạng lưới' : isLgUp ? 'Chuyển sang dạng bảng' : 'Chuyển sang dạng danh sách'}
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-outline-variant/25 bg-surface-container-lowest text-primary shadow-sm transition-[background-color,transform] duration-200 hover:scale-105 hover:bg-primary/10 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none"
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={viewMode}
+                        initial={reduceMotion ? false : { opacity: 0, rotate: -35, scale: 0.7 }}
+                        animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                        exit={reduceMotion ? undefined : { opacity: 0, rotate: 35, scale: 0.7 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.16 }}
+                        className="inline-flex"
+                      >
+                        <MaterialIcon name={viewMode === 'table' ? 'grid_view' : 'table_rows'} className="text-lg" />
+                      </motion.span>
+                    </AnimatePresence>
+                  </button>
+                </div>
 
                 {isLgUp && selectedCount > 0 ? (
                   <div className="flex items-center gap-1.5">
@@ -453,18 +500,27 @@ function AdminManagePage() {
           </p>
         ) : null}
 
-        {isLgUp && (isLoadingOrders || unifiedItems.length > 0) ? (
-          <div className="shrink-0 px-2 md:px-3 lg:px-4">
-            <div style={{ marginRight: listScrollbarWidth }}>
-              <ManageUnifiedTableHeader
-                items={unifiedItems}
-                selectedIds={selectedIds}
-                onToggleSelectAll={toggleSelectAll}
-                selectable={!isLoadingOrders}
-              />
-            </div>
-          </div>
-        ) : null}
+        <AnimatePresence initial={false}>
+          {isLgUp && viewMode === 'table' && (isLoadingOrders || unifiedItems.length > 0) ? (
+            <motion.div
+              key="table-header"
+              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
+              className="shrink-0 overflow-hidden px-2 md:px-3 lg:px-4"
+            >
+              <div style={{ marginRight: listScrollbarWidth }}>
+                <ManageUnifiedTableHeader
+                  items={unifiedItems}
+                  selectedIds={selectedIds}
+                  onToggleSelectAll={toggleSelectAll}
+                  selectable={!isLoadingOrders}
+                />
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
 
         <div
           ref={listScrollRef}
@@ -472,38 +528,63 @@ function AdminManagePage() {
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 touch-pan-y [overflow-anchor:none] [-webkit-overflow-scrolling:touch] md:px-3 lg:px-4"
           aria-busy={isLoadingOrders || undefined}
         >
-          {isLoadingOrders ? (
-            isLgUp ? (
-              <ManageUnifiedTableSkeleton rows={8} />
-            ) : (
-              <ManageUnifiedListMobileSkeleton rows={8} />
-            )
-          ) : isLgUp ? (
-            <ManageUnifiedTable
-              items={unifiedItems}
-              startIndex={pageFrom}
-              selectedIds={selectedIds}
-              onToggleSelect={toggleSelect}
-              onSelect={handleSelectOrder}
-              onDelete={handleDelete}
-              onShippingStatusChange={handleShippingStatusChange}
-              busy={busy}
-              updatingId={updatingId}
-              emptyLabel={emptyLabel}
-            />
-          ) : (
-            <ManageUnifiedListMobile
-              items={unifiedItems}
-              selectedIds={selectedIds}
-              onToggleSelect={toggleSelect}
-              onSelect={handleSelectOrder}
-              onDelete={handleDelete}
-              onShippingStatusChange={handleShippingStatusChange}
-              busy={busy}
-              updatingId={updatingId}
-              emptyLabel={emptyLabel}
-            />
-          )}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={viewMode}
+              initial={reduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={reduceMotion ? undefined : { opacity: 0, transition: { duration: 0.14 } }}
+              transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
+              className="w-full"
+            >
+              {isLoadingOrders ? (
+                viewMode === 'grid' ? (
+                  <ManageUnifiedGridSkeleton cards={12} />
+                ) : isLgUp ? (
+                  <ManageUnifiedTableSkeleton rows={8} />
+                ) : (
+                  <ManageUnifiedListMobileSkeleton rows={8} />
+                )
+              ) : viewMode === 'grid' ? (
+                <ManageUnifiedGrid
+                  items={unifiedItems}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelect}
+                  onSelect={handleSelectOrder}
+                  onDelete={handleDelete}
+                  onShippingStatusChange={handleShippingStatusChange}
+                  busy={busy}
+                  updatingId={updatingId}
+                  emptyLabel={emptyLabel}
+                />
+              ) : isLgUp ? (
+                <ManageUnifiedTable
+                  items={unifiedItems}
+                  startIndex={pageFrom}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelect}
+                  onSelect={handleSelectOrder}
+                  onDelete={handleDelete}
+                  onShippingStatusChange={handleShippingStatusChange}
+                  busy={busy}
+                  updatingId={updatingId}
+                  emptyLabel={emptyLabel}
+                />
+              ) : (
+                <ManageUnifiedListMobile
+                  items={unifiedItems}
+                  selectedIds={selectedIds}
+                  onToggleSelect={toggleSelect}
+                  onSelect={handleSelectOrder}
+                  onDelete={handleDelete}
+                  onShippingStatusChange={handleShippingStatusChange}
+                  busy={busy}
+                  updatingId={updatingId}
+                  emptyLabel={emptyLabel}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {showPagination ? (

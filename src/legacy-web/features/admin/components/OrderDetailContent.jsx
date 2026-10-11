@@ -1,8 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
-import {
-  SHIPPING_PROVIDERS,
-  SHIPPING_STATUS_OPTIONS,
-} from '../../../constants/customRequestDefaults'
+import { SHIPPING_PROVIDERS, SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
 import { fetchProductsApi } from '../../../api/productsApi'
 import { updateCustomRequestApi, recordOrderPaymentApi } from '../../../api/notificationsApi'
 import { toIsoDateInput, formatViDate } from '../../../utils/dateFormat'
@@ -10,11 +7,10 @@ import { formatMoney, normalizeOrderItems, toDateInputValue } from '../../../uti
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { editableAddOnItems, normalizeAddOnItems, sumAddOnItems } from '../../../../lib/order-add-ons'
 import { normalizeTrackingCode } from '../../../utils/trackingCode'
-import { buildZaloChatUrlToCustomer, openZaloChatWithCustomer } from '../../../utils/zalo'
+import { getInvoiceCode } from '../../../utils/invoiceCode'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import OrderItemsEditor, { calcItemsSubtotal } from './OrderItemsEditor'
 import OrderMoneyFields from './OrderMoneyFields'
-import RequestExportButton from './RequestExportButton'
 import DateDmYField from './DateDmYField'
 
 function moneyStateFromRequest(request) {
@@ -66,11 +62,36 @@ function shippingProviderLabel(id) {
   return SHIPPING_PROVIDERS.find((item) => item.id === id)?.label || id
 }
 
-function ViewField({ label, children, className = '' }) {
+function CardHeading({ icon, title, tone = 'blue', trailing }) {
+  const toneClass = {
+    blue: 'bg-blue-50 text-blue-600',
+    amber: 'bg-amber-50 text-amber-600',
+    emerald: 'bg-emerald-50 text-emerald-600',
+  }[tone]
   return (
-    <div className={className}>
-      <p className="text-[11px] font-medium uppercase tracking-wide text-on-surface-variant">{label}</p>
-      <div className="mt-1 text-sm text-on-surface">{children}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/25 pb-3">
+      <div className="flex items-center gap-2">
+        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${toneClass}`}>
+          <MaterialIcon name={icon} className="text-lg" />
+        </span>
+        <h3 className="text-sm font-bold uppercase tracking-wide text-primary">{title}</h3>
+      </div>
+      {trailing}
+    </div>
+  )
+}
+
+function ViewField({ label, children, tone = 'neutral', className = '' }) {
+  const toneClass = {
+    neutral: 'border-outline-variant/25 bg-surface-container-low/70',
+    rose: 'border-rose-100 bg-rose-50/60',
+    sky: 'border-sky-100 bg-sky-50/60',
+    brand: 'border-primary/20 bg-primary/5',
+  }[tone]
+  return (
+    <div className={`min-w-0 rounded-xl border p-3 ${toneClass} ${className}`}>
+      <p className={`text-[10px] font-bold uppercase tracking-wide ${tone === 'rose' ? 'text-rose-500' : tone === 'sky' ? 'text-sky-600' : tone === 'brand' ? 'text-primary' : 'text-outline'}`}>{label}</p>
+      <div className="mt-1 break-words text-sm font-bold text-on-surface">{children}</div>
     </div>
   )
 }
@@ -80,13 +101,9 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     request,
     isEditing,
     onUpdated,
-    onShippingStatusChange,
-    isUpdating,
   },
   ref,
 ) {
-  const shippingKey = request.shippingStatus || 'pending'
-
   const [products, setProducts] = useState([])
   const [items, setItems] = useState(() => normalizeOrderItems(request.items))
   const [money, setMoney] = useState(() => moneyStateFromRequest(request))
@@ -118,6 +135,18 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentKind, setPaymentKind] = useState('receipt')
   const [isRecordingPayment, setIsRecordingPayment] = useState(false)
+  const [copiedField, setCopiedField] = useState('')
+  const shippingStatus = SHIPPING_STATUS_META[request.shippingStatus || 'pending'] ?? SHIPPING_STATUS_META.pending
+
+  async function copyValue(value, field) {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedField(field)
+      window.setTimeout(() => setCopiedField(''), 2000)
+    } catch {
+      setError('Không thể sao chép. Vui lòng chọn và sao chép thủ công.')
+    }
+  }
 
   const productsTotal = useMemo(() => calcItemsSubtotal(items), [items])
   const totals = useMemo(
@@ -230,41 +259,14 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   )
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {request.customerPhone ? (
-          <button
-            type="button"
-            onClick={() => openZaloChatWithCustomer(request)}
-            className="inline-flex items-center gap-1 rounded-xl bg-[#0068FF] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0054cc]"
-            title={buildZaloChatUrlToCustomer(request)}
-          >
-            <MaterialIcon name="chat" className="text-lg" />
-            Chat Zalo khách
-          </button>
-        ) : null}
-        <RequestExportButton request={request} />
-        <select
-          value={shippingKey}
-          disabled={isUpdating}
-          onChange={(event) =>
-            onShippingStatusChange ? onShippingStatusChange(request.id, event.target.value) : null
-          }
-          className="rounded-xl border border-outline-variant/25 px-3 py-2 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
-          title="Trạng thái giao hàng"
-        >
-          {SHIPPING_STATUS_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4">
-        <h4 className="text-sm font-semibold text-on-surface">Khách hàng</h4>
+    <div className="grid items-start gap-5 lg:grid-cols-12">
+      <div className="min-w-0 space-y-5 lg:col-span-5">
+      <section className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4 shadow-[0_6px_24px_rgba(74,48,32,0.05)] sm:p-5">
+        <CardHeading icon="person" tone="blue" title="Khách hàng" trailing={
+          <span className="rounded-md bg-surface-container-low px-2 py-1 font-mono text-[11px] font-semibold text-on-surface-variant">#{getInvoiceCode(request)}</span>
+        } />
         {isEditing ? (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-2 grid gap-x-3 gap-y-2 sm:grid-cols-2">
             <label className="block text-sm">
               <span className="mb-1 block font-medium text-on-surface">Tên KH</span>
               <input
@@ -294,20 +296,38 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
             </label>
           </div>
         ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <ViewField label="Tên KH">{displayValue(customerName)}</ViewField>
-            <ViewField label="SĐT">{displayValue(customerPhone)}</ViewField>
-            <ViewField label="Địa chỉ" className="sm:col-span-2">
-              <p className="whitespace-pre-wrap">{displayValue(deliveryAddress)}</p>
-            </ViewField>
+          <div className="mt-4 space-y-3 text-sm">
+            <div className="flex items-center justify-between gap-3 border-b border-outline-variant/20 pb-2">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-outline">SĐT</span>
+              <div className="flex items-center gap-1.5">
+                {customerPhone ? <a href={`tel:${customerPhone.replace(/[^\d+]/g, '')}`} className="font-mono font-semibold text-blue-600 hover:underline">{customerPhone}</a> : <span>—</span>}
+                {customerPhone ? <button type="button" onClick={() => void copyValue(customerPhone, 'phone')} aria-label="Sao chép số điện thoại" title={copiedField === 'phone' ? 'Đã sao chép' : 'Sao chép SĐT'} className="rounded p-1 text-outline hover:bg-surface-container-low hover:text-on-surface-variant"><MaterialIcon name={copiedField === 'phone' ? 'check' : 'content_copy'} className="text-sm" /></button> : null}
+              </div>
+            </div>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-outline">Địa chỉ nhận hàng</span>
+                {deliveryAddress ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(deliveryAddress)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-600 hover:underline"><MaterialIcon name="location_on" className="text-sm" /> Bản đồ</a> : null}
+              </div>
+              <p className="whitespace-pre-wrap rounded-xl border border-outline-variant/20 bg-surface-container-low p-2.5 text-sm font-medium leading-relaxed text-on-surface-variant">{displayValue(deliveryAddress)}</p>
+            </div>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4">
-        <h4 className="text-sm font-semibold text-on-surface">Lịch & vận đơn</h4>
+      <section className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4 shadow-[0_6px_24px_rgba(74,48,32,0.05)] sm:p-5">
+        <CardHeading icon="local_shipping" tone="amber" title="Lịch & vận đơn" trailing={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${shippingStatus.className}`}>{shippingStatus.label}</span>
+            {!isEditing ? (
+              <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${monthEndChecked ? 'border-primary/20 bg-primary/10 text-primary' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>
+                {monthEndChecked ? 'Đã check cuối tháng' : 'Chưa check cuối tháng'}
+              </span>
+            ) : null}
+          </div>
+        } />
         {isEditing ? (
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-2 grid gap-x-3 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
             <label className="block min-w-0 text-sm">
               <span className="mb-1 block font-medium text-on-surface">Ngày đặt</span>
               <DateDmYField
@@ -361,7 +381,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 placeholder="vd: 148143415811"
               />
             </label>
-            <label className="flex items-center gap-2 text-sm text-on-surface sm:col-span-3">
+            <label className="flex items-center gap-2 text-sm text-on-surface sm:col-span-2 xl:col-span-3">
               <input
                 type="checkbox"
                 checked={monthEndChecked}
@@ -372,121 +392,135 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
             </label>
           </div>
         ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <ViewField label="Ngày đặt">{displayValue(formatViDate(orderDate))}</ViewField>
-            <ViewField label="Ngày cần">
-              <span className="font-medium text-rose-700">{displayValue(formatViDate(neededDate))}</span>
-            </ViewField>
-            <ViewField label="Thời gian ship">
-              <span className="font-medium text-sky-700">{displayValue(formatViDate(shipDate))}</span>
-            </ViewField>
-            <ViewField label="Đơn vị vận chuyển">{shippingProviderLabel(shippingProvider)}</ViewField>
-            <ViewField label="Mã vận đơn" className="sm:col-span-2">
-              <span className="font-mono">{displayValue(trackingCode)}</span>
-            </ViewField>
-            <ViewField label="Check cuối tháng" className="sm:col-span-3">
-              {monthEndChecked ? 'Đã check' : 'Chưa check'}
-            </ViewField>
+          <div className="mt-4">
+            <div className="grid grid-cols-2 gap-3">
+              <ViewField label="Ngày đặt">{displayValue(formatViDate(orderDate))}</ViewField>
+              <ViewField label="Ngày cần" tone="rose"><span className="text-rose-600">{displayValue(formatViDate(neededDate))}</span></ViewField>
+              <ViewField label="Thời gian ship" tone="sky"><span className="text-sky-700">{displayValue(formatViDate(shipDate))}</span></ViewField>
+              <ViewField label="Đơn vị vận chuyển">{shippingProviderLabel(shippingProvider)}</ViewField>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-outline-variant/30 p-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-outline">Mã vận đơn</p>
+                <p className="mt-0.5 truncate font-mono text-sm font-bold text-on-surface">{displayValue(trackingCode)}</p>
+              </div>
+              {trackingCode ? <button type="button" onClick={() => void copyValue(trackingCode, 'tracking')} className="shrink-0 rounded-md bg-surface-container-low px-2.5 py-1 text-xs font-semibold text-on-surface-variant hover:bg-surface-container">{copiedField === 'tracking' ? 'Đã sao chép' : 'Sao chép'}</button> : null}
+            </div>
           </div>
         )}
+      </section>
       </div>
 
-      <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4">
-        <h4 className="text-sm font-semibold text-on-surface">Sản phẩm & tiền đơn</h4>
-        {isEditing ? (
-          <>
-            <div className="mt-3">
+      <div className="min-w-0 space-y-5 lg:col-span-7">
+        <section className="min-w-0 rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4 shadow-[0_6px_24px_rgba(74,48,32,0.05)] sm:p-5">
+          <CardHeading icon="shopping_bag" tone="emerald" title="Sản phẩm" trailing={!isEditing ? (
+            <span className="rounded bg-surface-container-low px-2 py-0.5 text-xs font-semibold text-secondary">{items.length} mặt hàng</span>
+          ) : null} />
+          <div className="mt-4">
+            {isEditing ? (
               <OrderItemsEditor products={products} items={items} onChange={setItems} />
-            </div>
-            <div className="mt-4">
+            ) : items.length === 0 ? (
+              <p className="text-sm text-on-surface-variant">—</p>
+            ) : (
+              <ul className="space-y-2">
+                {items.map((item, index) => (
+                  <li key={`${item.productId || item.productName}-${index}`} className="rounded-xl border border-outline-variant/20 bg-surface-container-low/60 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pink-100 text-pink-600 ring-4 ring-pink-50">
+                          <MaterialIcon name="local_florist" className="text-xl" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-base font-bold text-on-surface">{displayValue(item.productName)}</p>
+                          <p className="mt-0.5 text-xs font-medium text-on-surface-variant">
+                            <span className="rounded bg-surface-container px-1.5 py-0.5 font-bold text-on-surface-variant">SL: {item.quantity}</span>
+                            {item.color ? `  ${item.color}` : ''}
+                            {item.note ? ` · ${item.note}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-base font-extrabold tabular-nums text-on-surface">{formatMoney((Number(item.unitPrice) || 0) * (Number(item.quantity) || 1))}</p>
+                        <p className="text-[11px] text-outline">Thành tiền</p>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        <section className="min-w-0 rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4 shadow-[0_6px_24px_rgba(74,48,32,0.05)] sm:p-5">
+          <CardHeading icon="payments" tone="emerald" title="Tiền đơn & ghi chú" trailing={!isEditing ? (
+            <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">Tổng {formatMoney(totals.orderTotal)}</span>
+          ) : null} />
+          {isEditing ? (
+            <div className="mt-2 space-y-3">
               <OrderMoneyFields
                 values={money}
                 onChange={(field, value) => setMoney((prev) => ({ ...prev, [field]: value }))}
                 productsTotal={productsTotal}
                 readOnlyPayment
               />
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium text-on-surface">Note đơn</span>
+                <textarea
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 outline-none focus:ring-2 focus:ring-secondary/20"
+                />
+              </label>
             </div>
-            <label className="mt-3 block text-sm">
-              <span className="mb-1 block font-medium text-on-surface">Note đơn</span>
-              <textarea
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 outline-none focus:ring-2 focus:ring-secondary/20"
-              />
-            </label>
-          </>
-        ) : (
-          <div className="mt-3 space-y-4">
-            {items.length === 0 ? (
-              <p className="text-sm text-on-surface-variant">—</p>
-            ) : (
-              <ul className="divide-y divide-outline-variant/20 rounded-xl border border-outline-variant/20">
-                {items.map((item, index) => (
-                  <li key={`${item.productId || item.productName}-${index}`} className="px-3 py-2.5 text-sm">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-medium text-amber-800">
-                          {displayValue(item.productName)}
-                        </p>
-                        <p className="mt-0.5 text-xs text-on-surface-variant">
-                          SL {item.quantity}
-                          {item.color ? ` · ${item.color}` : ''}
-                          {item.note ? ` · ${item.note}` : ''}
-                        </p>
-                      </div>
-                      <p className="shrink-0 font-medium text-amber-800">
-                        {formatMoney((Number(item.unitPrice) || 0) * (Number(item.quantity) || 1))}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              <ViewField label="SP">{formatMoney(totals.productsTotal)}</ViewField>
-              <ViewField label="Tổng đơn">
-                <span className="font-semibold text-emerald-700">{formatMoney(totals.orderTotal)}</span>
-              </ViewField>
-              <ViewField label="Yêu cầu thêm">
-                <span>{formatMoney(totals.addOnAmount)}</span>
-                {editableAddOnItems(request).map((extra, index) => (
-                  <p key={`${extra.name}-${index}`} className="text-xs text-on-surface-variant">
-                    {extra.name}: {formatMoney(extra.amount)}
-                  </p>
-                ))}
-              </ViewField>
-              <ViewField label="Cọc / CK">{formatMoney(totals.deposit)}</ViewField>
-              <ViewField label="Ship báo KH">{formatMoney(totals.shippingFee)}</ViewField>
-              <ViewField label="Ship thực">{formatMoney(totals.actualShippingFee)}</ViewField>
-              <ViewField label="Phát sinh">{formatMoney(totals.incidentalAmount)}</ViewField>
-              <ViewField label="COD">{formatMoney(totals.codAmount)}</ViewField>
-              <ViewField label="Ghi chú TT" className="sm:col-span-2">
-                {displayValue(money.paymentNote)}
-              </ViewField>
-              <ViewField label="Note đơn" className="sm:col-span-2">
-                <p className="whitespace-pre-wrap">{displayValue(note)}</p>
-              </ViewField>
-            </div>
-          </div>
-        )}
+          ) : (
+            <>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <ViewField label="SP">{formatMoney(totals.productsTotal)}</ViewField>
+                <ViewField label="Tổng đơn" tone="brand">
+                  <span className="text-base font-extrabold text-primary">{formatMoney(totals.orderTotal)}</span>
+                </ViewField>
+                <ViewField label="Yêu cầu thêm">
+                  <span>{formatMoney(totals.addOnAmount)}</span>
+                  {editableAddOnItems(request).map((extra, index) => (
+                    <p key={`${extra.name}-${index}`} className="mt-0.5 text-[10px] font-medium text-outline">
+                      {extra.name}: {formatMoney(extra.amount)}
+                    </p>
+                  ))}
+                </ViewField>
+                <ViewField label="Cọc / CK">{formatMoney(totals.deposit)}</ViewField>
+                <ViewField label="Ship báo KH">{formatMoney(totals.shippingFee)}</ViewField>
+                <ViewField label="Ship thực">{formatMoney(totals.actualShippingFee)}</ViewField>
+                <ViewField label="Phát sinh">{formatMoney(totals.incidentalAmount)}</ViewField>
+                <ViewField label="COD">{formatMoney(totals.codAmount)}</ViewField>
+              </div>
+              {note ? (
+                <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50/40 p-3.5">
+                  <MaterialIcon name="mail" className="mt-0.5 text-lg text-amber-500" />
+                  <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-amber-800">Note đơn</p><p className="mt-1 whitespace-pre-wrap text-sm font-medium text-amber-950">{note}</p></div>
+                </div>
+              ) : null}
+              {money.paymentNote ? (
+                <div className="mt-3 rounded-xl border border-outline-variant/30 bg-surface-container-low p-3 text-sm text-on-surface-variant"><span className="font-bold">Ghi chú thanh toán: </span>{money.paymentNote}</div>
+              ) : null}
+              {!request.canceledAt ? (
+                <div className="mt-5 border-t border-outline-variant/20 pt-4">
+                  <h5 className="text-xs font-bold uppercase tracking-wide text-on-surface-variant">Ghi thu / hoàn tiền</h5>
+                  <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                    <select value={paymentKind} onChange={(event) => setPaymentKind(event.target.value)} aria-label="Loại giao dịch" className="w-full rounded-lg border border-outline-variant/30 bg-white px-3 py-2 text-xs font-semibold text-on-surface-variant outline-none focus:ring-2 focus:ring-primary/20 sm:w-36">
+                      <option value="receipt">Thu tiền</option><option value="refund">Hoàn tiền</option>
+                    </select>
+                    <input type="number" min="1" step="1" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} aria-label="Số tiền VND" placeholder="Số tiền VND" className="min-w-32 flex-1 rounded-lg border border-outline-variant/30 bg-white px-3 py-2 text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/20" />
+                    <button type="button" disabled={isRecordingPayment || !Number(paymentAmount)} onClick={recordPayment} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary transition hover:bg-primary-container disabled:opacity-50">{isRecordingPayment ? 'Đang ghi…' : 'Ghi giao dịch'}</button>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
+        </section>
       </div>
 
-      {!isEditing && !request.canceledAt ? (
-        <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4">
-          <h4 className="text-sm font-semibold text-on-surface">Ghi thu / hoàn tiền</h4>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <select value={paymentKind} onChange={(event) => setPaymentKind(event.target.value)} className="rounded-md border border-outline-variant/25 px-2 py-1.5 text-sm">
-              <option value="receipt">Thu tiền</option><option value="refund">Hoàn tiền</option>
-            </select>
-            <input type="number" min="1" step="1" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} placeholder="Số tiền VND" className="rounded-md border border-outline-variant/25 px-2 py-1.5 text-sm" />
-            <button type="button" disabled={isRecordingPayment || !Number(paymentAmount)} onClick={recordPayment} className="rounded-md bg-primary px-3 py-1.5 text-sm text-white disabled:opacity-50">{isRecordingPayment ? 'Đang ghi…' : 'Ghi giao dịch'}</button>
-          </div>
-        </div>
-      ) : null}
-
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="text-sm text-red-600 lg:col-span-12">{error}</p> : null}
     </div>
   )
 })

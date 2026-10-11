@@ -44,13 +44,6 @@ function isFillHeightAdminPath(path) {
   if (path === '/admin/calendar') return true
   if (path === '/admin/orders/new' || path === '/admin/orders/import') return true
   if (isProductDetailPath(path)) return true
-  // Full-page order detail (not import overlay)
-  if (
-    /^\/admin\/orders\/[^/]+$/.test(path) &&
-    path !== '/admin/orders/import'
-  ) {
-    return true
-  }
   return false
 }
 
