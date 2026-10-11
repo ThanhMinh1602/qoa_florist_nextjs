@@ -86,9 +86,9 @@ function DashboardPage() {
               />
               <KpiCard
                 icon="local_shipping"
-                label="Đơn đang xử lý"
-                value={String((data.pendingOrders || []).length).padStart(2, '0')}
-                hint="Chờ làm / đang giao"
+                label="Đơn chưa giao"
+                value={String(data.pendingOrderCount ?? (data.pendingOrders || []).length).padStart(2, '0')}
+                hint="Chưa giao / đang giao"
                 accent="secondary"
               />
               <KpiCard

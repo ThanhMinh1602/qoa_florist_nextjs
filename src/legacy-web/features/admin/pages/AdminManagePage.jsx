@@ -17,7 +17,7 @@ import {
   serializeOrderFilters,
   toOrderListQuery,
 } from '../../../utils/orderFilters'
-import ManageUnifiedTable, { ManageUnifiedTableSkeleton } from '../components/ManageUnifiedTable'
+import ManageUnifiedTable, { ManageUnifiedTableHeader, ManageUnifiedTableSkeleton } from '../components/ManageUnifiedTable'
 import ExportOrdersExcelModal from '../components/ExportOrdersExcelModal'
 import OrderFilters from '../components/OrderFilters'
 import ManageUnifiedListMobile, {
@@ -62,6 +62,7 @@ function AdminManagePage() {
   const [exportOpen, setExportOpen] = useState(false)
   const isLgUp = useIsLgUp()
   const listScrollRef = useRef(null)
+  const [listScrollbarWidth, setListScrollbarWidth] = useState(0)
   const skipScrollOnMount = useRef(true)
   const lastScrollTopRef = useRef(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -148,6 +149,17 @@ function AdminManagePage() {
   }, [exportOpen, filters])
 
   const unifiedItems = useMemo(() => buildUnifiedManageItems(orders), [orders])
+
+  useEffect(() => {
+    if (!isLgUp || !listScrollRef.current) return undefined
+    const scrollable = listScrollRef.current
+    const updateWidth = () => setListScrollbarWidth(scrollable.offsetWidth - scrollable.clientWidth)
+    updateWidth()
+    const observer = new ResizeObserver(updateWidth)
+    observer.observe(scrollable)
+    if (scrollable.firstElementChild) observer.observe(scrollable.firstElementChild)
+    return () => observer.disconnect()
+  }, [isLgUp, isLoadingOrders, unifiedItems])
   const safePage = Math.min(page, totalPages)
   const pageFrom = total ? (safePage - 1) * PAGE_SIZE + 1 : 0
   const pageTo = Math.min(safePage * PAGE_SIZE, total)
@@ -407,6 +419,8 @@ function AdminManagePage() {
                   onReset={resetFilters}
                   expanded={filtersOpen}
                   onToggleExpanded={() => setFiltersOpen((open) => !open)}
+                  onExpand={() => setFiltersOpen(true)}
+                  onCollapse={() => setFiltersOpen(false)}
                 />
 
                 {isLgUp && selectedCount > 0 ? (
@@ -439,10 +453,23 @@ function AdminManagePage() {
           </p>
         ) : null}
 
+        {isLgUp && (isLoadingOrders || unifiedItems.length > 0) ? (
+          <div className="shrink-0 px-2 md:px-3 lg:px-4">
+            <div style={{ marginRight: listScrollbarWidth }}>
+              <ManageUnifiedTableHeader
+                items={unifiedItems}
+                selectedIds={selectedIds}
+                onToggleSelectAll={toggleSelectAll}
+                selectable={!isLoadingOrders}
+              />
+            </div>
+          </div>
+        ) : null}
+
         <div
           ref={listScrollRef}
           data-scroll-lock-scrollable
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-2 touch-pan-y [overflow-anchor:none] [-webkit-overflow-scrolling:touch] md:px-3 lg:px-4"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 touch-pan-y [overflow-anchor:none] [-webkit-overflow-scrolling:touch] md:px-3 lg:px-4"
           aria-busy={isLoadingOrders || undefined}
         >
           {isLoadingOrders ? (
@@ -457,7 +484,6 @@ function AdminManagePage() {
               startIndex={pageFrom}
               selectedIds={selectedIds}
               onToggleSelect={toggleSelect}
-              onToggleSelectAll={toggleSelectAll}
               onSelect={handleSelectOrder}
               onDelete={handleDelete}
               onShippingStatusChange={handleShippingStatusChange}

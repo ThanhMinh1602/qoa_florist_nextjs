@@ -23,6 +23,10 @@ const chipClass = (active) =>
       : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high',
   ].join(' ')
 
+function canOpenOnHover() {
+  return window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)').matches
+}
+
 function FilterField({ label, children }) {
   return (
     <label className="block min-w-0">
@@ -40,6 +44,8 @@ function OrderFilters({
   onReset,
   expanded = false,
   onToggleExpanded,
+  onExpand,
+  onCollapse,
 }) {
   const activeCount = countActiveOrderFilters({ ...filters, q: search })
   const summaryChips = summarizeActiveOrderFilters(filters)
@@ -54,7 +60,18 @@ function OrderFilters({
   }
 
   return (
-    <section className="overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm">
+    <section
+      className="overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse' && canOpenOnHover()) onExpand?.()
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse' && canOpenOnHover() && !event.currentTarget.contains(document.activeElement)) onCollapse?.()
+      }}
+      onBlurCapture={(event) => {
+        if (canOpenOnHover() && !event.currentTarget.contains(event.relatedTarget)) onCollapse?.()
+      }}
+    >
       <header className="flex items-center gap-1.5 px-2 py-1.5 md:px-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <MaterialIcon name="tune" className="text-base" />
@@ -97,15 +114,22 @@ function OrderFilters({
           onClick={onToggleExpanded}
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-primary"
           aria-expanded={expanded}
+          aria-controls="order-filter-panel"
           aria-label={expanded ? 'Thu bộ lọc' : 'Mở bộ lọc'}
           title={expanded ? 'Thu bộ lọc' : 'Mở bộ lọc'}
         >
-          <MaterialIcon name={expanded ? 'expand_less' : 'expand_more'} className="text-xl" />
+          <MaterialIcon name="expand_more" className={`text-xl transition-transform duration-300 ease-out motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} />
         </button>
       </header>
 
-      {expanded ? (
-        <div className="border-t border-outline-variant/20 p-2.5 md:p-3">
+      <div
+        id="order-filter-panel"
+        aria-hidden={!expanded}
+        inert={!expanded}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="border-t border-outline-variant/20 p-2.5 md:p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-on-surface">Bộ lọc</h3>
             {activeCount > 0 ? (
@@ -204,8 +228,9 @@ function OrderFilters({
               </div>
             </div>
           </div>
+          </div>
         </div>
-      ) : null}
+      </div>
     </section>
   )
 }

@@ -54,14 +54,15 @@ router.get('/overview', async (req, res, next) => {
     const tomorrow = new Date(dayStart)
     tomorrow.setDate(tomorrow.getDate() + 1)
 
-    const [allOrders, dayOrders, monthOrders, yearOrders, monthCash, pendingOrders, todayShip] =
+    const [allOrders, dayOrders, monthOrders, yearOrders, monthCash, pendingOrderCount, pendingOrders, todayShip] =
       await Promise.all([
         CustomerRequest.find({}).lean(),
         CustomerRequest.find({ createdAt: { $gte: dayStart } }).lean(),
         CustomerRequest.find({ createdAt: { $gte: monthStart } }).lean(),
         CustomerRequest.find({ createdAt: { $gte: yearStart } }).lean(),
         CashEntry.find({ date: { $gte: monthStart } }).lean(),
-        CustomerRequest.find({ status: { $in: ['pending', 'arranging', 'reviewed'] } })
+        CustomerRequest.countDocuments({ shippingStatus: { $ne: 'delivered' } }),
+        CustomerRequest.find({ shippingStatus: { $ne: 'delivered' } })
           .sort({ createdAt: -1 })
           .limit(10)
           .lean(),
@@ -145,6 +146,7 @@ router.get('/overview', async (req, res, next) => {
         },
         year: summarizeOrders(yearOrders),
         pendingOrders,
+        pendingOrderCount,
         todayShip,
         topProducts,
         recentCash: recentCash.map((entry) => ({

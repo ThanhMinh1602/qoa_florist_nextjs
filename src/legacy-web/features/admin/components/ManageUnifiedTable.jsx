@@ -16,17 +16,17 @@ const columns = [
   ['Lịch giao', '13%'],
   ['Khách hàng', '21%'],
   ['Sản phẩm', '19%'],
+  ['Note', '10%'],
   ['Tổng SP', '7%'],
   ['Yêu cầu thêm', '7%'],
   ['Tổng đơn', '7%'],
-  ['Note', '10%'],
   ['Cọc / CK', '7%'],
   ['Thao tác', '5%'],
 ]
-const th = 'min-w-0 border-b border-emerald-800/20 px-1.5 py-2.5 text-[11px] font-semibold leading-tight text-emerald-950'
+const th = 'min-w-0 border-b border-emerald-800/20 bg-[#b7dfca] px-1.5 py-2.5 text-[11px] font-semibold leading-tight text-emerald-950'
 const td = 'min-w-0 px-1.5 py-2.5 align-top text-xs leading-snug text-on-surface'
 const moneyCell = `${td} break-all text-right text-[11px] font-medium tabular-nums`
-const moneyColumnIndexes = new Set([4, 5, 6, 8])
+const moneyColumnIndexes = new Set([5, 6, 7, 8])
 
 function TableColumns() {
   return <colgroup>{columns.map(([label, width]) => <col key={label} style={{ width }} />)}</colgroup>
@@ -34,7 +34,7 @@ function TableColumns() {
 
 function TableHead({ allSelected = false, onToggleSelectAll, selectable = false }) {
   return (
-    <thead className="sticky top-0 z-10 bg-[#b7dfca]">
+    <thead>
       <tr>
         {columns.map(([label], index) => (
           <th key={label} scope="col" className={`${th} ${index === 0 || index === 9 ? 'text-center' : moneyColumnIndexes.has(index) ? 'text-right text-[10px]' : 'text-left'}`}>
@@ -58,8 +58,20 @@ function TableHead({ allSelected = false, onToggleSelectAll, selectable = false 
   )
 }
 
+export function ManageUnifiedTableHeader({ items = [], selectedIds = [], onToggleSelectAll, selectable = true }) {
+  const allSelected = items.length > 0 && items.every((item) => selectedIds.includes(item.id))
+  return (
+    <div className="w-full min-w-0 overflow-hidden rounded-t-xl border border-b-0 border-outline-variant/25 bg-surface-container-lowest shadow-sm">
+      <table className="w-full table-fixed border-collapse text-left">
+        <TableColumns />
+        <TableHead allSelected={allSelected} onToggleSelectAll={onToggleSelectAll} selectable={selectable} />
+      </table>
+    </div>
+  )
+}
+
 function ManageUnifiedTable({
-  items, startIndex = 1, selectedIds = [], onToggleSelect, onToggleSelectAll,
+  items, startIndex = 1, selectedIds = [], onToggleSelect,
   onSelect, onDelete, onShippingStatusChange,
   busy = false, updatingId = null, emptyLabel = 'Chưa có đơn',
 }) {
@@ -148,14 +160,11 @@ function ManageUnifiedTable({
       </div>
     )
   }
-  const allSelected = items.every((item) => selectedIds.includes(item.id))
-
   return (
     <>
-      <div className="w-full min-w-0 overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm">
+      <div className="w-full min-w-0 rounded-b-xl border border-t-0 border-outline-variant/25 bg-surface-container-lowest shadow-sm">
         <table className="w-full table-fixed border-collapse text-left">
           <TableColumns />
-          <TableHead allSelected={allSelected} onToggleSelectAll={onToggleSelectAll} selectable />
           <tbody className="divide-y divide-outline-variant/20">
             {items.map((item, index) => {
               const shippingStatus = SHIPPING_STATUS_META[item.shippingStatus] ?? SHIPPING_STATUS_META.pending
@@ -190,6 +199,14 @@ function ManageUnifiedTable({
                       </p>
                     )) : <span>—</span>}
                   </td>
+                  <td className={td}>
+                    <p className="line-clamp-3 break-words" title={item.note || ''}>{item.note || '—'}</p>
+                    {productNotes?.length ? (
+                      <p className="mt-1 line-clamp-2 break-words text-[10px] text-outline" title={productNotes.map((product) => product.note).join('; ')}>
+                        {productNotes.map((product) => product.note).join('; ')}
+                      </p>
+                    ) : null}
+                  </td>
                   <td className={moneyCell}>{formatMoney(item.productsTotal)}</td>
                   <td className={moneyCell}>
                     {formatMoney(item.addOnAmount)}
@@ -202,14 +219,6 @@ function ManageUnifiedTable({
                     ) : null}
                   </td>
                   <td className={`${moneyCell} font-bold text-primary`}>{formatMoney(item.subtotal)}</td>
-                  <td className={td}>
-                    <p className="line-clamp-3 break-words" title={item.note || ''}>{item.note || '—'}</p>
-                    {productNotes?.length ? (
-                      <p className="mt-1 line-clamp-2 break-words text-[10px] text-outline" title={productNotes.map((product) => product.note).join('; ')}>
-                        {productNotes.map((product) => product.note).join('; ')}
-                      </p>
-                    ) : null}
-                  </td>
                   <td className={moneyCell}>{formatMoney(item.deposit)}</td>
                   <td className={`${td} text-center`}>
                     <button
@@ -300,10 +309,9 @@ export default ManageUnifiedTable
 
 export function ManageUnifiedTableSkeleton({ rows = 8 }) {
   return (
-    <div className="w-full min-w-0 overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm">
+    <div className="w-full min-w-0 rounded-b-xl border border-t-0 border-outline-variant/25 bg-surface-container-lowest shadow-sm">
       <table className="w-full table-fixed border-collapse text-left">
         <TableColumns />
-        <TableHead />
         <tbody className="divide-y divide-outline-variant/20">
           {Array.from({ length: rows }).map((_, index) => (
             <tr key={index}>
