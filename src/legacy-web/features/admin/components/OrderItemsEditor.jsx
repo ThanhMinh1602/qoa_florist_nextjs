@@ -131,7 +131,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                     onBlur={() => {
                       if (!item.quantity) updateItem(index, { quantity: 1 })
                     }}
-                    className={`${lineInput} min-w-0 w-full tabular-nums`}
+                    className={`${lineInput} min-w-0 w-full text-center tabular-nums`}
                     title="Số lượng"
                     placeholder="SL"
                   />
