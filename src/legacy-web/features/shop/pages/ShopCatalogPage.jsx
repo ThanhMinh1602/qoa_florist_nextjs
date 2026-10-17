@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -122,7 +123,7 @@ function DesktopFilterPanel({
             name="search"
             className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-outline"
           />
-          <input
+          <ImeInput
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Tên hoa, nguyên liệu..."
@@ -437,7 +438,7 @@ function ShopCatalogPage() {
             name="search"
             className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[18px] text-outline"
           />
-          <input
+          <ImeInput
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Tìm hoa..."

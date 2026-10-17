@@ -1,7 +1,7 @@
 import { apiRequest } from './client'
 
 export function submitCustomRequestApi(data) {
-  return apiRequest('/custom-requests/admin', {
+  return apiRequest('/custom-requests', {
     method: 'POST',
     body: JSON.stringify(data),
   })

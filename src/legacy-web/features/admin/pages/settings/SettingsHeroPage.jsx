@@ -1,3 +1,4 @@
+import { ImeInput, ImeTextarea } from '../../../../components/common/ImeTextField'
 import { useEffect, useRef, useState } from 'react'
 import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { deleteUploadedImageApi } from '../../../../api/uploadsApi'
@@ -178,7 +179,7 @@ function SettingsHeroPage() {
 
             <label className="block">
               <span className="label-caps text-on-surface-variant">Tiêu đề banner</span>
-              <textarea
+              <ImeTextarea
                 rows={2}
                 value={copy.heroTitle}
                 onChange={(event) => updateCopyField('heroTitle', event.target.value)}
@@ -192,7 +193,7 @@ function SettingsHeroPage() {
 
             <label className="block">
               <span className="label-caps text-on-surface-variant">Phụ đề banner</span>
-              <textarea
+              <ImeTextarea
                 rows={3}
                 value={copy.heroSubtitle}
                 onChange={(event) => updateCopyField('heroSubtitle', event.target.value)}
@@ -204,7 +205,7 @@ function SettingsHeroPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="label-caps text-on-surface-variant">Nút chính</span>
-                <input
+                <ImeInput
                   type="text"
                   value={copy.heroCtaPrimary}
                   onChange={(event) => updateCopyField('heroCtaPrimary', event.target.value)}
@@ -214,7 +215,7 @@ function SettingsHeroPage() {
               </label>
               <label className="block">
                 <span className="label-caps text-on-surface-variant">Nút phụ</span>
-                <input
+                <ImeInput
                   type="text"
                   value={copy.heroCtaSecondary}
                   onChange={(event) => updateCopyField('heroCtaSecondary', event.target.value)}

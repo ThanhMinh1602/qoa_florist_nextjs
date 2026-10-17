@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
@@ -75,7 +76,7 @@ function CategoryFormDialog({
                     <span className={pageLabelClass}>
                       Tên danh mục <span className="text-primary">*</span>
                     </span>
-                    <input
+                    <ImeInput
                       ref={nameRef}
                       required
                       value={values.name}
@@ -153,7 +154,7 @@ function CategoryFormDialog({
     <>
       <label className="block text-sm">
         <span className="mb-1.5 block font-medium text-on-surface">Tên danh mục</span>
-        <input
+        <ImeInput
           ref={nameRef}
           required
           value={values.name}

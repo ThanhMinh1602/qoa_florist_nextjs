@@ -1,6 +1,14 @@
 import { logger } from '../utils/logger.js'
 
 export function errorHandler(error, _req, res, _next) {
+  if (error.type === 'request.size.invalid' || error.type === 'request.aborted') {
+    logger.warn({ err: error }, 'Incomplete request body')
+    return res.status(400).json({
+      success: false,
+      message: 'Dữ liệu gửi lên không đầy đủ. Vui lòng thử lại.',
+    })
+  }
+
   logger.error({ err: error }, 'Unhandled error')
 
   if (error.name === 'ValidationError') {

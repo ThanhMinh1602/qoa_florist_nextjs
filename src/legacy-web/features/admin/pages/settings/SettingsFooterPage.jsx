@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../../components/common/ImeTextField'
 import { useEffect, useRef, useState } from 'react'
 import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { LANDING_COPY_DEFAULTS, mergeLandingCopy } from '../../../../constants/landingCopy'
@@ -92,7 +93,7 @@ function SettingsFooterPage() {
         <div className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="block">
             <span className="label-caps text-on-surface-variant">Tên brand</span>
-            <input
+            <ImeInput
               type="text"
               value={copy.footerBrand}
               onChange={(event) => updateCopyField('footerBrand', event.target.value)}
@@ -102,7 +103,7 @@ function SettingsFooterPage() {
           </label>
           <label className="block">
             <span className="label-caps text-on-surface-variant">Dòng copyright</span>
-            <input
+            <ImeInput
               type="text"
               value={copy.footerCopyright}
               onChange={(event) => updateCopyField('footerCopyright', event.target.value)}
@@ -112,7 +113,7 @@ function SettingsFooterPage() {
           </label>
           <label className="block sm:col-span-2 lg:col-span-3">
             <span className="label-caps text-on-surface-variant">Tagline</span>
-            <input
+            <ImeInput
               type="text"
               value={copy.footerTagline}
               onChange={(event) => updateCopyField('footerTagline', event.target.value)}
@@ -122,7 +123,7 @@ function SettingsFooterPage() {
           </label>
           <label className="block">
             <span className="label-caps text-on-surface-variant">Email liên hệ</span>
-            <input
+            <ImeInput
               type="email"
               value={copy.footerEmail}
               onChange={(event) => updateCopyField('footerEmail', event.target.value)}
@@ -132,7 +133,7 @@ function SettingsFooterPage() {
           </label>
           <label className="block">
             <span className="label-caps text-on-surface-variant">Số Zalo (để trống = dùng env)</span>
-            <input
+            <ImeInput
               type="text"
               value={copy.footerZaloPhone}
               onChange={(event) => updateCopyField('footerZaloPhone', event.target.value)}

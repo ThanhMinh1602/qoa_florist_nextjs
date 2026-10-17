@@ -1,3 +1,4 @@
+import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { SHIPPING_PROVIDERS, SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
 import { fetchProductsApi } from '../../../api/productsApi'
@@ -269,7 +270,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
           <div className="mt-2 grid gap-x-3 gap-y-2 sm:grid-cols-2">
             <label className="block text-sm">
               <span className="mb-1 block font-medium text-on-surface">Tên KH</span>
-              <input
+              <ImeInput
                 type="text"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
@@ -278,7 +279,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
             </label>
             <label className="block text-sm">
               <span className="mb-1 block font-medium text-on-surface">SĐT</span>
-              <input
+              <ImeInput
                 type="tel"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
@@ -287,7 +288,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
             </label>
             <label className="block text-sm sm:col-span-2">
               <span className="mb-1 block font-medium text-on-surface">Địa chỉ</span>
-              <textarea
+              <ImeTextarea
                 rows={2}
                 value={deliveryAddress}
                 onChange={(e) => setDeliveryAddress(e.target.value)}
@@ -369,7 +370,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
             </label>
             <label className="block text-sm sm:col-span-2">
               <span className="mb-1 block font-medium text-on-surface">Mã vận đơn</span>
-              <input
+              <ImeInput
                 type="text"
                 inputMode="text"
                 autoComplete="off"
@@ -465,7 +466,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
               />
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-on-surface">Note đơn</span>
-                <textarea
+                <ImeTextarea
                   rows={2}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}

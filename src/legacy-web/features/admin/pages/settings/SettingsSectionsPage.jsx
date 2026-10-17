@@ -1,3 +1,4 @@
+import { ImeInput, ImeTextarea } from '../../../../components/common/ImeTextField'
 import { useEffect, useRef, useState } from 'react'
 import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { LANDING_COPY_DEFAULTS, mergeLandingCopy } from '../../../../constants/landingCopy'
@@ -110,7 +111,7 @@ function SettingsSectionsPage() {
               ).map((field) => (
                 <label key={field.key} className="block">
                   <span className="label-caps text-on-surface-variant">{field.label}</span>
-                  <input
+                  <ImeInput
                     type="text"
                     value={copy[field.key]}
                     onChange={(event) => updateCopyField(field.key, event.target.value)}
@@ -139,7 +140,7 @@ function SettingsSectionsPage() {
                 >
                   <span className="label-caps text-on-surface-variant">{field.label}</span>
                   {field.rows > 1 ? (
-                    <textarea
+                    <ImeTextarea
                       rows={field.rows}
                       value={copy[field.key]}
                       onChange={(event) => updateCopyField(field.key, event.target.value)}
@@ -147,7 +148,7 @@ function SettingsSectionsPage() {
                       className="input-glass mt-1.5 resize-y"
                     />
                   ) : (
-                    <input
+                    <ImeInput
                       type="text"
                       value={copy[field.key]}
                       onChange={(event) => updateCopyField(field.key, event.target.value)}

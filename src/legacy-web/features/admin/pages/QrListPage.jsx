@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
@@ -387,7 +388,7 @@ function QrListPage() {
 
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-8">
         <div className="flex flex-wrap gap-2">
-          <input
+          <ImeInput
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

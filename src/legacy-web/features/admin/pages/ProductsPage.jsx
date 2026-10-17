@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
@@ -510,7 +511,7 @@ function ProductsPage() {
                     </div>
                   ) : null}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <input
+                    <ImeInput
                       type="search"
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
@@ -627,7 +628,7 @@ function ProductsPage() {
       <header className="sticky top-0 z-20 border-b border-outline-variant/25 bg-background/95 px-4 py-4 backdrop-blur lg:px-10">
         <div className="flex items-center gap-4">
           <h2 className="shrink-0 font-display text-2xl text-primary">Quản lý sản phẩm</h2>
-          <input
+          <ImeInput
             type="search"
             value={search}
             onChange={(e) => {

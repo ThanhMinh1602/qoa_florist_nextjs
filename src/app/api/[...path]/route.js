@@ -10,14 +10,26 @@ async function handle(request) {
   }
 
   try {
-    await connectDB()
     const bytes = request.method === 'GET' || request.method === 'HEAD'
       ? null
       : Buffer.from(await request.arrayBuffer())
+    const requestHeaders = Object.fromEntries(request.headers)
+    const declaredLength = Number(requestHeaders['content-length'])
+    if (bytes && requestHeaders['content-length'] !== undefined && declaredLength !== bytes.length) {
+      console.warn(`${request.method} ${url.pathname}: incomplete request body (${bytes.length}/${requestHeaders['content-length']} bytes)`)
+      return Response.json(
+        { success: false, message: 'Dữ liệu gửi lên không đầy đủ. Vui lòng thử lại.' },
+        { status: 400 },
+      )
+    }
+    delete requestHeaders['transfer-encoding']
+    if (bytes) requestHeaders['content-length'] = String(bytes.length)
+    else delete requestHeaders['content-length']
+    await connectDB()
     const event = {
       httpMethod: request.method,
       path: url.pathname,
-      headers: Object.fromEntries(request.headers),
+      headers: requestHeaders,
       queryStringParameters: Object.fromEntries(url.searchParams),
       body: bytes?.toString('base64') ?? null,
       isBase64Encoded: Boolean(bytes),

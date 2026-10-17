@@ -1,3 +1,4 @@
+import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 import { SHIPPING_PROVIDERS } from '../../../constants/customRequestDefaults'
 import { normalizeTrackingCode } from '../../../utils/trackingCode'
 import DateDmYField from './DateDmYField'
@@ -22,7 +23,7 @@ export function OrderCustomerFieldsMobile({ values, onChange }) {
           <span className="mb-1 block text-xs font-medium text-on-surface">
             Tên KH <span className="text-primary">*</span>
           </span>
-          <input
+          <ImeInput
             type="text"
             value={values.customerName}
             onChange={handleChange('customerName')}
@@ -34,7 +35,7 @@ export function OrderCustomerFieldsMobile({ values, onChange }) {
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-on-surface">SĐT</span>
-          <input
+          <ImeInput
             type="tel"
             value={values.customerPhone}
             onChange={handleChange('customerPhone')}
@@ -46,7 +47,7 @@ export function OrderCustomerFieldsMobile({ values, onChange }) {
       </div>
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-on-surface">Địa chỉ</span>
-        <textarea
+        <ImeTextarea
           value={values.deliveryAddress}
           onChange={handleChange('deliveryAddress')}
           rows={2}
@@ -100,7 +101,7 @@ export function OrderNoteFieldsMobile({ values, onChange }) {
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-medium text-on-surface">Note đơn</span>
-      <textarea
+      <ImeTextarea
         value={values.note}
         onChange={handleChange('note')}
         rows={2}
@@ -133,7 +134,7 @@ export function OrderTrackingFieldsMobile({ values, onChange }) {
       </label>
       <label className="block">
         <span className="mb-1 block text-xs font-medium text-on-surface">Mã vận đơn</span>
-        <input
+        <ImeInput
           type="text"
           inputMode="text"
           autoComplete="off"

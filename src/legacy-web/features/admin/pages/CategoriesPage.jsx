@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { useSWRConfig } from 'swr'
@@ -568,7 +569,7 @@ function CategoriesPage() {
                   </div>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <input
+                  <ImeInput
                     type="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}

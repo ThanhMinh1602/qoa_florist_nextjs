@@ -1,4 +1,6 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import ViDatePicker from '../../../components/common/ViDatePicker'
 import {
   PAYMENT_STATUS_OPTIONS,
   SHIPPING_STATUS_OPTIONS,
@@ -66,7 +68,7 @@ function OrderFilters({
         if (event.pointerType === 'mouse' && canOpenOnHover()) onExpand?.()
       }}
       onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse' && canOpenOnHover() && !event.currentTarget.contains(document.activeElement)) onCollapse?.()
+        if (event.pointerType === 'mouse' && canOpenOnHover() && !document.querySelector('[data-vi-date-picker-open="true"]') && !event.currentTarget.contains(document.activeElement)) onCollapse?.()
       }}
       onBlurCapture={(event) => {
         if (canOpenOnHover() && !event.currentTarget.contains(event.relatedTarget)) onCollapse?.()
@@ -81,7 +83,7 @@ function OrderFilters({
             name="search"
             className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-base text-outline"
           />
-          <input
+          <ImeInput
             type="search"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
@@ -163,22 +165,14 @@ function OrderFilters({
                     ))}
                   </select>
                 </FilterField>
-                <FilterField label="Từ ngày">
-                  <input
-                    type="date"
-                    value={filters.from}
-                    onChange={(event) => onChange({ from: event.target.value })}
-                    className={controlClass}
-                  />
-                </FilterField>
-                <FilterField label="Đến ngày">
-                  <input
-                    type="date"
-                    value={filters.to}
-                    onChange={(event) => onChange({ to: event.target.value })}
-                    className={controlClass}
-                  />
-                </FilterField>
+                <div className="min-w-0">
+                  <span className="mb-1 block text-[10px] font-medium text-on-surface-variant">Từ ngày</span>
+                  <ViDatePicker label="Từ ngày" value={filters.from} onChange={(from) => onChange({ from })} className={controlClass} />
+                </div>
+                <div className="min-w-0">
+                  <span className="mb-1 block text-[10px] font-medium text-on-surface-variant">Đến ngày</span>
+                  <ViDatePicker label="Đến ngày" value={filters.to} onChange={(to) => onChange({ to })} className={controlClass} />
+                </div>
               </div>
               <div className="mt-2 flex gap-1 overflow-x-auto overscroll-x-contain touch-pan-x pb-0.5 [-webkit-overflow-scrolling:touch]">
                 {ORDER_DATE_PRESETS.map((item) => (

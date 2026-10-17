@@ -1,3 +1,4 @@
+import { ImeTextarea } from '../../../../components/common/ImeTextField'
 import { useEffect, useRef, useState } from 'react'
 import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { deleteUploadedImageApi } from '../../../../api/uploadsApi'
@@ -189,7 +190,7 @@ function SettingsPriceTiersPage() {
 
                   <label className="block">
                     <span className="label-caps text-on-surface-variant">Mô tả</span>
-                    <textarea
+                    <ImeTextarea
                       rows={3}
                       value={tier.description}
                       onChange={(event) => updateTierDescription(tier.id, event.target.value)}

@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { formatMoney } from '../../../utils/money'
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { sumAddOnItems } from '../../../../lib/order-add-ons'
@@ -50,7 +51,7 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
           <div className="mt-2 space-y-2">
             {values.addOnItems.map((item, index) => (
               <div key={index} className="flex items-center gap-1.5">
-                <input
+                <ImeInput
                   value={item.name}
                   onChange={(event) => onChange('addOnItems', values.addOnItems.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))}
                   placeholder="Tên yêu cầu (vd: thiệp viết tay)"
@@ -161,7 +162,7 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
 
       <label className="block">
         <span className="mb-0.5 block text-[11px] text-on-surface-variant">Ghi chú TT</span>
-        <input
+        <ImeInput
           value={values.paymentNote}
           onChange={(e) => onChange('paymentNote', e.target.value)}
           placeholder="vd: Đã ck 300k MB"

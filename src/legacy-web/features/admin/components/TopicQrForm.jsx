@@ -1,3 +1,4 @@
+import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 import { useEffect, useRef, useState } from 'react'
 import { countBracketPhrases } from '../../../constants/topicQrForms'
 import { MUSIC_TRACKS } from '../../../constants/galaxyMusic'
@@ -126,7 +127,7 @@ function PhraseListField({ field, values, onChange }) {
   }
 
   function handleKeyDown(event) {
-    if (event.key !== 'Enter') return
+    if (event.key !== 'Enter' || event.isComposing || event.nativeEvent?.isComposing || event.keyCode === 229) return
     event.preventDefault()
     insertNewBracketPair()
   }
@@ -137,7 +138,7 @@ function PhraseListField({ field, values, onChange }) {
         {field.label}
         {field.required ? <span className="text-secondary"> *</span> : null}
       </span>
-      <textarea
+      <ImeTextarea
         ref={inputRef}
         value={raw}
         onChange={(event) => onChange(field.name, event.target.value)}
@@ -179,7 +180,7 @@ function TopicQrForm({ fields, values, onChange }) {
         }
 
         const isTextarea = field.type === 'textarea'
-        const InputTag = isTextarea ? 'textarea' : 'input'
+        const InputTag = isTextarea ? ImeTextarea : ImeInput
 
         return (
           <label key={field.name} className="block">

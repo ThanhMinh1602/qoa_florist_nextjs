@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -428,7 +429,7 @@ async function handleSyncShares() {
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <label className="block min-w-0 flex-1">
                   <span className="label-caps text-on-surface-variant">Calendar ID</span>
-                  <input
+                  <ImeInput
                     type="text"
                     value={calendarId}
                     onChange={(event) => setCalendarId(event.target.value)}
@@ -457,7 +458,7 @@ async function handleSyncShares() {
               <span className="label-caps text-on-surface-variant">
                 Gmail share (tối đa 3, cách nhau bởi dấu phẩy)
               </span>
-              <input
+              <ImeInput
                 type="text"
                 value={emailsText}
                 onChange={(event) => setEmailsText(event.target.value)}

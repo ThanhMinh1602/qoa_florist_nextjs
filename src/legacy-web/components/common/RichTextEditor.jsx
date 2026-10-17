@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
@@ -52,6 +52,10 @@ function RichTextEditor({
   minHeightClass = 'min-h-[140px]',
   className = '',
 }) {
+  const composingRef = useRef(false)
+  const onChangeRef = useRef(onChange)
+  const editorRef = useRef(null)
+  onChangeRef.current = onChange
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -82,14 +86,30 @@ function RichTextEditor({
       attributes: {
         class: ['rich-text-prose outline-none', minHeightClass].join(' '),
       },
+      handleDOMEvents: {
+        compositionstart: () => {
+          composingRef.current = true
+          return false
+        },
+        compositionend: () => {
+          composingRef.current = false
+          requestAnimationFrame(() => {
+            if (editorRef.current) onChangeRef.current?.(normalizeRichText(editorRef.current.getHTML()))
+          })
+          return false
+        },
+      },
     },
     onUpdate: ({ editor: current }) => {
-      onChange?.(normalizeRichText(current.getHTML()))
+      if (!composingRef.current && !current.view.composing) {
+        onChangeRef.current?.(normalizeRichText(current.getHTML()))
+      }
     },
   })
+  editorRef.current = editor
 
   useEffect(() => {
-    if (!editor) return
+    if (!editor || composingRef.current || editor.view.composing) return
     const next = value || ''
     const current = normalizeRichText(editor.getHTML())
     if (next !== current) {

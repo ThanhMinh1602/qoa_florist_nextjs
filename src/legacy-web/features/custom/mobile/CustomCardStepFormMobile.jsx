@@ -1,3 +1,4 @@
+import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 const fieldClassName =
   'w-full rounded-xl border border-outline-variant/25 px-4 py-3.5 text-base text-on-surface outline-none transition placeholder:text-outline focus:border-primary/40 focus:ring-2 focus:ring-primary/20'
 
@@ -12,7 +13,7 @@ function CustomCardStepFormMobile({ values, onChange }) {
     <div className="space-y-4">
       <label className="block">
         <span className="mb-1.5 block text-sm font-medium text-on-surface">Tên người gửi</span>
-        <input
+        <ImeInput
           type="text"
           value={values.senderName}
           onChange={handleChange('senderName')}
@@ -26,7 +27,7 @@ function CustomCardStepFormMobile({ values, onChange }) {
         <span className="mb-1.5 block text-sm font-medium text-on-surface">
           Nhật Ny <span className="text-primary">*</span>
         </span>
-        <input
+        <ImeInput
           type="text"
           value={values.recipientName}
           onChange={handleChange('recipientName')}
@@ -40,7 +41,7 @@ function CustomCardStepFormMobile({ values, onChange }) {
         <span className="mb-1.5 block text-sm font-medium text-on-surface">
           Lời chúc <span className="text-primary">*</span>
         </span>
-        <textarea
+        <ImeTextarea
           value={values.message}
           onChange={handleChange('message')}
           className={`${fieldClassName} min-h-32 resize-y leading-6`}

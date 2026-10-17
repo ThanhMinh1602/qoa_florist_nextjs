@@ -1,3 +1,4 @@
+import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 import { formatMoney } from '../../../utils/money'
 import MoneyInput from './MoneyInput'
 
@@ -95,7 +96,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                 className="rounded-lg border border-outline-variant/25 bg-surface-container-low/15 p-2"
               >
                 <div className="grid grid-cols-[minmax(0,1fr)_3.25rem_6.5rem_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,1.4fr)_3.25rem_6.5rem_minmax(0,1fr)_auto_auto]">
-                  <input
+                  <ImeInput
                     value={item.productName || ''}
                     onChange={(e) => updateItem(index, { productName: e.target.value })}
                     placeholder="Tên SP"
@@ -124,7 +125,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                     title="Đơn giá"
                     placeholder="Giá"
                   />
-                  <input
+                  <ImeInput
                     value={item.color || ''}
                     onChange={(e) => updateItem(index, { color: e.target.value })}
                     placeholder="Màu"
@@ -141,7 +142,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                     Xóa
                   </button>
                 </div>
-                <textarea
+                <ImeTextarea
                   rows={2}
                   value={item.note || ''}
                   onChange={(e) => updateItem(index, { note: e.target.value })}

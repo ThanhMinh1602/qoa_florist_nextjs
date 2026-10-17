@@ -1,3 +1,4 @@
+import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 import { SHIPPING_PROVIDERS } from '../../../constants/customRequestDefaults'
 import { normalizeTrackingCode } from '../../../utils/trackingCode'
 import DateDmYField from './DateDmYField'
@@ -21,7 +22,7 @@ export function OrderCustomerFields({ values, onChange }) {
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">
           Tên KH <span className="text-primary">*</span>
         </span>
-        <input
+        <ImeInput
           type="text"
           value={values.customerName}
           onChange={handleChange('customerName')}
@@ -32,7 +33,7 @@ export function OrderCustomerFields({ values, onChange }) {
       </label>
       <label className="block">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">SĐT</span>
-        <input
+        <ImeInput
           type="tel"
           value={values.customerPhone}
           onChange={handleChange('customerPhone')}
@@ -42,7 +43,7 @@ export function OrderCustomerFields({ values, onChange }) {
       </label>
       <label className="block sm:col-span-2">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">Địa chỉ</span>
-        <textarea
+        <ImeTextarea
           value={values.deliveryAddress}
           onChange={handleChange('deliveryAddress')}
           rows={2}
@@ -95,7 +96,7 @@ export function OrderNoteFields({ values, onChange }) {
   return (
     <label className="block">
       <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">Note đơn</span>
-      <textarea
+      <ImeTextarea
         value={values.note}
         onChange={handleChange('note')}
         rows={2}
@@ -130,7 +131,7 @@ export function OrderTrackingFields({ values, onChange }) {
       </label>
       <label className="block">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">Mã vận đơn</span>
-        <input
+        <ImeInput
           type="text"
           inputMode="text"
           autoComplete="off"

@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
@@ -9,6 +10,7 @@ import { useCashbook } from '../../../hooks/swr'
 import { useScrollLock } from '../../../hooks/useScrollLock'
 import { formatMoney, toDateInputValue } from '../../../utils/money'
 import MoneyInput from '../components/MoneyInput'
+import ViDatePicker from '../../../components/common/ViDatePicker'
 
 const EMPTY = {
   type: 'expense',
@@ -139,11 +141,11 @@ function CashbookPage() {
         <option value="expense">Chi tiêu</option>
         <option value="income">Thu nhập</option>
       </select>
-      <input
-        type="date"
+      <ViDatePicker
         required
+        label="Ngày bút toán"
         value={form.date}
-        onChange={(e) => setForm((p) => ({ ...p, date: e.target.value }))}
+        onChange={(date) => setForm((p) => ({ ...p, date }))}
         className="input-glass"
       />
       <MoneyInput
@@ -153,14 +155,14 @@ function CashbookPage() {
         onChange={(next) => setForm((p) => ({ ...p, amount: next }))}
         className="input-glass"
       />
-      <input
+      <ImeInput
         required
         placeholder="Nội dung"
         value={form.content}
         onChange={(e) => setForm((p) => ({ ...p, content: e.target.value }))}
         className="input-glass md:col-span-2"
       />
-      <input
+      <ImeInput
         placeholder="Đối tượng (Ny, anh Hiếu...)"
         value={form.counterparty}
         onChange={(e) => setForm((p) => ({ ...p, counterparty: e.target.value }))}

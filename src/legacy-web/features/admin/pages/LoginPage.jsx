@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -79,7 +80,7 @@ function LoginPage() {
                   name="person"
                   className="pointer-events-none absolute top-1/2 left-3.5 z-10 -translate-y-1/2 text-[1.2rem] text-primary/50 transition-colors group-focus-within:text-primary"
                 />
-                <input
+                <ImeInput
                   id="username"
                   type="text"
                   value={username}
@@ -102,7 +103,7 @@ function LoginPage() {
                   name="lock"
                   className="pointer-events-none absolute top-1/2 left-3.5 z-10 -translate-y-1/2 text-[1.2rem] text-primary/50 transition-colors group-focus-within:text-primary"
                 />
-                <input
+                <ImeInput
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}

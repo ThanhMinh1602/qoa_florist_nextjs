@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useState } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 
@@ -51,7 +52,7 @@ function ChangePasswordPage() {
               <span className="mb-1.5 block text-sm font-medium text-on-surface">
                 Mật khẩu hiện tại
               </span>
-              <input
+              <ImeInput
                 type="password"
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
@@ -63,7 +64,7 @@ function ChangePasswordPage() {
 
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-on-surface">Mật khẩu mới</span>
-              <input
+              <ImeInput
                 type="password"
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
@@ -79,7 +80,7 @@ function ChangePasswordPage() {
               <span className="mb-1.5 block text-sm font-medium text-on-surface">
                 Xác nhận mật khẩu mới
               </span>
-              <input
+              <ImeInput
                 type="password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}

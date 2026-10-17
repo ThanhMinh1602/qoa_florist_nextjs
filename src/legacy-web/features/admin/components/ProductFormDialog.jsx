@@ -1,3 +1,4 @@
+import { ImeInput } from '../../../components/common/ImeTextField'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -589,7 +590,7 @@ function ProductColorsField({
                 </div>
               ) : (
                 <div className="mt-2 flex w-full min-w-0 items-center gap-1.5">
-                  <input
+                  <ImeInput
                     value={color.name || ''}
                     onChange={(event) => updateColor(color.id, { name: event.target.value })}
                     placeholder="Tên màu"
@@ -783,14 +784,14 @@ function ProductFormDialog({
       {quickCategoryOpen ? (
         <div className="mb-2 rounded-lg border border-outline-variant/25 bg-white p-2">
           <div className="flex gap-2">
-            <input
+            <ImeInput
               ref={quickCategoryRef}
               value={quickCategoryName}
               onChange={(e) => setQuickCategoryName(e.target.value)}
               placeholder="Tên danh mục mới"
               className={fieldClass}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.isComposing && !e.nativeEvent?.isComposing && e.keyCode !== 229) {
                   e.preventDefault()
                   handleQuickCreateCategory(e)
                 }
@@ -886,14 +887,14 @@ function ProductFormDialog({
       {quickCategoryOpen ? (
         <div className="mb-3 rounded-xl border border-outline-variant/25 bg-white p-2.5">
           <div className="flex gap-2">
-            <input
+            <ImeInput
               ref={quickCategoryRef}
               value={quickCategoryName}
               onChange={(e) => setQuickCategoryName(e.target.value)}
               placeholder="Tên danh mục mới"
               className={`${inputClass} !py-2`}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.isComposing && !e.nativeEvent?.isComposing && e.keyCode !== 229) {
                   e.preventDefault()
                   handleQuickCreateCategory(e)
                 }
@@ -977,7 +978,7 @@ function ProductFormDialog({
                 <span className={labelClass}>
                   Tên SP <span className="text-primary">*</span>
                 </span>
-                <input
+                <ImeInput
                   required
                   value={values.name}
                   onChange={(e) => onChange('name', e.target.value)}
@@ -1102,7 +1103,7 @@ function ProductFormDialog({
         </label>
         <label className="block text-sm">
           <span className={labelClass}>Tên sản phẩm</span>
-          <input
+          <ImeInput
             required
             value={values.name}
             onChange={(e) => onChange('name', e.target.value)}
@@ -1284,7 +1285,7 @@ function ProductFormDialog({
                 {readOnly ? (
                   <p className={readValueClass}>{values.name || '—'}</p>
                 ) : (
-                  <input
+                  <ImeInput
                     required
                     value={values.name}
                     onChange={(e) => onChange('name', e.target.value)}
