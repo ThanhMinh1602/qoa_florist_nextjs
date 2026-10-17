@@ -13,6 +13,7 @@ const categorySchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    nameKey: { type: String },
     slug: {
       type: String,
       required: true,
@@ -42,5 +43,7 @@ const categorySchema = new mongoose.Schema(
   },
   { versionKey: false },
 )
+
+categorySchema.index({ nameKey: 1 }, { unique: true, partialFilterExpression: { nameKey: { $type: 'string' } } })
 
 export const Category = mongoose.models.Category || mongoose.model('Category', categorySchema)

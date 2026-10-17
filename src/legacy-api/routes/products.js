@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { Product } from '../models/Product.js'
 import { Category } from '../models/Category.js'
+import { findDuplicateName, nameKey, normalizeDisplayName } from '../../lib/name-key.js'
 
 const router = Router()
 
@@ -202,7 +203,7 @@ function normalizeProductBody(body = {}) {
 
   const payload = {
     code: normalizeProductCode(body.code),
-    name: body.name?.trim() ?? '',
+    name: normalizeDisplayName(body.name),
     materials: body.materials?.trim() ?? '',
     description: body.description?.trim() ?? '',
     images,
@@ -489,6 +490,11 @@ router.post('/', async (req, res, next) => {
     if (!payload.name) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên sản phẩm.' })
     }
+    payload.nameKey = nameKey(payload.name)
+    const existingNames = await Product.find({ ...NOT_DELETED, $or: [{ nameKey: payload.nameKey }, { nameKey: { $exists: false } }] }).select('id name').lean()
+    if (findDuplicateName(existingNames, payload.name)) {
+      return res.status(409).json({ success: false, message: 'Tên sản phẩm đã tồn tại.' })
+    }
     if (payload.categoryIds === undefined) payload.categoryIds = []
 
     if (!payload.code || !isValidProductCode(payload.code)) {
@@ -510,6 +516,7 @@ router.post('/', async (req, res, next) => {
     const categoryMap = await loadCategoryMap(lean.categoryIds || [])
     res.status(201).json({ success: true, data: serializeProduct(lean, categoryMap) })
   } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ success: false, message: error.keyPattern?.nameKey ? 'Tên sản phẩm đã tồn tại.' : 'Mã sản phẩm đã tồn tại.' })
     next(error)
   }
 })
@@ -527,6 +534,11 @@ router.patch('/:id', async (req, res, next) => {
     })
     if (!payload.name) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên sản phẩm.' })
+    }
+    payload.nameKey = nameKey(payload.name)
+    const existingNames = await Product.find({ ...NOT_DELETED, $or: [{ nameKey: payload.nameKey }, { nameKey: { $exists: false } }] }).select('id name').lean()
+    if (findDuplicateName(existingNames, payload.name, existing.id)) {
+      return res.status(409).json({ success: false, message: 'Tên sản phẩm đã tồn tại.' })
     }
 
     if (!payload.code || !isValidProductCode(payload.code)) {
@@ -548,6 +560,7 @@ router.patch('/:id', async (req, res, next) => {
     const categoryMap = await loadCategoryMap(lean.categoryIds || [])
     res.json({ success: true, data: serializeProduct(lean, categoryMap) })
   } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ success: false, message: error.keyPattern?.nameKey ? 'Tên sản phẩm đã tồn tại.' : 'Mã sản phẩm đã tồn tại.' })
     next(error)
   }
 })

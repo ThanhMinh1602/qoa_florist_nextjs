@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { Category } from '../models/Category.js'
 import { Product } from '../models/Product.js'
+import { findDuplicateName, nameKey, normalizeDisplayName } from '../../lib/name-key.js'
 
 const router = Router()
 
@@ -94,9 +95,14 @@ router.get('/', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
-    const name = String(req.body?.name || '').trim()
+    const name = normalizeDisplayName(req.body?.name)
     if (!name) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên danh mục.' })
+    }
+    const normalizedName = nameKey(name)
+    const existingNames = await Category.find({ $or: [{ nameKey: normalizedName }, { nameKey: { $exists: false } }] }).select('id name').lean()
+    if (findDuplicateName(existingNames, name)) {
+      return res.status(409).json({ success: false, message: 'Tên danh mục đã tồn tại.' })
     }
 
     let slug = slugify(req.body?.slug || name)
@@ -110,6 +116,7 @@ router.post('/', async (req, res, next) => {
     const category = await Category.create({
       id: randomUUID(),
       name,
+      nameKey: normalizedName,
       slug,
       showInQuickFilter: req.body?.showInQuickFilter !== false,
       sortOrder: Number(req.body?.sortOrder) || 0,
@@ -118,6 +125,7 @@ router.post('/', async (req, res, next) => {
 
     res.status(201).json({ success: true, data: serializeCategory(category.toObject()) })
   } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ success: false, message: error.keyPattern?.nameKey ? 'Tên danh mục đã tồn tại.' : 'Slug danh mục đã tồn tại.' })
     next(error)
   }
 })
@@ -130,7 +138,15 @@ router.patch('/:id', async (req, res, next) => {
     }
 
     if (req.body?.name !== undefined) {
-      existing.name = String(req.body.name || '').trim() || existing.name
+      const name = normalizeDisplayName(req.body.name)
+      if (!name) return res.status(400).json({ success: false, message: 'Vui lòng nhập tên danh mục.' })
+      const normalizedName = nameKey(name)
+      const existingNames = await Category.find({ $or: [{ nameKey: normalizedName }, { nameKey: { $exists: false } }] }).select('id name').lean()
+      if (findDuplicateName(existingNames, name, existing.id)) {
+        return res.status(409).json({ success: false, message: 'Tên danh mục đã tồn tại.' })
+      }
+      existing.name = name
+      existing.nameKey = normalizedName
     }
     if (req.body?.slug !== undefined) {
       const nextSlug = slugify(req.body.slug)
@@ -155,6 +171,7 @@ router.patch('/:id', async (req, res, next) => {
     await existing.save()
     res.json({ success: true, data: serializeCategory(existing.toObject()) })
   } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ success: false, message: error.keyPattern?.nameKey ? 'Tên danh mục đã tồn tại.' : 'Slug danh mục đã tồn tại.' })
     next(error)
   }
 })

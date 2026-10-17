@@ -31,6 +31,7 @@ function CategoryFormDialog({
   onClose,
   onDelete,
   formError,
+  duplicateName,
   isEditing,
   /** `dialog` = sheet (desktop). `page` = màn full (mobile). */
   mode = 'dialog',
@@ -82,8 +83,10 @@ function CategoryFormDialog({
                       value={values.name}
                       onChange={(e) => onChange('name', e.target.value)}
                       placeholder="Ví dụ: Hoa sáp"
+                      aria-invalid={Boolean(duplicateName)}
                       className={pageFieldClass}
                     />
+                    {duplicateName && <span role="alert" className="mt-1 block text-xs text-red-600">Tên danh mục đã tồn tại: “{duplicateName}”.</span>}
                   </label>
                 </div>
               </div>
@@ -160,8 +163,10 @@ function CategoryFormDialog({
           value={values.name}
           onChange={(e) => onChange('name', e.target.value)}
           placeholder="Ví dụ: Hoa sáp"
+          aria-invalid={Boolean(duplicateName)}
           className={inputClass}
         />
+        {duplicateName && <span role="alert" className="mt-1 block text-xs text-red-600">Tên danh mục đã tồn tại: “{duplicateName}”.</span>}
       </label>
 
       <div className="space-y-2.5 rounded-2xl border border-outline-variant/25 bg-surface-container-low/40 p-3">

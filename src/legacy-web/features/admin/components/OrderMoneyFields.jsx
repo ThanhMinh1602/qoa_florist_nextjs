@@ -9,6 +9,7 @@ import { formatMoney } from '../../../utils/money'
 import { matchesSearch } from '../../../utils/searchText'
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { sumAddOnItems } from '../../../../lib/order-add-ons'
+import { findDuplicateName, nameKey } from '../../../../lib/name-key'
 import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerOptionClass, pickerTriggerClass } from './AdminDropdownSearch'
 import AdminFloatingMenu from './AdminFloatingMenu'
 import MoneyInput from './MoneyInput'
@@ -32,7 +33,9 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
   addOnItemsRef.current = values.addOnItems || []
   const { mutate } = useSWRConfig()
   const { data: accessoryResponse, error: accessoriesError, isLoading: accessoriesLoading } = useSWR(swrKeys.accessories(true), () => fetchAccessoriesApi(true))
+  const { data: allAccessoryResponse } = useSWR(swrKeys.accessories(), () => fetchAccessoriesApi())
   const accessories = accessoryResponse?.data || []
+  const allAccessories = allAccessoryResponse?.data || accessories
   const filteredAccessories = accessories.filter((accessory) => matchesSearch(accessorySearch, accessory.name))
   const activeAccessory = filteredAccessories.find((accessory) => accessory.id === activeAccessoryId) || filteredAccessories[0]
 
@@ -71,20 +74,28 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
     onChange('addOnItems', [...addOnItemsRef.current, { name: accessory.name, amount: accessory.price, accessoryId: accessory.id }])
     setAccessoryMenuOpen(false)
   }
-  const privateAccessoryErrors = addOnItemsRef.current.map((item) => {
+  const privateAccessoryErrors = addOnItemsRef.current.map((item, index) => {
     if (item.accessoryId) return null
     const amount = String(item.amount ?? '').trim()
+    const duplicate = findDuplicateName(allAccessories, item.name)?.name ||
+      addOnItemsRef.current.find((other, otherIndex) => otherIndex !== index && nameKey(other.name) && nameKey(other.name) === nameKey(item.name))?.name
     return {
       name: !String(item.name ?? '').trim(),
       amount: !amount || !Number.isFinite(Number(amount)) || Number(amount) < 0,
+      duplicate,
     }
   })
-  const hasIncompletePrivateAccessory = privateAccessoryErrors.some((errors) => errors?.name || errors?.amount)
+  const hasIncompletePrivateAccessory = privateAccessoryErrors.some((errors) => errors?.name || errors?.amount || errors?.duplicate)
+  const duplicateQuickAccessory = findDuplicateName(allAccessories, quickName)
 
   async function createQuickAccessory() {
     const name = quickName.trim()
     if (!name || quickPrice === '') {
       setQuickError('Nhập tên và giá phụ kiện.')
+      return
+    }
+    if (duplicateQuickAccessory) {
+      setQuickError(`Phụ kiện “${duplicateQuickAccessory.name}” đã tồn tại. Hãy chọn trong danh sách có sẵn.`)
       return
     }
     setQuickBusy(true)
@@ -144,7 +155,7 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
             <MaterialIcon name="add" className="text-sm" /> Thêm phụ kiện riêng
           </button>
         </div>
-        {hasIncompletePrivateAccessory && <p role="status" aria-live="polite" className="mt-1.5 text-xs text-amber-700">Nhập đủ tên và giá cho phụ kiện riêng hiện tại trước khi thêm mục mới.</p>}
+        {hasIncompletePrivateAccessory && <p role="status" aria-live="polite" className="mt-1.5 text-xs text-amber-700">Hoàn tất phụ kiện riêng và xử lý tên trùng trước khi thêm mục mới.</p>}
 
         <div className="mt-2 rounded-lg bg-surface-container-low/70 p-2.5">
           <span className="mb-1 block text-[11px] font-semibold text-on-surface-variant">Phụ kiện có sẵn</span>
@@ -206,10 +217,11 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
           {quickCreateOpen && <div className="mt-2 rounded-lg border border-primary/20 bg-surface-container-lowest p-2.5">
             <p className="mb-2 text-xs text-on-surface-variant">Lưu vào danh mục và thêm ngay vào đơn.</p>
             <div className="grid min-w-0 gap-2">
-              <ImeInput value={quickName} onChange={(event) => setQuickName(event.target.value)} placeholder="Tên phụ kiện" aria-label="Tên phụ kiện mới" maxLength={120} className={`${inputClass} min-w-0`} />
+              <ImeInput value={quickName} onDraftChange={(event) => { setQuickName(event.target.value); setQuickError('') }} placeholder="Tên phụ kiện" aria-label="Tên phụ kiện mới" maxLength={120} aria-invalid={Boolean(duplicateQuickAccessory)} className={`${inputClass} min-w-0`} />
+              {duplicateQuickAccessory && <p role="alert" className="text-xs text-red-600">Phụ kiện “{duplicateQuickAccessory.name}” đã tồn tại. Hãy chọn trong danh sách có sẵn.</p>}
               <div className="flex min-w-0 gap-2">
                 <MoneyInput value={quickPrice} onChange={setQuickPrice} placeholder="Giá bán" aria-label="Giá phụ kiện mới" className={`${inputClass} min-w-0 flex-1`} />
-                <button type="button" disabled={quickBusy} onClick={createQuickAccessory} className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-container disabled:opacity-50">{quickBusy ? 'Đang lưu...' : 'Lưu & thêm'}</button>
+                <button type="button" disabled={quickBusy || Boolean(duplicateQuickAccessory)} onClick={createQuickAccessory} className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-container disabled:opacity-50">{quickBusy ? 'Đang lưu...' : 'Lưu & thêm'}</button>
               </div>
             </div>
             {quickError && <p role="alert" className="mt-1.5 text-xs text-red-600">{quickError}</p>}
@@ -235,12 +247,12 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
                   <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Xóa phụ kiện riêng ${index + 1}`} className="flex h-6 w-6 items-center justify-center rounded-md text-red-600 hover:bg-red-50"><MaterialIcon name="close" className="text-base" /></button>
                 </div>
                 <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
-                  <ImeInput value={item.name} onDraftChange={(event) => onChange('addOnItems', addOnItemsRef.current.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} placeholder="Tên phụ kiện" aria-label={`Tên phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.name || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.name ? 'border-red-300' : ''}`} />
+                  <ImeInput value={item.name} onDraftChange={(event) => onChange('addOnItems', addOnItemsRef.current.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} placeholder="Tên phụ kiện" aria-label={`Tên phụ kiện riêng ${index + 1}`} aria-invalid={Boolean(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate)} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate ? 'border-red-300' : ''}`} />
                   <MoneyInput value={item.amount} onChange={(amount) => onChange('addOnItems', addOnItemsRef.current.map((entry, i) => i === index ? { ...entry, amount } : entry))} placeholder="Giá" aria-label={`Giá phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.amount || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.amount ? 'border-red-300' : ''}`} />
                 </div>
-                {(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.amount) && (
+                {(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.amount || privateAccessoryErrors[index]?.duplicate) && (
                   <p role="status" aria-live="polite" className="mt-1 text-[11px] text-red-600">
-                    {privateAccessoryErrors[index]?.name && privateAccessoryErrors[index]?.amount
+                    {privateAccessoryErrors[index]?.duplicate ? `Phụ kiện “${privateAccessoryErrors[index].duplicate}” đã tồn tại.` : privateAccessoryErrors[index]?.name && privateAccessoryErrors[index]?.amount
                       ? 'Nhập tên và giá phụ kiện.'
                       : privateAccessoryErrors[index]?.name ? 'Nhập tên phụ kiện.' : 'Nhập giá hợp lệ.'}
                   </p>

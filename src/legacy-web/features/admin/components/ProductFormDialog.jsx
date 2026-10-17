@@ -14,6 +14,7 @@ import { createId } from '../../../utils/id'
 import { resizeImageFile, resizeImageFiles } from '../../../utils/resizeImage'
 import AdminMobileFormActions from './AdminMobileFormActions'
 import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerOptionClass, pickerTriggerClass } from './AdminDropdownSearch'
+import { findDuplicateName } from '../../../../lib/name-key'
 import MoneyInput from './MoneyInput'
 import { formatMoney, parseMoneyInput } from '../../../utils/money'
 import { matchesSearch } from '../../../utils/searchText'
@@ -669,6 +670,7 @@ function ProductFormDialog({
   categoryOptions = [],
   isEditing,
   formError,
+  duplicateName,
   title,
   formId = 'product-form-page',
   readOnly = false,
@@ -751,6 +753,11 @@ function ProductFormDialog({
     event.stopPropagation()
     const name = quickCategoryName.trim()
     if (!name || !onQuickCreateCategory) return
+    const duplicate = findDuplicateName(categoryOptions, name)
+    if (duplicate) {
+      setQuickCategoryError(`Danh mục “${duplicate.name}” đã tồn tại.`)
+      return
+    }
     setQuickCategoryBusy(true)
     setQuickCategoryError('')
     try {
@@ -1042,8 +1049,10 @@ function ProductFormDialog({
                   value={values.name}
                   onChange={(e) => onChange('name', e.target.value)}
                   placeholder="Tên sản phẩm"
+                  aria-invalid={Boolean(duplicateName)}
                   className={fieldClass}
                 />
+                {duplicateName && <span role="alert" className="mt-1 block text-xs text-red-600">Tên sản phẩm đã tồn tại: “{duplicateName}”.</span>}
               </label>
             </div>
             <label className="block">
@@ -1167,8 +1176,10 @@ function ProductFormDialog({
             value={values.name}
             onChange={(e) => onChange('name', e.target.value)}
             placeholder="VD: Bó hồng đỏ Valentine"
+            aria-invalid={Boolean(duplicateName)}
             className={fieldClass}
           />
+          {duplicateName && <span role="alert" className="mt-1 block text-xs text-red-600">Tên sản phẩm đã tồn tại: “{duplicateName}”.</span>}
         </label>
       </div>
 
@@ -1349,9 +1360,11 @@ function ProductFormDialog({
                     value={values.name}
                     onChange={(e) => onChange('name', e.target.value)}
                     placeholder="Tên sản phẩm"
+                    aria-invalid={Boolean(duplicateName)}
                     className={fieldClass}
                   />
                 )}
+                {!readOnly && duplicateName && <p role="alert" className="mt-1 text-xs text-red-600">Tên sản phẩm đã tồn tại: “{duplicateName}”.</p>}
               </div>
             </div>
             <div>

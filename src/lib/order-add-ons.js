@@ -1,6 +1,8 @@
+import { nameKey } from './name-key.js'
+
 export function normalizeAddOnItems(value) {
   if (!Array.isArray(value)) throw new Error('Danh sách yêu cầu thêm không hợp lệ.')
-  return value.map((item) => {
+  const normalized = value.map((item) => {
     const name = String(item?.name || '').trim()
     const amount = Number(item?.amount)
     if (!name || !Number.isFinite(amount) || amount < 0) {
@@ -9,6 +11,13 @@ export function normalizeAddOnItems(value) {
     const accessoryId = String(item?.accessoryId || '').trim()
     return { name, amount: Math.round(amount), ...(accessoryId ? { accessoryId } : {}) }
   })
+  normalized.forEach((item, index) => {
+    if (item.accessoryId) return
+    if (normalized.some((other, otherIndex) => otherIndex !== index && nameKey(other.name) === nameKey(item.name))) {
+      throw new Error(`Phụ kiện riêng “${item.name}” đã có trong đơn.`)
+    }
+  })
+  return normalized
 }
 
 export function sumAddOnItems(items = []) {

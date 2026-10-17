@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { fetchCustomRequestsApi } from '../../../api/customRequestsApi'
 import { fetchGoogleCalendarStatusApi } from '../../../api/googleCalendarApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import ViDatePicker from '../../../components/common/ViDatePicker'
 import { formatDeliverySlotDisplay, formatViDate } from '../../../utils/dateFormat'
 
 const WEEKDAY_LABELS = [
@@ -292,6 +293,14 @@ function AdminCalendarPage() {
     setSelectedIso(iso)
   }
 
+  function jumpToDay(iso) {
+    setSelectedIso(iso)
+    if (!iso) return
+    const [nextYear, nextMonth] = iso.split('-').map(Number)
+    setYear(nextYear)
+    setMonth(nextMonth)
+  }
+
   function shiftMonth(delta) {
     const date = new Date(year, month - 1 + delta, 1)
     const nextYear = date.getFullYear()
@@ -319,6 +328,9 @@ function AdminCalendarPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="w-40" title="Nhập ngày hoặc chọn từ lịch">
+                <ViDatePicker label="Chọn ngày xem" value={selectedIso} onChange={jumpToDay} className="h-9 w-full rounded-xl border border-outline-variant/30 bg-white px-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20" />
+              </div>
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}

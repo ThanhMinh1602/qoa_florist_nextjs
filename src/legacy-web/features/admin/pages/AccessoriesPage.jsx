@@ -7,6 +7,7 @@ import { useDialog } from '../../../context/DialogContext'
 import { swrKeys } from '../../../hooks/swr/keys'
 import { formatMoney } from '../../../utils/money'
 import { createAccessoryApi, deleteAccessoryApi, fetchAccessoriesApi, updateAccessoryApi } from '../../../api/accessoriesApi'
+import { findDuplicateName } from '../../../../lib/name-key'
 import MoneyInput from '../components/MoneyInput'
 
 const emptyForm = { name: '', price: '', active: true }
@@ -21,6 +22,7 @@ function AccessoriesPage() {
   const [editingId, setEditingId] = useState(null)
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(false)
+  const duplicateAccessory = findDuplicateName(accessories, form.name, editingId)
   const shown = useMemo(() => accessories.filter((item) => item.name.toLocaleLowerCase('vi-VN').includes(search.trim().toLocaleLowerCase('vi-VN'))), [accessories, search])
 
   async function refresh() {
@@ -32,6 +34,10 @@ function AccessoriesPage() {
     const name = form.name.trim()
     if (!name || form.price === '') {
       await alert({ title: 'Thiếu thông tin', message: 'Nhập tên và giá phụ kiện.', variant: 'error' })
+      return
+    }
+    if (duplicateAccessory) {
+      await alert({ title: 'Trùng phụ kiện', message: `Phụ kiện “${duplicateAccessory.name}” đã tồn tại.`, variant: 'error' })
       return
     }
     setBusy(true)
@@ -83,14 +89,15 @@ function AccessoriesPage() {
         <form onSubmit={save} className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4 shadow-sm sm:p-5">
           <h2 className="mb-4 font-semibold text-on-surface">{editingId ? 'Sửa phụ kiện' : 'Thêm phụ kiện'}</h2>
           <label className="mb-3 block text-sm text-on-surface-variant">Tên phụ kiện
-            <ImeInput value={form.name} onChange={(event) => setForm((old) => ({ ...old, name: event.target.value }))} placeholder="Ví dụ: Thiệp viết tay" maxLength={120} className={`mt-1 ${fieldClass}`} />
+            <ImeInput value={form.name} onDraftChange={(event) => setForm((old) => ({ ...old, name: event.target.value }))} placeholder="Ví dụ: Thiệp viết tay" maxLength={120} aria-invalid={Boolean(duplicateAccessory)} className={`mt-1 ${fieldClass}`} />
+            {duplicateAccessory && <span role="alert" className="mt-1 block text-xs text-red-600">Phụ kiện “{duplicateAccessory.name}” đã tồn tại.</span>}
           </label>
           <label className="mb-3 block text-sm text-on-surface-variant">Giá bán
             <MoneyInput value={form.price} onChange={(price) => setForm((old) => ({ ...old, price }))} placeholder="0" aria-label="Giá phụ kiện" className={`mt-1 ${fieldClass}`} />
           </label>
           <label className="mb-4 flex items-center gap-2 text-sm text-on-surface"><input type="checkbox" checked={form.active} onChange={(event) => setForm((old) => ({ ...old, active: event.target.checked }))} /> Hiển thị khi tạo đơn</label>
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="btn-primary flex-1 disabled:opacity-60">{editingId ? 'Lưu thay đổi' : 'Thêm phụ kiện'}</button>
+            <button type="submit" disabled={busy || Boolean(duplicateAccessory)} className="btn-primary flex-1 disabled:opacity-60">{editingId ? 'Lưu thay đổi' : 'Thêm phụ kiện'}</button>
             {editingId && <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm) }} className="rounded-xl border border-outline-variant/35 px-4 text-sm">Hủy</button>}
           </div>
         </form>

@@ -1,6 +1,6 @@
 import 'server-only'
 import { connectDB } from '../lib/db/mongoose'
-import { Product } from '../models/Product'
+import { Product } from '../legacy-api/models/Product'
 import { Category } from '../legacy-api/models/Category'
 
 function escapeRegex(value) {

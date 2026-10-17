@@ -96,9 +96,21 @@ export function formatDeliverySlotDisplay(value) {
 }
 
 
-/** Gõ dần: chỉ giữ số và thêm / */
+/** Gõ dần 8 chữ số hoặc nhập ngày/tháng/năm bằng dấu phân cách. */
 export function maskDmYInput(raw) {
-  const digits = String(raw || '')
+  const input = String(raw || '').trim()
+  if (/[\/\.\-\s]/.test(input)) {
+    const parts = input.replace(/[.\-\s]+/g, '/').split('/').slice(0, 3)
+    if (parts.every((part) => /^\d*$/.test(part))) {
+      const [day = '', month = '', year = ''] = parts
+      if (parts.length === 1) return day.slice(0, 2)
+      if (parts.length === 2 && month.length > 2) return `${day.slice(0, 2)}/${month.slice(0, 2)}/${month.slice(2, 6)}`
+      return parts.length === 2
+        ? `${day.slice(0, 2)}/${month.slice(0, 2)}`
+        : `${day.slice(0, 2)}/${month.slice(0, 2)}/${year.slice(0, 4)}`
+    }
+  }
+  const digits = input
     .replace(/\D/g, '')
     .slice(0, 8)
   if (digits.length <= 2) return digits

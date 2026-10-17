@@ -10,6 +10,7 @@ import {
 import { useDialog } from '../../../context/DialogContext'
 import { useAdminCategories } from '../../../hooks/swr'
 import { swrKeys } from '../../../hooks/swr/keys'
+import { findDuplicateName } from '../../../../lib/name-key'
 import AdminMobileOverlayShell from '../components/AdminMobileOverlayShell'
 import CategoryFormDialog, { EMPTY_CATEGORY_FORM } from '../components/CategoryFormDialog'
 
@@ -41,6 +42,7 @@ function CategoryEditPage() {
   const [form, setForm] = useState(() =>
     isCreate ? { ...EMPTY_CATEGORY_FORM } : EMPTY_CATEGORY_FORM,
   )
+  const duplicateCategory = findDuplicateName(categories, form.name, categoryId)
   const [formReady, setFormReady] = useState(isCreate)
   const [formError, setFormError] = useState('')
   const [isBusy, setIsBusy] = useState(false)
@@ -87,6 +89,10 @@ function CategoryEditPage() {
     const trimmed = form.name.trim()
     if (!trimmed) {
       setFormError('Vui lòng nhập tên danh mục.')
+      return
+    }
+    if (duplicateCategory) {
+      setFormError(`Tên danh mục đã tồn tại: “${duplicateCategory.name}”.`)
       return
     }
 
@@ -204,7 +210,8 @@ function CategoryEditPage() {
               onSubmit={handleSubmit}
               onClose={requestClose}
               onDelete={isCreate ? undefined : handleDelete}
-              formError={formError}
+                formError={formError}
+                duplicateName={duplicateCategory?.name}
               isEditing={!isCreate}
               title={isCreate ? 'Thêm danh mục' : 'Sửa danh mục'}
             />

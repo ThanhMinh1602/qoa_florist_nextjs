@@ -12,6 +12,7 @@ import { deleteUploadedImageApi } from '../../../api/uploadsApi'
 import { useDialog } from '../../../context/DialogContext'
 import { useAdminCategories, useProducts } from '../../../hooks/swr'
 import { formatMoney } from '../../../utils/money'
+import { findDuplicateName } from '../../../../lib/name-key'
 import ProductFormDialog, {
   EMPTY_FORM,
   codeFromProductName,
@@ -43,6 +44,7 @@ function ProductDetailPage() {
   const editFromQuery = searchParams.get('edit') === '1'
   const [isEditing, setIsEditing] = useState(isCreate || editFromQuery)
   const [form, setForm] = useState(() => (isCreate ? { ...EMPTY_FORM } : EMPTY_FORM))
+  const duplicateProduct = findDuplicateName(products, form.name, productId)
   const [formReady, setFormReady] = useState(isCreate)
   const [formError, setFormError] = useState('')
   const [isBusy, setIsBusy] = useState(false)
@@ -167,6 +169,10 @@ function ProductDetailPage() {
   async function handleSubmit(event) {
     event.preventDefault()
     if (isBusy) return
+    if (duplicateProduct) {
+      setFormError(`Tên sản phẩm đã tồn tại: “${duplicateProduct.name}”.`)
+      return
+    }
 
     const resolvedCode =
       normalizeCodeInput(form.code) ||
@@ -426,6 +432,7 @@ function ProductDetailPage() {
                 categoryOptions={categories}
                 isEditing={!isCreate}
                 formError={formError}
+                duplicateName={duplicateProduct?.name}
                 title={headerTitle}
               />
             ) : null}

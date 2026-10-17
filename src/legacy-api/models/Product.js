@@ -40,6 +40,7 @@ const productSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    nameKey: { type: String },
     materials: {
       type: String,
       default: '',
@@ -117,6 +118,11 @@ const productSchema = new mongoose.Schema(
     },
   },
   { versionKey: false },
+)
+
+productSchema.index(
+  { nameKey: 1 },
+  { unique: true, partialFilterExpression: { nameKey: { $type: 'string' }, deletedAt: null } },
 )
 
 productSchema.virtual('profit').get(function profit() {

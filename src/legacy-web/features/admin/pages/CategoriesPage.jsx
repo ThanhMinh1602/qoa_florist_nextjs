@@ -15,6 +15,7 @@ import { useDialog } from '../../../context/DialogContext'
 import { useAdminCategories } from '../../../hooks/swr'
 import { useIsLgUp } from '../../../hooks/useMediaQuery'
 import { swrKeys } from '../../../hooks/swr/keys'
+import { findDuplicateName } from '../../../../lib/name-key'
 import AdminMobileOverlayShell from '../components/AdminMobileOverlayShell'
 import CategoryFormDialog, { EMPTY_CATEGORY_FORM } from '../components/CategoryFormDialog'
 import AdminTablePagination from '../components/AdminTablePagination'
@@ -153,6 +154,7 @@ function CategoriesPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_CATEGORY_FORM)
+  const duplicateCategory = findDuplicateName(categories, form.name, editingId)
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
   const [busyMessage, setBusyMessage] = useState('Đang xử lý...')
@@ -357,6 +359,10 @@ function CategoriesPage() {
       setFormError('Vui lòng nhập tên danh mục.')
       return
     }
+    if (duplicateCategory) {
+      setFormError(`Tên danh mục đã tồn tại: “${duplicateCategory.name}”.`)
+      return
+    }
 
     const wasEdit = Boolean(editingId)
     const categoryId = editingId
@@ -366,7 +372,6 @@ function CategoriesPage() {
       active: form.active !== false,
     }
 
-    closeForm()
     setBusyMessage(wasEdit ? 'Đang cập nhật danh mục...' : 'Đang thêm danh mục...')
     setBusy(true)
 
@@ -381,6 +386,7 @@ function CategoriesPage() {
       }
       await reload()
       setBusy(false)
+      closeForm()
       await alert({
         title: wasEdit ? 'Đã cập nhật' : 'Đã thêm danh mục',
         message: wasEdit
@@ -875,6 +881,7 @@ function CategoriesPage() {
           onSubmit={handleSubmit}
           onClose={closeForm}
           formError={formError}
+          duplicateName={duplicateCategory?.name}
           isEditing={Boolean(editingId)}
         />
 

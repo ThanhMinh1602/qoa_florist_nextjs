@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { normalizeAddOnItems, sumAddOnItems } from '../../lib/order-add-ons.js'
+import { nameKey } from '../../lib/name-key.js'
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { Card } from '../models/Card.js'
+import { Accessory } from '../models/Accessory.js'
 import { CashEntry } from '../models/CashEntry.js'
 import { CustomerRequest } from '../models/CustomerRequest.js'
 import { Notification } from '../models/Notification.js'
@@ -23,6 +25,14 @@ import {
 } from '../utils/normalizeOrder.js'
 
 const router = Router()
+
+async function findCatalogAccessoryConflict(addOns) {
+  const privateItems = addOns.filter((item) => !item.accessoryId)
+  if (!privateItems.length) return null
+  const existing = await Accessory.find().select('name').lean()
+  const existingKeys = new Set(existing.map((item) => nameKey(item.name)))
+  return privateItems.find((item) => existingKeys.has(nameKey(item.name))) || null
+}
 
 const PAYMENT_STATUSES = ['unpaid', 'deposit', 'paid']
 
@@ -255,6 +265,8 @@ router.post('/', async (req, res, next) => {
       } catch (error) {
         return res.status(400).json({ success: false, message: error.message })
       }
+      const duplicate = await findCatalogAccessoryConflict(normalizedAddOns)
+      if (duplicate) return res.status(409).json({ success: false, message: `Phụ kiện “${duplicate.name}” đã có trong danh mục. Hãy chọn phụ kiện có sẵn.` })
     }
 
     const stockShortages = await getStockShortages(normalizedItems)
@@ -839,6 +851,8 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       } catch (error) {
         return res.status(400).json({ success: false, message: error.message })
       }
+      const duplicate = await findCatalogAccessoryConflict(normalizedAddOns)
+      if (duplicate) return res.status(409).json({ success: false, message: `Phụ kiện “${duplicate.name}” đã có trong danh mục. Hãy chọn phụ kiện có sẵn.` })
       existing.addOnItems = normalizedAddOns
     } else if (addOnAmount !== undefined) {
       existing.addOnItems = []

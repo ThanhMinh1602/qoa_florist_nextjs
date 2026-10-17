@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { Accessory } from '../models/Accessory.js'
+import { findDuplicateName, nameKey, normalizeDisplayName } from '../../lib/name-key.js'
 
 const router = Router()
 router.use(requireAuth)
 
-const nameKey = (name) => name.normalize('NFC').toLocaleLowerCase('vi-VN')
 const serialize = (item) => ({
   id: item.id,
   name: item.name,
@@ -18,7 +18,7 @@ const serialize = (item) => ({
 function parseFields(body, partial = false) {
   const fields = {}
   if (!partial || body?.name !== undefined) {
-    const name = String(body?.name ?? '').trim()
+    const name = normalizeDisplayName(body?.name)
     if (!name) throw new Error('Vui lòng nhập tên phụ kiện.')
     fields.name = name
     fields.nameKey = nameKey(name)
@@ -48,7 +48,8 @@ router.post('/', async (req, res, next) => {
   try {
     let fields
     try { fields = parseFields(req.body) } catch (error) { return res.status(400).json({ success: false, message: error.message }) }
-    if (await Accessory.exists({ nameKey: fields.nameKey })) return res.status(409).json({ success: false, message: 'Phụ kiện này đã tồn tại.' })
+    const existingNames = await Accessory.find().select('id name').lean()
+    if (findDuplicateName(existingNames, fields.name)) return res.status(409).json({ success: false, message: 'Phụ kiện này đã tồn tại.' })
     const item = await Accessory.create({ id: randomUUID(), ...fields })
     res.status(201).json({ success: true, data: serialize(item.toObject()) })
   } catch (error) {
@@ -63,8 +64,9 @@ router.patch('/:id', async (req, res, next) => {
     if (!item) return res.status(404).json({ success: false, message: 'Không tìm thấy phụ kiện.' })
     let fields
     try { fields = parseFields(req.body, true) } catch (error) { return res.status(400).json({ success: false, message: error.message }) }
-    if (fields.nameKey && fields.nameKey !== item.nameKey && await Accessory.exists({ nameKey: fields.nameKey })) {
-      return res.status(409).json({ success: false, message: 'Phụ kiện này đã tồn tại.' })
+    if (fields.nameKey) {
+      const existingNames = await Accessory.find().select('id name').lean()
+      if (findDuplicateName(existingNames, fields.name, item.id)) return res.status(409).json({ success: false, message: 'Phụ kiện này đã tồn tại.' })
     }
     Object.assign(item, fields)
     await item.save()
