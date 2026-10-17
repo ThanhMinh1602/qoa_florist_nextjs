@@ -22,6 +22,7 @@ import {
 import CreateOrderSuccess from '../components/CreateOrderSuccess'
 import OrderItemsEditor, { calcItemsSubtotal } from '../components/OrderItemsEditor'
 import OrderMoneyFields from '../components/OrderMoneyFields'
+import QuickFillOrderButton from '../components/QuickFillOrderButton'
 import AdminMobileOverlayShell from '../components/AdminMobileOverlayShell'
 import CreateOrderMobileView from '../mobile/CreateOrderMobileView'
 
@@ -67,6 +68,13 @@ function CreateOrderPage() {
     setError('')
     setMoney((previous) => ({ ...previous, [field]: value }))
   }, [])
+
+  function handleQuickFill({ delivery, money: filledMoney, items: filledItems, hasProductLines }) {
+    setDeliveryData((previous) => ({ ...previous, ...delivery }))
+    setMoney((previous) => ({ ...previous, ...filledMoney }))
+    if (hasProductLines) setItems(filledItems)
+    setError('')
+  }
 
   function validateDelivery() {
     if (!deliveryData.customerName.trim()) {
@@ -166,6 +174,7 @@ function CreateOrderPage() {
             onMoneyChange={handleMoneyChange}
             onSubmit={handleSubmit}
             onCreateAnother={handleCreateAnother}
+            onQuickFill={handleQuickFill}
             onBack={requestClose}
           />
         )}
@@ -223,14 +232,17 @@ function CreateOrderPage() {
                 </h2>
                 <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">Theo sổ đơn QOA</p>
               </div>
-              <button
-                type="submit"
-                form="admin-create-order"
-                disabled={isSubmitting}
-                className="btn-primary shrink-0 !px-3 !py-2 text-xs sm:text-sm disabled:opacity-60"
-              >
-                {isSubmitting ? 'Đang lên đơn...' : 'Tạo đơn hàng'}
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <QuickFillOrderButton products={products} onApply={handleQuickFill} />
+                <button
+                  type="submit"
+                  form="admin-create-order"
+                  disabled={isSubmitting}
+                  className="btn-primary shrink-0 !px-3 !py-2 text-xs sm:text-sm disabled:opacity-60"
+                >
+                  {isSubmitting ? 'Đang lên đơn...' : 'Tạo đơn hàng'}
+                </button>
+              </div>
             </div>
           </header>
 

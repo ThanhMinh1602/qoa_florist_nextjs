@@ -100,8 +100,82 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
     'rounded-md border border-outline-variant/25 bg-surface-container-lowest px-2 py-1.5 text-sm outline-none placeholder:text-outline/55 focus:ring-2 focus:ring-primary/20'
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="min-w-0 space-y-2">
+      {items.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-outline-variant/40 px-3 py-4 text-center text-xs text-on-surface-variant">
+          Chưa có SP — chọn catalog hoặc tùy chỉnh.
+        </p>
+      ) : (
+        <div className="min-w-0 space-y-1.5">
+          {items.map((item, index) => {
+            const lineTotal = (Number(item.unitPrice) || 0) * (Number(item.quantity) || 1)
+            return (
+              <div
+                key={`${item.productId || 'custom'}-${index}`}
+                className="min-w-0 max-w-full rounded-lg border border-outline-variant/25 bg-surface-container-low/15 p-2"
+              >
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.25rem_minmax(0,6.5rem)_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,1.4fr)_3.25rem_minmax(0,6.5rem)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <ImeInput
+                    value={item.productName || ''}
+                    onChange={(e) => updateItem(index, { productName: e.target.value })}
+                    placeholder="Tên SP"
+                    className={`${lineInput} min-w-0`}
+                  />
+                  <NumericInput
+                    autoComplete="off"
+                    value={item.quantity || ''}
+                    onChange={(raw) => {
+                      const digits = raw.replace(/[^\d]/g, '')
+                      updateItem(index, { quantity: digits === '' ? '' : Math.max(1, Number(digits)) })
+                    }}
+                    onBlur={() => {
+                      if (!item.quantity) updateItem(index, { quantity: 1 })
+                    }}
+                    className={`${lineInput} min-w-0 w-full tabular-nums`}
+                    title="Số lượng"
+                    placeholder="SL"
+                  />
+                  <MoneyInput
+                    value={item.unitPrice}
+                    onChange={(next) => updateItem(index, { unitPrice: next === '' ? 0 : next })}
+                    className={`${lineInput} min-w-0 w-full text-right`}
+                    title="Đơn giá"
+                    placeholder="Giá"
+                  />
+                  <ImeInput
+                    value={item.color || ''}
+                    onChange={(e) => updateItem(index, { color: e.target.value })}
+                    placeholder="Màu"
+                    className={`${lineInput} col-span-3 min-w-0 sm:col-span-1`}
+                  />
+                  <p className="hidden min-w-0 truncate text-right text-xs font-semibold text-on-surface sm:block" title={formatMoney(lineTotal)}>
+                    {formatMoney(lineTotal)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => removeItem(index)}
+                    className="rounded-md px-1.5 py-1 text-xs text-outline hover:bg-surface-container-lowest hover:text-red-500"
+                  >
+                    Xóa
+                  </button>
+                </div>
+                <ImeTextarea
+                  rows={2}
+                  value={item.note || ''}
+                  onChange={(e) => updateItem(index, { note: e.target.value })}
+                  placeholder="Note sản phẩm"
+                  className={`${lineInput} mt-1.5 w-full resize-y leading-snug`}
+                />
+                <p className="mt-1 break-all text-right text-xs font-medium text-on-surface sm:hidden">
+                  {formatMoney(lineTotal)}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <div ref={catalogAnchorRef} className="min-w-0 flex-1">
           <button
             type="button"
@@ -162,81 +236,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
         </button>
       </div>
 
-      {items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-outline-variant/40 px-3 py-4 text-center text-xs text-on-surface-variant">
-          Chưa có SP — chọn catalog hoặc tùy chỉnh.
-        </p>
-      ) : (
-        <div className="space-y-1.5">
-          {items.map((item, index) => {
-            const lineTotal = (Number(item.unitPrice) || 0) * (Number(item.quantity) || 1)
-            return (
-              <div
-                key={`${item.productId || 'custom'}-${index}`}
-                className="rounded-lg border border-outline-variant/25 bg-surface-container-low/15 p-2"
-              >
-                <div className="grid grid-cols-[minmax(0,1fr)_3.25rem_6.5rem_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,1.4fr)_3.25rem_6.5rem_minmax(0,1fr)_auto_auto]">
-                  <ImeInput
-                    value={item.productName || ''}
-                    onChange={(e) => updateItem(index, { productName: e.target.value })}
-                    placeholder="Tên SP"
-                    className={`${lineInput} min-w-0`}
-                  />
-                  <NumericInput
-                    autoComplete="off"
-                    value={item.quantity || ''}
-                    onChange={(raw) => {
-                      const digits = raw.replace(/[^\d]/g, '')
-                      updateItem(index, { quantity: digits === '' ? '' : Math.max(1, Number(digits)) })
-                    }}
-                    onBlur={() => {
-                      if (!item.quantity) updateItem(index, { quantity: 1 })
-                    }}
-                    className={`${lineInput} tabular-nums`}
-                    title="Số lượng"
-                    placeholder="SL"
-                  />
-                  <MoneyInput
-                    value={item.unitPrice}
-                    onChange={(next) => updateItem(index, { unitPrice: next === '' ? 0 : next })}
-                    className={lineInput}
-                    title="Đơn giá"
-                    placeholder="Giá"
-                  />
-                  <ImeInput
-                    value={item.color || ''}
-                    onChange={(e) => updateItem(index, { color: e.target.value })}
-                    placeholder="Màu"
-                    className={`${lineInput} col-span-3 min-w-0 sm:col-span-1`}
-                  />
-                  <p className="hidden whitespace-nowrap text-right text-xs font-semibold text-on-surface sm:block">
-                    {formatMoney(lineTotal)}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => removeItem(index)}
-                    className="rounded-md px-1.5 py-1 text-xs text-outline hover:bg-surface-container-lowest hover:text-red-500"
-                  >
-                    Xóa
-                  </button>
-                </div>
-                <ImeTextarea
-                  rows={2}
-                  value={item.note || ''}
-                  onChange={(e) => updateItem(index, { note: e.target.value })}
-                  placeholder="Note sản phẩm"
-                  className={`${lineInput} mt-1.5 w-full resize-y leading-snug`}
-                />
-                <p className="mt-1 text-right text-xs font-medium text-on-surface sm:hidden">
-                  {formatMoney(lineTotal)}
-                </p>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      <p className="text-right text-xs font-semibold text-on-surface">
+      <p className="break-all text-right text-xs font-semibold text-on-surface">
         Tổng SP: {formatMoney(subtotal)}
       </p>
     </div>

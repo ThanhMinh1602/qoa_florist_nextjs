@@ -1,7 +1,7 @@
 import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
-import { SHIPPING_PROVIDERS } from '../../../constants/customRequestDefaults'
 import { normalizeTrackingCode } from '../../../utils/trackingCode'
 import DateDmYField from './DateDmYField'
+import ShippingProviderSelect from './ShippingProviderSelect'
 
 const fieldClassName =
   'w-full rounded-lg border border-outline-variant/25 px-2.5 py-1.5 text-sm text-on-surface outline-none transition placeholder:text-outline/55 focus:border-primary/40 focus:ring-2 focus:ring-primary/20'
@@ -112,23 +112,15 @@ export function OrderTrackingFields({ values, onChange }) {
 
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      <label className="block">
+      <div className="block">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">
           Đơn vị vận chuyển
         </span>
-        <select
+        <ShippingProviderSelect
           value={values.shippingProvider || ''}
-          onChange={handleChange('shippingProvider')}
-          className={fieldClassName}
-        >
-          <option value="">Chưa chọn</option>
-          {SHIPPING_PROVIDERS.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={(value) => onChange('shippingProvider', value)}
+        />
+      </div>
       <label className="block">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">Mã vận đơn</span>
         <ImeInput

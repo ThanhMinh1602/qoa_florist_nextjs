@@ -9,6 +9,7 @@ import CreateOrderSuccess from '../components/CreateOrderSuccess'
 import OrderItemsEditor from '../components/OrderItemsEditor'
 import OrderMoneyFields from '../components/OrderMoneyFields'
 import AdminMobileFormActions from '../components/AdminMobileFormActions'
+import QuickFillOrderButton from '../components/QuickFillOrderButton'
 
 function CreateOrderMobileView({
   mode = 'create',
@@ -28,6 +29,7 @@ function CreateOrderMobileView({
   onMoneyChange,
   onSubmit,
   onCreateAnother,
+  onQuickFill,
   onBack,
 }) {
   const isEdit = mode === 'edit'
@@ -82,6 +84,7 @@ function CreateOrderMobileView({
           </button>
         ) : null}
         <h2 className="min-w-0 flex-1 truncate font-display text-base text-primary">{pageTitle}</h2>
+        {onQuickFill && <QuickFillOrderButton products={products} onApply={onQuickFill} className="shrink-0 !px-2.5 !py-1.5" />}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">

@@ -14,6 +14,7 @@ import MaterialIcon from '../../../components/common/MaterialIcon'
 import OrderItemsEditor, { calcItemsSubtotal } from './OrderItemsEditor'
 import OrderMoneyFields from './OrderMoneyFields'
 import DateDmYField from './DateDmYField'
+import ShippingProviderSelect from './ShippingProviderSelect'
 
 function moneyStateFromRequest(request) {
   return {
@@ -354,21 +355,13 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 className="w-full min-w-0 max-w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 text-sm text-sky-700 outline-none [color-scheme:light] focus:ring-2 focus:ring-primary/20"
               />
             </label>
-            <label className="block text-sm">
+            <div className="block text-sm">
               <span className="mb-1 block font-medium text-on-surface">Đơn vị vận chuyển</span>
-              <select
+              <ShippingProviderSelect
                 value={shippingProvider}
-                onChange={(e) => setShippingProvider(e.target.value)}
-                className="w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                <option value="">Chưa chọn</option>
-                {SHIPPING_PROVIDERS.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={setShippingProvider}
+              />
+            </div>
             <label className="block text-sm sm:col-span-2">
               <span className="mb-1 block font-medium text-on-surface">Mã vận đơn</span>
               <ImeInput
