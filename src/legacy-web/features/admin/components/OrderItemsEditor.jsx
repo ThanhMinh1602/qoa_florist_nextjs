@@ -1,9 +1,55 @@
 import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
+import { useEffect, useRef, useState } from 'react'
+import MaterialIcon from '../../../components/common/MaterialIcon'
 import { formatMoney } from '../../../utils/money'
+import { matchesSearch } from '../../../utils/searchText'
+import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerOptionClass, pickerTriggerClass } from './AdminDropdownSearch'
+import AdminFloatingMenu from './AdminFloatingMenu'
 import MoneyInput from './MoneyInput'
 import NumericInput from '../../../components/common/NumericInput'
 
 function OrderItemsEditor({ products = [], items = [], onChange }) {
+  const [catalogOpen, setCatalogOpen] = useState(false)
+  const [catalogSearch, setCatalogSearch] = useState('')
+  const [activeProductId, setActiveProductId] = useState(null)
+  const catalogAnchorRef = useRef(null)
+  const catalogSearchRef = useRef(null)
+  const catalogListRef = useRef(null)
+  const activeProducts = products.filter((product) => product.active !== false)
+  const filteredProducts = activeProducts.filter((product) => matchesSearch(catalogSearch, product.name, product.code))
+  const activeProduct = filteredProducts.find((product) => product.id === activeProductId) || filteredProducts[0]
+
+  useEffect(() => {
+    if (!catalogOpen) return undefined
+    const frame = window.requestAnimationFrame(() => catalogSearchRef.current?.focus())
+    return () => window.cancelAnimationFrame(frame)
+  }, [catalogOpen])
+
+  useEffect(() => {
+    if (catalogOpen) catalogListRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [catalogOpen, activeProductId])
+
+  function handleCatalogSearch(event) {
+    const query = event.target.value
+    setCatalogSearch(query)
+    setActiveProductId(activeProducts.find((product) => matchesSearch(query, product.name, product.code))?.id ?? null)
+  }
+
+  function handleCatalogSearchKeyDown(event) {
+    if (event.nativeEvent?.isComposing || event.keyCode === 229) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (activeProduct) addFromProduct(activeProduct.id)
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!filteredProducts.length) return
+      const index = filteredProducts.findIndex((product) => product.id === activeProductId)
+      const offset = event.key === 'ArrowDown' ? 1 : -1
+      const nextIndex = index < 0 ? 0 : (index + offset + filteredProducts.length) % filteredProducts.length
+      setActiveProductId(filteredProducts[nextIndex].id)
+    }
+  }
+
   function updateItem(index, patch) {
     onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)))
   }
@@ -27,6 +73,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
         note: '',
       },
     ])
+    setCatalogOpen(false)
   }
 
   function addCustom() {
@@ -55,25 +102,57 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <select
-          defaultValue=""
-          onChange={(event) => {
-            if (event.target.value) {
-              addFromProduct(event.target.value)
-              event.target.value = ''
-            }
-          }}
-          className="min-w-0 flex-1 rounded-lg border border-outline-variant/25 px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-primary/20"
-        >
-          <option value="">+ Catalog…</option>
-          {products
-            .filter((product) => product.active !== false)
-            .map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.name} — {formatMoney(product.sellPrice)} — Tồn {product.stock ?? 0}
-              </option>
-            ))}
-        </select>
+        <div ref={catalogAnchorRef} className="min-w-0 flex-1">
+          <button
+            type="button"
+            disabled={activeProducts.length === 0}
+            aria-label="Chọn sản phẩm từ Catalog"
+            aria-haspopup="menu"
+            aria-expanded={catalogOpen}
+            data-open={catalogOpen}
+            onClick={() => {
+              if (!catalogOpen) {
+                setCatalogSearch('')
+                setActiveProductId(activeProducts[0]?.id ?? null)
+              }
+              setCatalogOpen((open) => !open)
+            }}
+            className={pickerTriggerClass}
+          >
+            <span className="truncate">{activeProducts.length ? '+ Catalog…' : 'Chưa có sản phẩm'}</span>
+            <MaterialIcon name={catalogOpen ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} className="shrink-0 text-lg" />
+          </button>
+        </div>
+        <AdminFloatingMenu open={catalogOpen} anchorRef={catalogAnchorRef} onClose={() => setCatalogOpen(false)} align="left" matchAnchorWidth maxHeight={320} variant="picker">
+          <AdminDropdownSearch
+            inputRef={catalogSearchRef}
+            value={catalogSearch}
+            onChange={handleCatalogSearch}
+            onKeyDown={handleCatalogSearchKeyDown}
+            placeholder="Tìm tên hoặc mã sản phẩm..."
+            label="Sản phẩm Catalog"
+            count={filteredProducts.length}
+          />
+          <div ref={catalogListRef} className="min-h-0 overflow-y-auto overscroll-contain p-1.5">
+          {filteredProducts.length === 0 && <div className={pickerEmptyClass}><MaterialIcon name="search_off" className="text-xl text-outline" /><span>Không tìm thấy sản phẩm.</span></div>}
+          {filteredProducts.map((product) => <button
+            key={product.id}
+            type="button"
+            role="menuitem"
+            data-active={product.id === activeProduct?.id}
+            onMouseEnter={() => setActiveProductId(product.id)}
+            onClick={() => addFromProduct(product.id)}
+            className={`${pickerOptionClass} ${product.id === activeProduct?.id ? pickerActiveOptionClass : ''}`}
+          >
+            <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:flex"><MaterialIcon name="local_florist" className="text-lg" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block break-words text-xs font-semibold text-on-surface">{product.name}</span>
+              <span className="block text-[11px] text-on-surface-variant">{product.code ? `${product.code} · ` : ''}Tồn {product.stock ?? 0}</span>
+            </span>
+            <span className="shrink-0 whitespace-nowrap tabular-nums text-xs font-semibold text-primary">{formatMoney(product.sellPrice)}</span>
+          </button>)}
+          </div>
+        </AdminFloatingMenu>
         <button
           type="button"
           onClick={addCustom}

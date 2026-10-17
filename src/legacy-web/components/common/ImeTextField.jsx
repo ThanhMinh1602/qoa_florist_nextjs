@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 function createImeField(Tag) {
-  return function ImeField({ value, onChange, onBlur, onCompositionStart, onCompositionEnd, ...props }) {
+  return function ImeField({ value, onChange, onDraftChange, onBlur, onCompositionStart, onCompositionUpdate, onCompositionEnd, ...props }) {
     const [draft, setDraft] = useState(() => String(value ?? ''))
     const composing = useRef(false)
 
@@ -11,6 +11,7 @@ function createImeField(Tag) {
 
     function commit(event) {
       setDraft(event.currentTarget.value)
+      onDraftChange?.(event)
       onChange?.(event)
     }
 
@@ -19,11 +20,17 @@ function createImeField(Tag) {
       value={draft}
       onChange={(event) => {
         setDraft(event.currentTarget.value)
+        onDraftChange?.(event)
         if (!composing.current && !event.nativeEvent?.isComposing) onChange?.(event)
       }}
       onCompositionStart={(event) => {
         composing.current = true
         onCompositionStart?.(event)
+      }}
+      onCompositionUpdate={(event) => {
+        setDraft(event.currentTarget.value)
+        onDraftChange?.(event)
+        onCompositionUpdate?.(event)
       }}
       onCompositionEnd={(event) => {
         composing.current = false

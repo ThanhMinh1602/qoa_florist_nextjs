@@ -13,8 +13,10 @@ import { cloudinaryUrl } from '../../../utils/cloudinaryUrl'
 import { createId } from '../../../utils/id'
 import { resizeImageFile, resizeImageFiles } from '../../../utils/resizeImage'
 import AdminMobileFormActions from './AdminMobileFormActions'
+import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerOptionClass, pickerTriggerClass } from './AdminDropdownSearch'
 import MoneyInput from './MoneyInput'
 import { formatMoney, parseMoneyInput } from '../../../utils/money'
+import { matchesSearch } from '../../../utils/searchText'
 
 import {
   MAX_IMAGES_PER_COLOR,
@@ -686,8 +688,12 @@ function ProductFormDialog({
   const [quickCategoryBusy, setQuickCategoryBusy] = useState(false)
   const [quickCategoryError, setQuickCategoryError] = useState('')
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
+  const [categorySearch, setCategorySearch] = useState('')
+  const [activeCategoryId, setActiveCategoryId] = useState(null)
   const quickCategoryRef = useRef(null)
   const categoryMenuRef = useRef(null)
+  const categorySearchRef = useRef(null)
+  const categoryListRef = useRef(null)
 
   const useCompactFields = isPage || isEmbedded
   const fieldClass = useCompactFields
@@ -706,6 +712,8 @@ function ProductFormDialog({
       setQuickCategoryError('')
       setQuickCategoryBusy(false)
       setCategoryMenuOpen(false)
+      setCategorySearch('')
+      setActiveCategoryId(null)
     }
   }, [open])
 
@@ -724,6 +732,12 @@ function ProductFormDialog({
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [categoryMenuOpen])
+
+  useEffect(() => {
+    if (!categoryMenuOpen || quickCategoryOpen) return undefined
+    const frame = window.requestAnimationFrame(() => categorySearchRef.current?.focus())
+    return () => window.cancelAnimationFrame(frame)
+  }, [categoryMenuOpen, quickCategoryOpen])
 
   function toggleCategory(categoryId) {
     const next = selectedIds.includes(categoryId)
@@ -749,6 +763,7 @@ function ProductFormDialog({
       }
       setQuickCategoryName('')
       setQuickCategoryOpen(false)
+      setCategorySearch('')
     } catch (err) {
       setQuickCategoryError(err.message || 'Không tạo được danh mục.')
     } finally {
@@ -759,6 +774,33 @@ function ProductFormDialog({
   const selectedCategoryNames = categoryOptions
     .filter((category) => selectedIds.includes(category.id))
     .map((category) => category.name)
+  const filteredCategoryOptions = categoryOptions.filter((category) => matchesSearch(categorySearch, category.name))
+  const activeCategory = filteredCategoryOptions.find((category) => category.id === activeCategoryId) || filteredCategoryOptions[0]
+
+  useEffect(() => {
+    if (categoryMenuOpen) categoryListRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [categoryMenuOpen, categorySearch, activeCategoryId])
+
+  function handleCategorySearch(event) {
+    const query = event.target.value
+    setCategorySearch(query)
+    setActiveCategoryId(categoryOptions.find((category) => matchesSearch(query, category.name))?.id ?? null)
+  }
+
+  function handleCategorySearchKeyDown(event) {
+    if (event.nativeEvent?.isComposing || event.keyCode === 229) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (activeCategory) toggleCategory(activeCategory.id)
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!filteredCategoryOptions.length) return
+      const index = filteredCategoryOptions.findIndex((category) => category.id === activeCategoryId)
+      const offset = event.key === 'ArrowDown' ? 1 : -1
+      const nextIndex = index < 0 ? 0 : (index + offset + filteredCategoryOptions.length) % filteredCategoryOptions.length
+      setActiveCategoryId(filteredCategoryOptions[nextIndex].id)
+    }
+  }
   const categorySummary =
     selectedCategoryNames.length === 0
       ? 'Chọn danh mục'
@@ -818,14 +860,17 @@ function ProductFormDialog({
 
       <button
         type="button"
-        onClick={() => setCategoryMenuOpen((openMenu) => !openMenu)}
+        onClick={() => {
+          if (!categoryMenuOpen) setActiveCategoryId(activeCategory?.id ?? null)
+          setCategoryMenuOpen((openMenu) => !openMenu)
+        }}
         className={[
-          fieldClass,
-          'flex items-center justify-between gap-2 text-left',
+          pickerTriggerClass,
           selectedCategoryNames.length ? 'text-on-surface' : 'text-on-surface-variant',
         ].join(' ')}
         aria-expanded={categoryMenuOpen}
         aria-haspopup="listbox"
+        data-open={categoryMenuOpen}
       >
         <span className="min-w-0 flex-1 truncate">{categorySummary}</span>
         <MaterialIcon
@@ -838,21 +883,27 @@ function ProductFormDialog({
         <div
           role="listbox"
           aria-multiselectable="true"
-          className="absolute z-20 mt-1 max-h-44 w-full overflow-y-auto rounded-lg border border-outline-variant/25 bg-surface-container-lowest py-1 shadow-lg"
+          className="absolute z-20 mt-1 flex max-h-60 w-full flex-col overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-[0_18px_48px_rgba(57,39,27,0.18)]"
         >
-          {categoryOptions.length === 0 ? (
-            <p className="px-2.5 py-2 text-xs text-outline">Chưa có danh mục — bấm + để tạo.</p>
+          {categoryOptions.length > 0 && <AdminDropdownSearch inputRef={categorySearchRef} value={categorySearch} onChange={handleCategorySearch} onKeyDown={handleCategorySearchKeyDown} placeholder="Tìm danh mục..." label="Danh mục sản phẩm" count={filteredCategoryOptions.length} />}
+          <div ref={categoryListRef} className="min-h-0 overflow-y-auto overscroll-contain p-1.5">
+          {filteredCategoryOptions.length === 0 ? (
+            <div className={pickerEmptyClass}><MaterialIcon name="search_off" className="text-xl text-outline" /><span>{categoryOptions.length ? 'Không tìm thấy danh mục.' : 'Chưa có danh mục — bấm + để tạo.'}</span></div>
           ) : (
-            categoryOptions.map((category) => {
+            filteredCategoryOptions.map((category) => {
               const checked = selectedIds.includes(category.id)
               return (
                 <label
                   key={category.id}
                   role="option"
                   aria-selected={checked}
+                  data-active={category.id === activeCategory?.id}
+                  onMouseEnter={() => setActiveCategoryId(category.id)}
                   className={[
-                    'flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-surface-container-low',
-                    checked ? 'text-primary' : 'text-on-surface',
+                    pickerOptionClass,
+                    'cursor-pointer',
+                    checked ? 'bg-primary/10 text-primary' : 'text-on-surface',
+                    category.id === activeCategory?.id ? pickerActiveOptionClass : '',
                     !category.active ? 'opacity-50' : '',
                   ].join(' ')}
                 >
@@ -867,6 +918,7 @@ function ProductFormDialog({
               )
             })
           )}
+          </div>
         </div>
       ) : null}
     </div>
@@ -919,20 +971,23 @@ function ProductFormDialog({
         </div>
       ) : null}
 
-      {categoryOptions.length === 0 ? (
-        <p className="mt-1 text-xs text-outline">Chưa có danh mục — bấm + để tạo nhanh.</p>
+      {categoryOptions.length > 0 && <AdminDropdownSearch compact value={categorySearch} onChange={handleCategorySearch} onKeyDown={handleCategorySearchKeyDown} placeholder="Tìm danh mục..." />}
+      {filteredCategoryOptions.length === 0 ? (
+        <p className="mt-1 text-xs text-outline">{categoryOptions.length ? 'Không tìm thấy danh mục.' : 'Chưa có danh mục — bấm + để tạo nhanh.'}</p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {categoryOptions.map((category) => {
+          {filteredCategoryOptions.map((category) => {
             const checked = selectedIds.includes(category.id)
             return (
               <label
                 key={category.id}
+                onMouseEnter={() => setActiveCategoryId(category.id)}
                 className={[
                   'inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition',
                   checked
                     ? 'border-primary/40 bg-primary/10 text-primary'
                     : 'border-outline-variant/30 bg-white text-on-surface-variant hover:border-primary/25',
+                  categorySearch.trim() && category.id === activeCategory?.id ? 'ring-2 ring-primary/25' : '',
                   !category.active ? 'opacity-50' : '',
                 ].join(' ')}
               >

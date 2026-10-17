@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import useSWR, { useSWRConfig } from 'swr'
 import { ImeInput } from '../../../components/common/ImeTextField'
@@ -6,14 +6,23 @@ import MaterialIcon from '../../../components/common/MaterialIcon'
 import { createAccessoryApi, fetchAccessoriesApi } from '../../../api/accessoriesApi'
 import { swrKeys } from '../../../hooks/swr/keys'
 import { formatMoney } from '../../../utils/money'
+import { matchesSearch } from '../../../utils/searchText'
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { sumAddOnItems } from '../../../../lib/order-add-ons'
+import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerOptionClass, pickerTriggerClass } from './AdminDropdownSearch'
+import AdminFloatingMenu from './AdminFloatingMenu'
 import MoneyInput from './MoneyInput'
 
 const inputClass =
   'w-full rounded-md border border-outline-variant/25 px-2 py-1.5 text-sm outline-none placeholder:text-outline/55 focus:ring-2 focus:ring-primary/20'
 
 function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment = false }) {
+  const [accessoryMenuOpen, setAccessoryMenuOpen] = useState(false)
+  const [accessorySearch, setAccessorySearch] = useState('')
+  const [activeAccessoryId, setActiveAccessoryId] = useState(null)
+  const accessorySelectRef = useRef(null)
+  const accessorySearchRef = useRef(null)
+  const accessoryListRef = useRef(null)
   const [quickCreateOpen, setQuickCreateOpen] = useState(false)
   const [quickName, setQuickName] = useState('')
   const [quickPrice, setQuickPrice] = useState('')
@@ -24,6 +33,53 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
   const { mutate } = useSWRConfig()
   const { data: accessoryResponse, error: accessoriesError, isLoading: accessoriesLoading } = useSWR(swrKeys.accessories(true), () => fetchAccessoriesApi(true))
   const accessories = accessoryResponse?.data || []
+  const filteredAccessories = accessories.filter((accessory) => matchesSearch(accessorySearch, accessory.name))
+  const activeAccessory = filteredAccessories.find((accessory) => accessory.id === activeAccessoryId) || filteredAccessories[0]
+
+  useEffect(() => {
+    if (!accessoryMenuOpen) return undefined
+    const frame = window.requestAnimationFrame(() => accessorySearchRef.current?.focus())
+    return () => window.cancelAnimationFrame(frame)
+  }, [accessoryMenuOpen])
+
+  useEffect(() => {
+    if (accessoryMenuOpen) accessoryListRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [accessoryMenuOpen, activeAccessoryId])
+
+  function handleAccessorySearch(event) {
+    const query = event.target.value
+    setAccessorySearch(query)
+    setActiveAccessoryId(accessories.find((accessory) => matchesSearch(query, accessory.name))?.id ?? null)
+  }
+
+  function handleAccessorySearchKeyDown(event) {
+    if (event.nativeEvent?.isComposing || event.keyCode === 229) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      if (activeAccessory) addAccessory(activeAccessory)
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!filteredAccessories.length) return
+      const index = filteredAccessories.findIndex((accessory) => accessory.id === activeAccessoryId)
+      const offset = event.key === 'ArrowDown' ? 1 : -1
+      const nextIndex = index < 0 ? 0 : (index + offset + filteredAccessories.length) % filteredAccessories.length
+      setActiveAccessoryId(filteredAccessories[nextIndex].id)
+    }
+  }
+
+  function addAccessory(accessory) {
+    onChange('addOnItems', [...addOnItemsRef.current, { name: accessory.name, amount: accessory.price, accessoryId: accessory.id }])
+    setAccessoryMenuOpen(false)
+  }
+  const privateAccessoryErrors = addOnItemsRef.current.map((item) => {
+    if (item.accessoryId) return null
+    const amount = String(item.amount ?? '').trim()
+    return {
+      name: !String(item.name ?? '').trim(),
+      amount: !amount || !Number.isFinite(Number(amount)) || Number(amount) < 0,
+    }
+  })
+  const hasIncompletePrivateAccessory = privateAccessoryErrors.some((errors) => errors?.name || errors?.amount)
 
   async function createQuickAccessory() {
     const name = quickName.trim()
@@ -78,27 +134,68 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
           <h3 className="text-xs font-semibold text-on-surface">Yêu cầu thêm</h3>
           <button
             type="button"
-            onClick={() => onChange('addOnItems', [...addOnItemsRef.current, { name: '', amount: '' }])}
-            className="inline-flex items-center gap-1 rounded-md border border-outline-variant/40 px-2 py-1 text-xs font-medium text-primary hover:bg-surface-container-low"
+            disabled={hasIncompletePrivateAccessory}
+            onClick={() => {
+              if (hasIncompletePrivateAccessory) return
+              onChange('addOnItems', [...addOnItemsRef.current, { name: '', amount: '' }])
+            }}
+            className="inline-flex items-center gap-1 rounded-md border border-outline-variant/40 px-2 py-1 text-xs font-medium text-primary hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
             <MaterialIcon name="add" className="text-sm" /> Thêm phụ kiện riêng
           </button>
         </div>
+        {hasIncompletePrivateAccessory && <p role="status" aria-live="polite" className="mt-1.5 text-xs text-amber-700">Nhập đủ tên và giá cho phụ kiện riêng hiện tại trước khi thêm mục mới.</p>}
 
         <div className="mt-2 rounded-lg bg-surface-container-low/70 p-2.5">
-          <label htmlFor="order-accessory-select" className="mb-1 block text-[11px] font-semibold text-on-surface-variant">Phụ kiện có sẵn</label>
-          <select
-            id="order-accessory-select"
-            value=""
-            onChange={(event) => {
-              const accessory = accessories.find((item) => item.id === event.target.value)
-              if (accessory) onChange('addOnItems', [...addOnItemsRef.current, { name: accessory.name, amount: accessory.price, accessoryId: accessory.id }])
-            }}
-            className={`${inputClass} min-w-0 bg-surface-container-lowest`}
-          >
-            <option value="">{accessoriesLoading ? 'Đang tải phụ kiện...' : accessories.length ? 'Chọn phụ kiện để thêm ngay' : 'Chưa có phụ kiện'}</option>
-            {accessories.map((item) => <option key={item.id} value={item.id}>{item.name} — {formatMoney(item.price)}</option>)}
-          </select>
+          <span className="mb-1 block text-[11px] font-semibold text-on-surface-variant">Phụ kiện có sẵn</span>
+          <div ref={accessorySelectRef}>
+            <button
+              type="button"
+              disabled={accessoriesLoading || accessories.length === 0}
+              aria-label="Chọn phụ kiện có sẵn"
+              aria-haspopup="menu"
+              aria-expanded={accessoryMenuOpen}
+              data-open={accessoryMenuOpen}
+              onClick={() => {
+                if (!accessoryMenuOpen) {
+                  setAccessorySearch('')
+                  setActiveAccessoryId(accessories[0]?.id ?? null)
+                }
+                setAccessoryMenuOpen((open) => !open)
+              }}
+              className={pickerTriggerClass}
+            >
+              <span className="min-w-0 truncate">{accessoriesLoading ? 'Đang tải phụ kiện...' : accessories.length ? 'Chọn phụ kiện để thêm ngay' : 'Chưa có phụ kiện'}</span>
+              <MaterialIcon name={accessoryMenuOpen ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} className="shrink-0 text-lg" />
+            </button>
+          </div>
+          <AdminFloatingMenu open={accessoryMenuOpen} anchorRef={accessorySelectRef} onClose={() => setAccessoryMenuOpen(false)} align="left" matchAnchorWidth maxHeight={320} variant="picker">
+            <AdminDropdownSearch
+              inputRef={accessorySearchRef}
+              value={accessorySearch}
+              onChange={handleAccessorySearch}
+              onKeyDown={handleAccessorySearchKeyDown}
+              placeholder="Tìm phụ kiện..."
+              label="Phụ kiện có sẵn"
+              count={filteredAccessories.length}
+            />
+            <div ref={accessoryListRef} className="min-h-0 overflow-y-auto overscroll-contain p-1.5">
+            {filteredAccessories.length === 0 && <div className={pickerEmptyClass}><MaterialIcon name="search_off" className="text-xl text-outline" /><span>Không tìm thấy phụ kiện.</span></div>}
+            {filteredAccessories.map((accessory) => <button
+              key={accessory.id}
+              type="button"
+              role="menuitem"
+              data-active={accessory.id === activeAccessory?.id}
+              onMouseEnter={() => setActiveAccessoryId(accessory.id)}
+              onClick={() => addAccessory(accessory)}
+              className={`${pickerOptionClass} ${accessory.id === activeAccessory?.id ? pickerActiveOptionClass : ''}`}
+            >
+              <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:flex"><MaterialIcon name="redeem" className="text-lg" /></span>
+              <span className="min-w-0 flex-1 break-words text-xs font-semibold text-on-surface">{accessory.name}</span>
+              <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-xs font-semibold text-primary">{formatMoney(accessory.price)}</span>
+            </button>)}
+            </div>
+          </AdminFloatingMenu>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             <button type="button" onClick={() => { setQuickCreateOpen((open) => !open); setQuickError('') }} aria-expanded={quickCreateOpen} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
               <MaterialIcon name={quickCreateOpen ? 'close' : 'add_circle'} className="text-base" />
@@ -138,9 +235,16 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
                   <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Xóa phụ kiện riêng ${index + 1}`} className="flex h-6 w-6 items-center justify-center rounded-md text-red-600 hover:bg-red-50"><MaterialIcon name="close" className="text-base" /></button>
                 </div>
                 <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
-                  <ImeInput value={item.name} onChange={(event) => onChange('addOnItems', values.addOnItems.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} placeholder="Tên phụ kiện" aria-label={`Tên phụ kiện riêng ${index + 1}`} className={`${inputClass} min-w-0`} />
-                  <MoneyInput value={item.amount} onChange={(amount) => onChange('addOnItems', values.addOnItems.map((entry, i) => i === index ? { ...entry, amount } : entry))} placeholder="Giá" aria-label={`Giá phụ kiện riêng ${index + 1}`} className={`${inputClass} min-w-0`} />
+                  <ImeInput value={item.name} onDraftChange={(event) => onChange('addOnItems', addOnItemsRef.current.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} placeholder="Tên phụ kiện" aria-label={`Tên phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.name || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.name ? 'border-red-300' : ''}`} />
+                  <MoneyInput value={item.amount} onChange={(amount) => onChange('addOnItems', addOnItemsRef.current.map((entry, i) => i === index ? { ...entry, amount } : entry))} placeholder="Giá" aria-label={`Giá phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.amount || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.amount ? 'border-red-300' : ''}`} />
                 </div>
+                {(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.amount) && (
+                  <p role="status" aria-live="polite" className="mt-1 text-[11px] text-red-600">
+                    {privateAccessoryErrors[index]?.name && privateAccessoryErrors[index]?.amount
+                      ? 'Nhập tên và giá phụ kiện.'
+                      : privateAccessoryErrors[index]?.name ? 'Nhập tên phụ kiện.' : 'Nhập giá hợp lệ.'}
+                  </p>
+                )}
               </div>
             ))}
           </div>
