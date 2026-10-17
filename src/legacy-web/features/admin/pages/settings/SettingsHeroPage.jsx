@@ -1,4 +1,5 @@
 import { ImeInput, ImeTextarea } from '../../../../components/common/ImeTextField'
+import NumericInput from '../../../../components/common/NumericInput'
 import { useEffect, useRef, useState } from 'react'
 import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { deleteUploadedImageApi } from '../../../../api/uploadsApi'
@@ -164,13 +165,12 @@ function SettingsHeroPage() {
           <div className="space-y-5">
             <label className="block">
               <span className="label-caps text-on-surface-variant">Tự chuyển ảnh (giây)</span>
-              <input
-                type="number"
+              <NumericInput
                 min={2}
                 max={30}
                 value={Math.round(autoPlayMs / 1000)}
-                onChange={(event) => {
-                  const seconds = Number(event.target.value) || 5
+                onChange={(next) => {
+                  const seconds = Number(next) || 5
                   setAutoPlayMs(Math.min(30, Math.max(2, seconds)) * 1000)
                 }}
                 className="input-glass mt-1.5"

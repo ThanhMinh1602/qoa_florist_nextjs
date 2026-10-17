@@ -8,6 +8,7 @@ export const swrKeys = {
   products: (active) => ['products', active ?? 'all'],
   publicCategories: ['categories', 'public'],
   adminCategories: ['categories', 'admin'],
+  accessories: (activeOnly = false) => ['accessories', activeOnly ? 'active' : 'all'],
   statsOverview: ['stats', 'overview'],
   cashbook: (params = {}) => ['cashbook', params],
 }

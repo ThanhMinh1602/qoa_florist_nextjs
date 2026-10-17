@@ -1,26 +1,15 @@
 import { formatMoneyTyping, parseMoneyInput } from '../../../utils/money'
+import NumericInput from '../../../components/common/NumericInput'
 
-function MoneyInput({ value, onChange, className = '', placeholder = '0', onKeyDown, ...props }) {
+function MoneyInput({ value, onChange, className = '', placeholder = '0', ...props }) {
   return (
-    <input
-      type="text"
-      inputMode="numeric"
+    <NumericInput
       autoComplete="off"
       placeholder={placeholder}
-      value={formatMoneyTyping(value)}
-      onChange={(event) => onChange(parseMoneyInput(event.target.value))}
-      onKeyDown={(event) => {
-        if (
-          event.key.length === 1 &&
-          !/[0-9]/.test(event.key) &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.altKey
-        ) {
-          event.preventDefault()
-        }
-        onKeyDown?.(event)
-      }}
+      value={value}
+      parse={parseMoneyInput}
+      format={formatMoneyTyping}
+      onChange={onChange}
       {...props}
       className={`tabular-nums ${className}`.trim()}
     />

@@ -17,13 +17,14 @@ export default function ViDatePicker({ value = '', onChange, className = '', req
   const id = useId()
   const anchorRef = useRef(null)
   const calendarRef = useRef(null)
+  const composing = useRef(false)
   const [text, setText] = useState(() => isoToDmY(value))
   const [open, setOpen] = useState(false)
   const [selecting, setSelecting] = useState('days')
   const [view, setView] = useState({ year: 2000, month: 1 })
   const [position, setPosition] = useState({ top: 0, left: 0, width: 320 })
 
-  useEffect(() => setText(isoToDmY(value)), [value])
+  useEffect(() => { if (!composing.current) setText(isoToDmY(value)) }, [value])
   useEffect(() => {
     if (!open) return undefined
     function place() {
@@ -58,6 +59,14 @@ export default function ViDatePicker({ value = '', onChange, className = '', req
     else setText(isoToDmY(value))
   }
 
+  function updateText(raw) {
+    const masked = maskDmYInput(raw)
+    setText(masked)
+    const iso = dmYToIso(masked)
+    if (iso) onChange(iso)
+    else if (!masked) onChange('')
+  }
+
   function toggle() {
     const selected = parts(value)
     const today = new Date()
@@ -86,13 +95,12 @@ export default function ViDatePicker({ value = '', onChange, className = '', req
       id={id} type="text" inputMode="numeric" autoComplete="off" placeholder="dd/mm/yyyy"
       aria-label={label} required={required} value={text} className={`${className} pr-9 tabular-nums`}
       onChange={(event) => {
-        const masked = maskDmYInput(event.target.value)
-        setText(masked)
-        const iso = dmYToIso(masked)
-        if (iso) onChange(iso)
-        else if (!masked) onChange('')
+        if (composing.current || event.nativeEvent?.isComposing) setText(event.currentTarget.value)
+        else updateText(event.currentTarget.value)
       }}
-      onBlur={commitText}
+      onCompositionStart={() => { composing.current = true }}
+      onCompositionEnd={(event) => { composing.current = false; updateText(event.currentTarget.value) }}
+      onBlur={() => { composing.current = false; commitText() }}
     />
     <button type="button" onClick={toggle} aria-label={label} aria-expanded={open} aria-controls={`${id}-calendar`}
       className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-lg text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">

@@ -13,6 +13,7 @@ import googleCalendarRouter from './routes/googleCalendar.js'
 import notificationsRouter from './routes/notifications.js'
 import productsRouter from './routes/products.js'
 import categoriesRouter from './routes/categories.js'
+import accessoriesRouter from './routes/accessories.js'
 import settingsRouter from './routes/settings.js'
 import statsRouter from './routes/stats.js'
 import uploadsRouter from './routes/uploads.js'
@@ -60,6 +61,7 @@ app.use('/api/google-calendar', googleCalendarRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/products', productsRouter)
 app.use('/api/categories', categoriesRouter)
+app.use('/api/accessories', accessoriesRouter)
 app.use('/api/settings', settingsRouter)
 app.use('/api/cashbook', cashbookRouter)
 app.use('/api/stats', statsRouter)

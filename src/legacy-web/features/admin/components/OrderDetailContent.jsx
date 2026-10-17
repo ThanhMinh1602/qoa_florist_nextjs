@@ -1,4 +1,5 @@
 import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
+import NumericInput from '../../../components/common/NumericInput'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { SHIPPING_PROVIDERS, SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
 import { fetchProductsApi } from '../../../api/productsApi'
@@ -511,7 +512,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                     <select value={paymentKind} onChange={(event) => setPaymentKind(event.target.value)} aria-label="Loại giao dịch" className="w-full rounded-lg border border-outline-variant/30 bg-white px-3 py-2 text-xs font-semibold text-on-surface-variant outline-none focus:ring-2 focus:ring-primary/20 sm:w-36">
                       <option value="receipt">Thu tiền</option><option value="refund">Hoàn tiền</option>
                     </select>
-                    <input type="number" min="1" step="1" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} aria-label="Số tiền VND" placeholder="Số tiền VND" className="min-w-32 flex-1 rounded-lg border border-outline-variant/30 bg-white px-3 py-2 text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/20" />
+                    <NumericInput value={paymentAmount} onChange={setPaymentAmount} aria-label="Số tiền VND" placeholder="Số tiền VND" className="min-w-32 flex-1 rounded-lg border border-outline-variant/30 bg-white px-3 py-2 text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/20" />
                     <button type="button" disabled={isRecordingPayment || !Number(paymentAmount)} onClick={recordPayment} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary transition hover:bg-primary-container disabled:opacity-50">{isRecordingPayment ? 'Đang ghi…' : 'Ghi giao dịch'}</button>
                   </div>
                 </div>

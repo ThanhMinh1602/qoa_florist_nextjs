@@ -1,6 +1,7 @@
 import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 import { formatMoney } from '../../../utils/money'
 import MoneyInput from './MoneyInput'
+import NumericInput from '../../../components/common/NumericInput'
 
 function OrderItemsEditor({ products = [], items = [], onChange }) {
   function updateItem(index, patch) {
@@ -102,13 +103,11 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                     placeholder="Tên SP"
                     className={`${lineInput} min-w-0`}
                   />
-                  <input
-                    type="text"
-                    inputMode="numeric"
+                  <NumericInput
                     autoComplete="off"
                     value={item.quantity || ''}
-                    onChange={(e) => {
-                      const digits = e.target.value.replace(/[^\d]/g, '')
+                    onChange={(raw) => {
+                      const digits = raw.replace(/[^\d]/g, '')
                       updateItem(index, { quantity: digits === '' ? '' : Math.max(1, Number(digits)) })
                     }}
                     onBlur={() => {

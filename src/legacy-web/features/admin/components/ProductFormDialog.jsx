@@ -1,4 +1,5 @@
 import { ImeInput } from '../../../components/common/ImeTextField'
+import NumericInput from '../../../components/common/NumericInput'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -14,6 +15,7 @@ import { resizeImageFile, resizeImageFiles } from '../../../utils/resizeImage'
 import AdminMobileFormActions from './AdminMobileFormActions'
 import MoneyInput from './MoneyInput'
 import { formatMoney, parseMoneyInput } from '../../../utils/money'
+
 import {
   MAX_IMAGES_PER_COLOR,
   collectColorImages,
@@ -23,6 +25,8 @@ import {
   normalizeHexInput,
   prepareColorsPayload,
 } from '../../../utils/productColors'
+
+const parseStockInput = (raw) => String(raw).replace(/[^\d-]/g, '').replace(/(?!^)-/g, '')
 
 const EMPTY_FORM = {
   code: '',
@@ -1033,8 +1037,7 @@ function ProductFormDialog({
               <label key={field} className="block">
                 <span className={labelClass}>{label}</span>
                 {field === 'soldCount' || field === 'stock' ? (
-                  <input
-                    type="text"
+                  <NumericInput
                     inputMode={field === 'stock' ? 'text' : 'numeric'}
                     autoComplete="off"
                     value={
@@ -1042,7 +1045,8 @@ function ProductFormDialog({
                         ? ''
                         : String(values[field])
                       }
-                    onChange={(e) => onChange(field, field === 'stock' ? e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '') : parseMoneyInput(e.target.value))}
+                    parse={field === 'stock' ? parseStockInput : parseMoneyInput}
+                    onChange={(next) => onChange(field, next)}
                     placeholder={placeholder}
                     className={`${fieldClass} tabular-nums ${field === 'stock' && Number(values.stock) < 0 ? '!text-red-600' : ''}`}
                   />
@@ -1146,8 +1150,7 @@ function ProductFormDialog({
           <label key={field} className="block text-sm">
             <span className={labelClass}>{label}</span>
             {field === 'soldCount' || field === 'stock' ? (
-              <input
-                type="text"
+              <NumericInput
                 inputMode={field === 'stock' ? 'text' : 'numeric'}
                 autoComplete="off"
                 value={
@@ -1155,7 +1158,8 @@ function ProductFormDialog({
                     ? ''
                     : String(values[field])
                   }
-                onChange={(e) => onChange(field, field === 'stock' ? e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '') : parseMoneyInput(e.target.value))}
+                parse={field === 'stock' ? parseStockInput : parseMoneyInput}
+                onChange={(next) => onChange(field, next)}
                 placeholder={placeholder}
                 className={`${fieldClass} tabular-nums ${field === 'stock' && Number(values.stock) < 0 ? '!text-red-600' : ''}`}
               />
@@ -1361,8 +1365,7 @@ function ProductFormDialog({
                         : formatMoney(values[field])}
                     </p>
                   ) : field === 'soldCount' || field === 'stock' ? (
-                    <input
-                      type="text"
+                    <NumericInput
                       inputMode={field === 'stock' ? 'text' : 'numeric'}
                       autoComplete="off"
                       value={
@@ -1370,7 +1373,8 @@ function ProductFormDialog({
                           ? ''
                           : String(values[field])
                       }
-                      onChange={(e) => onChange(field, field === 'stock' ? e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '') : parseMoneyInput(e.target.value))}
+                      parse={field === 'stock' ? parseStockInput : parseMoneyInput}
+                      onChange={(next) => onChange(field, next)}
                       placeholder={placeholder}
                       className={`${fieldClass} tabular-nums ${field === 'stock' && Number(values.stock) < 0 ? '!text-red-600' : ''}`}
                     />

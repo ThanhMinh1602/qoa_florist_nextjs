@@ -468,6 +468,9 @@ function ProductsPage() {
               <Link to="/admin/categories" className={iconBtn} title="Danh mục" aria-label="Danh mục">
                 <MaterialIcon name="category" className="text-lg" />
               </Link>
+              <Link to="/admin/accessories" className={iconBtn} title="Phụ kiện" aria-label="Phụ kiện">
+                <MaterialIcon name="redeem" className="text-lg" />
+              </Link>
               <button
                 type="button"
                 onClick={openCreate}
@@ -645,6 +648,13 @@ function ProductsPage() {
             >
               <MaterialIcon name="category" className="text-lg" />
               Danh mục
+            </Link>
+            <Link
+              to="/admin/accessories"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 px-3 text-xs font-semibold text-primary hover:bg-surface-container-low"
+            >
+              <MaterialIcon name="redeem" className="text-lg" />
+              Phụ kiện
             </Link>
             <button
               type="button"

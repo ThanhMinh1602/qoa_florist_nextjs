@@ -16,6 +16,7 @@ const ProductsPage = lazy(() => import('./features/admin/pages/ProductsPage'))
 const ProductEditPage = lazy(() => import('./features/admin/pages/ProductEditPage'))
 const ProductDetailPage = lazy(() => import('./features/admin/pages/ProductDetailPage'))
 const CategoriesPage = lazy(() => import('./features/admin/pages/CategoriesPage'))
+const AccessoriesPage = lazy(() => import('./features/admin/pages/AccessoriesPage'))
 const CategoryEditPage = lazy(() => import('./features/admin/pages/CategoryEditPage'))
 const QrListPage = lazy(() => import('./features/admin/pages/QrListPage'))
 const SiteSettingsPage = lazy(() => import('./features/admin/pages/SiteSettingsPage'))
@@ -70,6 +71,7 @@ function App() {
             <Route path="new" element={<CategoryEditPage />} />
             <Route path=":categoryId/edit" element={<CategoryEditPage />} />
           </Route>
+          <Route path="accessories" element={<AccessoriesPage />} />
           <Route path="cashbook" element={<CashbookPage />} />
           <Route path="settings">
             <Route index element={<SiteSettingsPage />} />

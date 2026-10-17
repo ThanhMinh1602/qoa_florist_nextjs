@@ -1,4 +1,9 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import useSWR from 'swr'
 import { ImeInput } from '../../../components/common/ImeTextField'
+import { fetchAccessoriesApi } from '../../../api/accessoriesApi'
+import { swrKeys } from '../../../hooks/swr/keys'
 import { formatMoney } from '../../../utils/money'
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { sumAddOnItems } from '../../../../lib/order-add-ons'
@@ -8,6 +13,9 @@ const inputClass =
   'w-full rounded-md border border-outline-variant/25 px-2 py-1.5 text-sm outline-none placeholder:text-outline/55 focus:ring-2 focus:ring-primary/20'
 
 function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment = false }) {
+  const [selectedAccessoryId, setSelectedAccessoryId] = useState('')
+  const { data: accessoryResponse, error: accessoriesError } = useSWR(swrKeys.accessories(true), () => fetchAccessoriesApi(true))
+  const accessories = accessoryResponse?.data || []
   const money = calcOrderMoney({
     productsTotal,
     addOnAmount: sumAddOnItems(values.addOnItems),
@@ -45,6 +53,32 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
             + Thêm mục
           </button>
         </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select
+            value={selectedAccessoryId}
+            onChange={(event) => setSelectedAccessoryId(event.target.value)}
+            aria-label="Chọn phụ kiện"
+            className={`${inputClass} min-w-40 flex-1 bg-surface-container-lowest`}
+          >
+            <option value="">{accessories.length ? 'Chọn phụ kiện có sẵn...' : 'Chưa có phụ kiện'}</option>
+            {accessories.map((item) => <option key={item.id} value={item.id}>{item.name} — {formatMoney(item.price)}</option>)}
+          </select>
+          <button
+            type="button"
+            disabled={!selectedAccessoryId}
+            onClick={() => {
+              const item = accessories.find((entry) => entry.id === selectedAccessoryId)
+              if (!item) return
+              onChange('addOnItems', [...(values.addOnItems || []), { name: item.name, amount: item.price }])
+              setSelectedAccessoryId('')
+            }}
+            className="rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-container disabled:opacity-40"
+          >
+            Thêm phụ kiện
+          </button>
+          <Link to="/admin/accessories" className="text-xs text-primary underline-offset-2 hover:underline">Quản lý</Link>
+        </div>
+        {accessoriesError && <p className="mt-1 text-xs text-red-600">Không tải được phụ kiện; vẫn có thể thêm mục thủ công.</p>}
         {(values.addOnItems || []).length === 0 ? (
           <p className="mt-2 text-xs text-on-surface-variant">Chưa có yêu cầu thêm.</p>
         ) : (

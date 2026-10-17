@@ -12,6 +12,7 @@ import googleCalendarRouter from '../legacy-api/routes/googleCalendar'
 import notificationsRouter from '../legacy-api/routes/notifications'
 import productsRouter from '../legacy-api/routes/products'
 import categoriesRouter from '../legacy-api/routes/categories'
+import accessoriesRouter from '../legacy-api/routes/accessories'
 import settingsRouter from '../legacy-api/routes/settings'
 import statsRouter from '../legacy-api/routes/stats'
 import uploadsRouter from '../legacy-api/routes/uploads'
@@ -30,6 +31,7 @@ app.use('/api/google-calendar', googleCalendarRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/products', productsRouter)
 app.use('/api/categories', categoriesRouter)
+app.use('/api/accessories', accessoriesRouter)
 app.use('/api/settings', settingsRouter)
 app.use('/api/stats', statsRouter)
 app.use('/api/uploads', uploadsRouter)

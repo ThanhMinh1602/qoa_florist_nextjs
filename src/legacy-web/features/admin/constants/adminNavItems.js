@@ -78,6 +78,11 @@ export const ADMIN_SIDEBAR_SECTIONS = [
         label: 'Danh mục',
         icon: 'category',
       },
+      {
+        to: '/admin/accessories',
+        label: 'Phụ kiện',
+        icon: 'redeem',
+      },
     ],
   },
   {
@@ -148,7 +153,7 @@ export const ADMIN_MOBILE_TABS = [
     icon: 'local_florist',
     to: '/admin/products',
     defaultTo: '/admin/products',
-    matchPrefixes: ['/admin/products', '/admin/categories'],
+    matchPrefixes: ['/admin/products', '/admin/categories', '/admin/accessories'],
   },
 ]
 
