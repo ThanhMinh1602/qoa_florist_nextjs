@@ -20,7 +20,7 @@ export const DEFAULT_DELIVERY_STEP = {
   shipDate: '',
   deliveryTimeSlot: '',
   note: '',
-  shippingProvider: '',
+  shippingProvider: 'viettel_post',
   shippingTrackingCode: '',
 }
 

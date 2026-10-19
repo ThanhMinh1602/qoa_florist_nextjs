@@ -1,10 +1,10 @@
-import { ImeInput } from '../../../components/common/ImeTextField'
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
+import { ImeInput } from '../../../components/common/ImeTextField'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import AdminPageHeader from '../components/AdminPageHeader'
 import { fadeUp, staggerFast } from '../../../lib/motion'
-import { createCashEntryApi, deleteCashEntryApi } from '../../../api/cashbookApi'
+import { createCashEntryApi, deleteCashEntryApi, updateCashEntryApi } from '../../../api/cashbookApi'
 import { useDialog } from '../../../context/DialogContext'
 import { useCashbook } from '../../../hooks/swr'
 import { useScrollLock } from '../../../hooks/useScrollLock'
@@ -12,97 +12,146 @@ import { formatMoney, toDateInputValue } from '../../../utils/money'
 import MoneyInput from '../components/MoneyInput'
 import ViDatePicker from '../../../components/common/ViDatePicker'
 
-const EMPTY = {
-  type: 'expense',
+const makeEmptyEntry = (type = 'expense') => ({
+  type,
   date: toDateInputValue(new Date()),
   amount: '',
   content: '',
   note: '',
   counterparty: '',
   isDebt: false,
+})
+
+const formatDate = (value) => new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh',
+}).format(new Date(value))
+
+function EntryActions({ entry, onEdit, onDelete }) {
+  return <div className="flex items-center justify-end gap-1">
+    <button type="button" onClick={() => onEdit(entry)} aria-label="Sửa bút toán"
+      className="flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant transition hover:bg-primary/10 hover:text-primary">
+      <MaterialIcon name="edit" className="text-lg" />
+    </button>
+    <button type="button" onClick={() => onDelete(entry.id)} aria-label="Xóa bút toán"
+      className="flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant transition hover:bg-error-container/40 hover:text-error">
+      <MaterialIcon name="delete" className="text-lg" />
+    </button>
+  </div>
 }
 
-function CashEntryCard({ entry, onDelete }) {
+function EntryCard({ entry, onEdit, onDelete }) {
   const isIncome = entry.type === 'income'
-  return (
-    <li className="rounded-2xl border border-outline-variant/20 bg-white/55 p-3.5 shadow-sm backdrop-blur-md">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={[
-                'inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
-                isIncome ? 'bg-primary-container/30 text-primary' : 'bg-error-container/50 text-error',
-              ].join(' ')}
-            >
-              <MaterialIcon
-                name={isIncome ? 'arrow_upward' : 'arrow_downward'}
-                className="text-sm"
-              />
-              {isIncome ? 'Thu' : 'Chi'}
-            </span>
-            <span className="text-[11px] text-on-surface-variant">
-              {new Intl.DateTimeFormat('vi-VN').format(new Date(entry.date))}
-            </span>
-          </div>
-          <p className="mt-1.5 text-sm font-medium leading-snug text-on-surface">{entry.content}</p>
-          {entry.note ? <p className="mt-0.5 text-xs text-on-surface-variant">{entry.note}</p> : null}
-          {entry.isDebt ? (
-            <p className="mt-1 text-xs text-amber-700">Nợ {entry.counterparty || ''}</p>
-          ) : entry.counterparty ? (
-            <p className="mt-1 text-xs text-outline">{entry.counterparty}</p>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <p className={['text-sm font-semibold', isIncome ? 'text-primary' : 'text-secondary'].join(' ')}>
-            {isIncome ? '+' : '−'} {formatMoney(entry.amount)}
-          </p>
-          <button
-            type="button"
-            onClick={() => onDelete(entry.id)}
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-on-surface-variant transition hover:bg-error-container/40 hover:text-error"
-            aria-label="Xóa"
-          >
-            <MaterialIcon name="delete" className="text-lg" />
-          </button>
-        </div>
+  return <li className="rounded-xl border border-outline-variant/25 bg-white/75 p-3.5">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-xs text-on-surface-variant">{formatDate(entry.date)} · {isIncome ? 'Khoản thu' : 'Khoản chi'}</p>
+        <p className="mt-1 font-semibold leading-snug text-on-surface">{entry.content}</p>
       </div>
-    </li>
-  )
+      <p className={`shrink-0 text-sm font-bold tabular-nums ${isIncome ? 'text-primary' : 'text-error'}`}>
+        {isIncome ? '+' : '−'}{formatMoney(entry.amount)}
+      </p>
+    </div>
+    {entry.counterparty && <p className="mt-2 text-xs text-on-surface-variant">
+      {isIncome ? 'Nguồn tiền' : 'Người mua / đối tượng'}: <span className="font-medium text-on-surface">{entry.counterparty}</span>
+    </p>}
+    {entry.note && <p className="mt-1 whitespace-pre-wrap text-xs text-on-surface-variant">{entry.note}</p>}
+    <div className="mt-2 flex items-center justify-between border-t border-outline-variant/20 pt-2">
+      {entry.isDebt && !isIncome
+        ? <span className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">Cần đối soát</span>
+        : <span />}
+      <EntryActions entry={entry} onEdit={onEdit} onDelete={onDelete} />
+    </div>
+  </li>
 }
 
 function CashbookPage() {
   const { alert, confirm } = useDialog()
-  const now = new Date()
-  const [month, setMonth] = useState(now.getMonth() + 1)
-  const [year, setYear] = useState(now.getFullYear())
-  const [form, setForm] = useState(EMPTY)
+  const today = new Date()
+  const [month, setMonth] = useState(today.getMonth() + 1)
+  const [year, setYear] = useState(today.getFullYear())
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [form, setForm] = useState(() => makeEmptyEntry())
+  const [editingId, setEditingId] = useState('')
+  const [formOpen, setFormOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [formError, setFormError] = useState('')
-  const [typeFilter, setTypeFilter] = useState('all')
-  const [formOpen, setFormOpen] = useState(false)
   useScrollLock(formOpen)
 
-  const cashParams = useMemo(() => {
-    const params = { month, year }
-    if (typeFilter !== 'all') params.type = typeFilter
-    return params
-  }, [month, year, typeFilter])
-
+  const cashParams = useMemo(() => ({ month, year }), [month, year])
   const { entries, totals, isLoading, error: cashError, mutate } = useCashbook(cashParams)
-  const error = formError || cashError?.message || ''
+
+  const visibleEntries = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase('vi-VN')
+    return entries.filter((entry) => (
+      (typeFilter === 'all' || entry.type === typeFilter)
+      && (!term || [entry.content, entry.counterparty, entry.note]
+        .some((value) => String(value || '').toLocaleLowerCase('vi-VN').includes(term)))
+    ))
+  }, [entries, typeFilter, search])
+
+  const people = useMemo(() => {
+    const grouped = new Map()
+    entries.filter((entry) => entry.type === 'expense' && entry.counterparty?.trim()).forEach((entry) => {
+      const name = entry.counterparty.trim()
+      const key = name.toLocaleLowerCase('vi-VN')
+      const current = grouped.get(key) || { name, spent: 0, toReconcile: 0 }
+      current.spent += Number(entry.amount) || 0
+      if (entry.isDebt) current.toReconcile += Number(entry.amount) || 0
+      grouped.set(key, current)
+    })
+    return [...grouped.values()].sort((a, b) => b.spent - a.spent)
+  }, [entries])
+
+  const toReconcile = people.reduce((sum, person) => sum + person.toReconcile, 0)
+
+  function openForm(entry, type = 'expense') {
+    setFormError('')
+    setEditingId(entry?.id || '')
+    setForm(entry ? {
+      type: entry.type,
+      date: toDateInputValue(new Date(entry.date)),
+      amount: String(entry.amount),
+      content: entry.content || '',
+      note: entry.note || '',
+      counterparty: entry.counterparty || '',
+      isDebt: Boolean(entry.isDebt),
+    } : makeEmptyEntry(type))
+    setFormOpen(true)
+  }
+
+  function closeForm() {
+    if (isSaving) return
+    setFormOpen(false)
+    setFormError('')
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
+    const amount = Number(form.amount)
+    if (!form.date || !Number.isFinite(amount) || amount <= 0 || !form.content.trim()) {
+      setFormError('Nhập ngày, nội dung và số tiền lớn hơn 0.')
+      return
+    }
+    if (form.type === 'expense' && form.isDebt && !form.counterparty.trim()) {
+      setFormError('Khoản cần đối soát phải có người mua hoặc đối tượng.')
+      return
+    }
     setIsSaving(true)
     setFormError('')
     try {
-      await createCashEntryApi({
+      const payload = {
         ...form,
-        amount: Number(form.amount) || 0,
-      })
-      setForm({ ...EMPTY, date: toDateInputValue(new Date()) })
+        amount,
+        content: form.content.trim(),
+        note: form.note.trim(),
+        counterparty: form.counterparty.trim(),
+        isDebt: form.type === 'expense' && form.isDebt,
+      }
+      if (editingId) await updateCashEntryApi(editingId, payload)
+      else await createCashEntryApi(payload)
       setFormOpen(false)
+      setEditingId('')
       await mutate()
     } catch (err) {
       setFormError(err.message || 'Không thể lưu bút toán.')
@@ -113,9 +162,9 @@ function CashbookPage() {
 
   async function handleDelete(id) {
     const ok = await confirm({
-      title: 'Đảo bút toán',
-      message: 'Tạo bút toán đảo để giữ đầy đủ lịch sử thu chi?',
-      confirmLabel: 'Đảo phiếu',
+      title: 'Xóa bút toán',
+      message: 'Bút toán này sẽ bị xóa khỏi sổ quỹ. Bạn có muốn tiếp tục?',
+      confirmLabel: 'Xóa bút toán',
       variant: 'danger',
     })
     if (!ok) return
@@ -123,324 +172,216 @@ function CashbookPage() {
       await deleteCashEntryApi(id)
       await mutate()
     } catch (err) {
-      await alert({
-        title: 'Không thể đảo phiếu',
-        message: err.message || 'Không thể đảo phiếu.',
-        variant: 'error',
-      })
+      await alert({ title: 'Không thể xóa', message: err.message || 'Không thể xóa bút toán.', variant: 'error' })
     }
   }
 
-  const formFields = (
-    <>
-      <select
-        value={form.type}
-        onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}
-        className="input-glass"
-      >
-        <option value="expense">Chi tiêu</option>
-        <option value="income">Thu nhập</option>
-      </select>
-      <ViDatePicker
-        required
-        label="Ngày bút toán"
-        value={form.date}
-        onChange={(date) => setForm((p) => ({ ...p, date }))}
-        className="input-glass"
-      />
-      <MoneyInput
-        required
-        placeholder="Số tiền"
-        value={form.amount}
-        onChange={(next) => setForm((p) => ({ ...p, amount: next }))}
-        className="input-glass"
-      />
-      <ImeInput
-        required
-        placeholder="Nội dung"
-        value={form.content}
-        onChange={(e) => setForm((p) => ({ ...p, content: e.target.value }))}
-        className="input-glass md:col-span-2"
-      />
-      <ImeInput
-        placeholder="Đối tượng (Ny, anh Hiếu...)"
-        value={form.counterparty}
-        onChange={(e) => setForm((p) => ({ ...p, counterparty: e.target.value }))}
-        className="input-glass"
-      />
-      <p className="text-xs text-on-surface-variant">Chỉ ghi tiền đã thu hoặc chi thực tế; công nợ theo dõi trong đơn.</p>
-      <button type="submit" disabled={isSaving} className="btn-primary disabled:opacity-60 lg:col-span-3">
-        {isSaving ? 'Đang lưu...' : 'Thêm vào sổ'}
-      </button>
-    </>
-  )
+  return <div className="flex flex-1 flex-col gap-5 p-4 pb-8 lg:gap-6 lg:p-10">
+    <AdminPageHeader title="Sổ quỹ" subtitle="Theo dõi thu, chi và các khoản cần đối soát theo tháng."
+      className="!px-0 !py-0"
+      actions={<div className="flex gap-2">
+        <button type="button" onClick={() => openForm(null, 'income')}
+          className="inline-flex items-center gap-1 rounded-xl border border-primary/30 bg-white/70 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/10 sm:text-sm">
+          <MaterialIcon name="add" className="text-base" /> Ghi thu
+        </button>
+        <button type="button" onClick={() => openForm(null, 'expense')}
+          className="btn-primary inline-flex items-center gap-1 !px-3 !py-2 text-xs sm:text-sm">
+          <MaterialIcon name="add" className="text-base" /> Ghi chi
+        </button>
+      </div>} />
 
-  return (
-    <div className="flex flex-1 flex-col gap-4 p-4 pb-6 lg:gap-8 lg:p-10">
-      <AdminPageHeader
-        title="Sổ quỹ"
-        subtitle="Quản lý thu chi và dòng tiền boutique."
-        className="!px-0 !py-0"
-        actions={
-          <>
-            <button
-              type="button"
-              onClick={() => setFormOpen(true)}
-              className="btn-primary inline-flex items-center gap-1.5 !px-3 !py-2 text-[10px] lg:hidden"
-            >
-              <MaterialIcon name="add" className="text-lg" />
-              Thêm
-            </button>
-            <a
-              href="#cash-entry-form"
-              className="btn-primary hidden items-center gap-2 lg:inline-flex"
-            >
-              <MaterialIcon name="add" className="text-lg" />
-              Thêm khoản thu/chi
-            </a>
-          </>
-        }
-      />
-
-      <motion.section
-        className="grid grid-cols-3 gap-2 lg:grid-cols-3 lg:gap-6"
-        initial="hidden"
-        animate="show"
-        variants={staggerFast}
-      >
-        <motion.div className="glass-card relative overflow-hidden rounded-xl p-3 lg:p-6" variants={fadeUp}>
-          <MaterialIcon
-            name="trending_up"
-            className="pointer-events-none absolute top-2 right-2 hidden text-[4rem] text-primary opacity-20 lg:block"
-          />
-          <p className="label-caps relative z-10 mb-1 text-[9px] text-on-surface-variant lg:mb-2 lg:text-xs">
-            Tổng thu
-          </p>
-          <p className="font-display relative z-10 text-sm leading-tight text-primary lg:text-3xl">
-            {formatMoney(totals.income)}
-          </p>
-        </motion.div>
-        <motion.div className="glass-card relative overflow-hidden rounded-xl p-3 lg:p-6" variants={fadeUp}>
-          <MaterialIcon
-            name="trending_down"
-            className="pointer-events-none absolute top-2 right-2 hidden text-[4rem] text-secondary opacity-20 lg:block"
-          />
-          <p className="label-caps relative z-10 mb-1 text-[9px] text-on-surface-variant lg:mb-2 lg:text-xs">
-            Tổng chi
-          </p>
-          <p className="font-display relative z-10 text-sm leading-tight text-secondary lg:text-3xl">
-            {formatMoney(totals.expense)}
-          </p>
-        </motion.div>
-        <motion.div
-          className="glass-card relative overflow-hidden rounded-xl border-primary/30 bg-primary-container/20 p-3 lg:p-6"
-          variants={fadeUp}
-        >
-          <MaterialIcon
-            name="account_balance"
-            className="pointer-events-none absolute top-2 right-2 hidden text-[4rem] text-primary opacity-20 lg:block"
-          />
-          <p className="label-caps relative z-10 mb-1 text-[9px] text-on-surface-variant lg:mb-2 lg:text-xs">
-            Số dư
-          </p>
-          <p className="font-display relative z-10 text-sm font-semibold leading-tight text-primary lg:text-3xl">
-            {formatMoney(totals.balance)}
-          </p>
-        </motion.div>
-      </motion.section>
-
-      {/* Desktop form */}
-      <form
-        id="cash-entry-form"
-        onSubmit={handleSubmit}
-        className="glass-card hidden gap-3 rounded-xl p-6 md:grid-cols-2 lg:grid lg:grid-cols-3"
-      >
-        <h3 className="label-caps text-on-surface lg:col-span-3">Thêm bút toán</h3>
-        {formFields}
-      </form>
-
-      {/* Mobile form bottom sheet */}
-      {formOpen ? (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center lg:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-on-surface/40"
-            aria-label="Đóng"
-            onClick={() => setFormOpen(false)}
-          />
-          <form
-            onSubmit={handleSubmit}
-            className="relative z-10 flex max-h-[min(90dvh,640px)] w-full flex-col rounded-t-3xl bg-surface-container-lowest shadow-2xl"
-          >
-            <div className="flex items-center justify-between px-4 pt-3 pb-2">
-              <div className="flex flex-1 flex-col items-center">
-                <span className="mb-2 h-1 w-10 rounded-full bg-outline-variant/50" aria-hidden="true" />
-                <h3 className="font-display w-full text-left text-lg text-on-surface">Thêm bút toán</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFormOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
-                aria-label="Đóng"
-              >
-                <MaterialIcon name="close" />
-              </button>
-            </div>
-            <div
-              data-scroll-lock-scrollable
-              className="grid min-h-0 flex-1 gap-2.5 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-            >
-              {formFields}
-            </div>
-          </form>
+    <motion.section className="grid gap-3 sm:grid-cols-3" initial="hidden" animate="show" variants={staggerFast}>
+      {[
+        { label: 'Tổng thu trong tháng', value: totals.income, icon: 'trending_up', color: 'text-primary' },
+        { label: 'Tổng chi trong tháng', value: totals.expense, icon: 'trending_down', color: 'text-error' },
+        { label: 'Thu trừ chi', value: totals.balance, icon: 'account_balance_wallet', color: 'text-on-surface' },
+      ].map((item) => <motion.div key={item.label} variants={fadeUp}
+        className="rounded-2xl border border-outline-variant/20 bg-white/75 p-4 shadow-sm sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-medium text-on-surface-variant">{item.label}</p>
+          <MaterialIcon name={item.icon} className={`text-xl ${item.color}`} />
         </div>
-      ) : null}
+        <p className={`mt-2 font-display text-xl font-semibold tabular-nums sm:text-2xl ${item.color}`}>{formatMoney(item.value)}</p>
+      </motion.div>)}
+    </motion.section>
+    <p className="-mt-3 text-xs text-on-surface-variant">Thu trừ chi chỉ tính các bút toán trong tháng, chưa gồm số dư đầu kỳ.</p>
 
-      <section className="glass-card rounded-xl p-3.5 lg:p-8">
-        <div className="mb-4 flex flex-col gap-3 lg:mb-6 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
-          <div className="flex flex-wrap gap-2 lg:gap-3">
-            <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
-              <label className="label-caps text-[10px] text-on-surface-variant lg:text-xs">Tháng</label>
-              <select
-                value={month}
-                onChange={(e) => setMonth(Number(e.target.value))}
-                className="input-glass !py-2 text-sm"
-              >
-                {Array.from({ length: 12 }, (_, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    Tháng {i + 1}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex min-w-[5.5rem] flex-col gap-1">
-              <label className="label-caps text-[10px] text-on-surface-variant lg:text-xs">Năm</label>
-              <select
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
-                className="input-glass !py-2 text-sm"
-              >
-                {[year - 1, year, year + 1].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
+    <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <section className="min-w-0 rounded-2xl border border-outline-variant/20 bg-white/70 shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-outline-variant/20 p-4 lg:p-5">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-on-surface">Bút toán</h2>
+            <p className="mt-0.5 text-xs text-on-surface-variant">Ngày · nội dung · người mua hoặc nguồn tiền · thu · chi</p>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {['all', 'expense', 'income'].map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setTypeFilter(value)}
-                className={[
-                  'rounded-lg border px-2.5 py-1.5 text-xs font-medium transition lg:px-3 lg:py-2 lg:text-sm',
-                  typeFilter === value
-                    ? 'border-primary/40 bg-primary-container/20 text-primary'
-                    : 'border-white/55 bg-surface-container-lowest/50 text-on-surface-variant hover:bg-surface-variant/50',
-                ].join(' ')}
-              >
-                {value === 'all' ? 'Tất cả' : value === 'expense' ? 'Chi' : 'Thu'}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-[115px] flex-1 sm:flex-none">
+              <span className="mb-1 block text-xs font-medium text-on-surface-variant">Tháng</span>
+              <select value={month} onChange={(event) => setMonth(Number(event.target.value))} className="input-glass w-full !py-2 text-sm">
+                {Array.from({ length: 12 }, (_, index) => <option key={index + 1} value={index + 1}>Tháng {index + 1}</option>)}
+              </select>
+            </label>
+            <label className="min-w-[100px] flex-1 sm:flex-none">
+              <span className="mb-1 block text-xs font-medium text-on-surface-variant">Năm</span>
+              <select value={year} onChange={(event) => setYear(Number(event.target.value))} className="input-glass w-full !py-2 text-sm">
+                {[year - 2, year - 1, year, year + 1, year + 2].map((value) =>
+                  <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>
+            <label className="min-w-[170px] flex-[2]">
+              <span className="mb-1 block text-xs font-medium text-on-surface-variant">Tìm trong sổ</span>
+              <ImeInput value={search} onChange={(event) => setSearch(event.target.value)}
+                placeholder="Nội dung, người mua..." className="input-glass w-full !py-2 text-sm" />
+            </label>
+          </div>
+          <div className="flex gap-1 rounded-xl bg-surface-container-low p-1" aria-label="Lọc bút toán">
+            {[['all', 'Tất cả'], ['income', 'Khoản thu'], ['expense', 'Khoản chi']].map(([value, label]) =>
+              <button key={value} type="button" onClick={() => setTypeFilter(value)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition sm:text-sm ${typeFilter === value
+                  ? 'bg-white text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface'}`}>{label}</button>)}
           </div>
         </div>
 
-        {error ? (
-          <p className="mb-4 rounded-xl bg-error-container/40 px-4 py-3 text-sm text-error">{error}</p>
-        ) : null}
-
-        {isLoading ? (
-          <p className="py-10 text-center text-sm text-on-surface-variant">Đang tải...</p>
-        ) : entries.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-outline-variant/40 py-12 text-center lg:py-16">
-            <MaterialIcon name="account_balance_wallet" className="text-4xl text-outline" />
-            <p className="mt-3 text-sm text-on-surface-variant">Chưa có bút toán tháng này</p>
-          </div>
-        ) : (
-          <>
-            <ul className="space-y-2.5 lg:hidden">
-              {entries.map((entry) => (
-                <CashEntryCard key={entry.id} entry={entry} onDelete={handleDelete} />
-              ))}
-            </ul>
-
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="min-w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-white/55">
-                    <th className="label-caps px-4 py-4 text-on-surface-variant">Ngày</th>
-                    <th className="label-caps px-4 py-4 text-on-surface-variant">Loại</th>
-                    <th className="label-caps px-4 py-4 text-on-surface-variant">Nội dung</th>
-                    <th className="label-caps px-4 py-4 text-right text-on-surface-variant">Số tiền</th>
-                    <th className="label-caps px-4 py-4 text-center text-on-surface-variant">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry) => (
-                    <tr
-                      key={entry.id}
-                      className="border-b border-white/20 transition-colors hover:bg-surface-variant/20"
-                    >
-                      <td className="whitespace-nowrap px-4 py-4 text-on-surface">
-                        {new Intl.DateTimeFormat('vi-VN').format(new Date(entry.date))}
-                      </td>
-                      <td className="px-4 py-4">
-                        <span
-                          className={[
-                            'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider',
-                            entry.type === 'income'
-                              ? 'bg-primary-container/30 text-primary'
-                              : 'bg-error-container/50 text-error',
-                          ].join(' ')}
-                        >
-                          <MaterialIcon
-                            name={entry.type === 'income' ? 'arrow_upward' : 'arrow_downward'}
-                            className="text-sm"
-                          />
-                          {entry.type === 'income' ? 'Thu' : 'Chi'}
-                        </span>
-                        {entry.isDebt ? (
-                          <span className="ml-1 text-xs text-amber-700">Nợ {entry.counterparty}</span>
-                        ) : entry.counterparty ? (
-                          <span className="ml-1 text-xs text-outline">{entry.counterparty}</span>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-4">
-                        <p className="font-medium text-on-surface">{entry.content}</p>
-                        {entry.note ? (
-                          <p className="text-xs text-on-surface-variant">{entry.note}</p>
-                        ) : null}
-                      </td>
-                      <td
-                        className={[
-                          'whitespace-nowrap px-4 py-4 text-right font-semibold',
-                          entry.type === 'income' ? 'text-primary' : 'text-secondary',
-                        ].join(' ')}
-                      >
-                        {entry.type === 'income' ? '+' : '−'} {formatMoney(entry.amount)}
-                      </td>
-                      <td className="px-4 py-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(entry.id)}
-                          className="text-on-surface-variant transition hover:text-error"
-                          aria-label="Đảo phiếu"
-                        >
-                          <MaterialIcon name="delete" className="text-lg" />
-                        </button>
-                      </td>
+        {cashError && <p className="m-4 rounded-xl bg-error-container/40 px-4 py-3 text-sm text-error">{cashError.message}</p>}
+        {isLoading ? <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải sổ quỹ...</p>
+          : visibleEntries.length === 0
+            ? <div className="px-4 py-14 text-center">
+              <MaterialIcon name="receipt_long" className="text-4xl text-outline" />
+              <p className="mt-2 text-sm text-on-surface-variant">{entries.length ? 'Không có bút toán khớp bộ lọc.' : 'Chưa có bút toán trong tháng này.'}</p>
+            </div>
+            : <>
+              <ul className="space-y-2 p-3 lg:hidden">
+                {visibleEntries.map((entry) => <EntryCard key={entry.id} entry={entry} onEdit={openForm} onDelete={handleDelete} />)}
+              </ul>
+              <div className="hidden overflow-x-auto lg:block">
+                <table className="w-full min-w-[820px] text-left text-sm">
+                  <thead className="bg-surface-container-low/70 text-xs text-on-surface-variant">
+                    <tr>
+                      <th className="whitespace-nowrap px-4 py-3 font-semibold">Ngày</th>
+                      <th className="min-w-[210px] px-4 py-3 font-semibold">Nội dung</th>
+                      <th className="min-w-[135px] px-4 py-3 font-semibold">Người mua / nguồn tiền</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Thu</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-right font-semibold">Chi</th>
+                      <th className="px-4 py-3 text-right font-semibold">Thao tác</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                  </thead>
+                  <tbody>
+                    {visibleEntries.map((entry) => <tr key={entry.id} className="border-t border-outline-variant/15 align-top hover:bg-surface-container-low/40">
+                      <td className="whitespace-nowrap px-4 py-3 text-on-surface-variant">{formatDate(entry.date)}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-on-surface">{entry.content}</p>
+                        {entry.note && <p className="mt-0.5 whitespace-pre-wrap text-xs text-on-surface-variant">{entry.note}</p>}
+                      </td>
+                      <td className="px-4 py-3 text-on-surface-variant">
+                        {entry.counterparty || '—'}
+                        {entry.isDebt && entry.type === 'expense' && <span className="mt-1 block text-xs font-medium text-amber-700">Cần đối soát</span>}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-primary">
+                        {entry.type === 'income' ? formatMoney(entry.amount) : '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-error">
+                        {entry.type === 'expense' ? formatMoney(entry.amount) : '—'}
+                      </td>
+                      <td className="px-2 py-2"><EntryActions entry={entry} onEdit={openForm} onDelete={handleDelete} /></td>
+                    </tr>)}
+                  </tbody>
+                  <tfoot className="border-t border-outline-variant/30 bg-surface-container-low/50 font-semibold">
+                    <tr>
+                      <td colSpan={3} className="px-4 py-3">Tổng tháng {month}/{year}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-primary">{formatMoney(totals.income)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-error">{formatMoney(totals.expense)}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </>}
       </section>
+
+      <aside className="space-y-4">
+        <section className="rounded-2xl border border-outline-variant/20 bg-white/70 p-4 shadow-sm">
+          <h2 className="font-display text-lg font-semibold text-on-surface">Chi theo người</h2>
+          <p className="mt-1 text-xs text-on-surface-variant">Tổng hợp từ cột Người mua / đối tượng của khoản chi trong tháng.</p>
+          {people.length ? <div className="mt-4 space-y-3">
+            {people.map((person) => <div key={person.name} className="border-b border-outline-variant/20 pb-3 last:border-0 last:pb-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-on-surface">{person.name}</span>
+                <span className="font-semibold tabular-nums text-on-surface">{formatMoney(person.spent)}</span>
+              </div>
+              {person.toReconcile > 0 && <p className="mt-1 text-xs text-amber-700">Cần đối soát: {formatMoney(person.toReconcile)}</p>}
+            </div>)}
+          </div> : <p className="mt-4 text-sm text-on-surface-variant">Chưa có khoản chi ghi người mua.</p>}
+        </section>
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+          <p className="text-xs font-medium text-amber-800">Chi cần đối soát trong tháng</p>
+          <p className="mt-1 font-display text-xl font-semibold tabular-nums text-amber-900">{formatMoney(toReconcile)}</p>
+          <p className="mt-2 text-xs leading-relaxed text-amber-800">Đánh dấu khi ghi khoản chi và điền người mua để theo dõi tại đây. Số này chưa gồm công nợ kỳ trước.</p>
+        </section>
+      </aside>
     </div>
-  )
+
+    {formOpen && <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
+      <button type="button" className="absolute inset-0 bg-on-surface/45" aria-label="Đóng" onClick={closeForm} />
+      <form onSubmit={handleSubmit} className="relative z-10 flex max-h-[94dvh] w-full flex-col rounded-t-3xl bg-surface-container-lowest shadow-2xl sm:max-w-xl sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-outline-variant/20 px-4 py-3 sm:px-6">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-on-surface">{editingId ? 'Sửa bút toán' : 'Thêm bút toán'}</h2>
+            <p className="text-xs text-on-surface-variant">Điền theo các cột trong sổ quỹ.</p>
+          </div>
+          <button type="button" onClick={closeForm} aria-label="Đóng" className="flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low">
+            <MaterialIcon name="close" />
+          </button>
+        </div>
+        <div data-scroll-lock-scrollable className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-2 sm:p-6">
+          <div className="sm:col-span-2">
+            <span className="mb-1.5 block text-xs font-semibold text-on-surface">Loại bút toán</span>
+            <div className="grid grid-cols-2 gap-2">
+              {[['expense', 'Khoản chi'], ['income', 'Khoản thu']].map(([value, label]) =>
+                <button key={value} type="button" onClick={() => setForm((prev) => ({ ...prev, type: value, isDebt: value === 'expense' && prev.isDebt }))}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${form.type === value
+                    ? 'border-primary bg-primary/10 text-primary' : 'border-outline-variant/30 text-on-surface-variant'}`}>{label}</button>)}
+            </div>
+          </div>
+          <ViDatePicker required label="Thời gian" value={form.date}
+            onChange={(date) => setForm((prev) => ({ ...prev, date }))} className="input-glass" />
+          <label>
+            <span className="mb-1.5 block text-xs font-semibold text-on-surface">Số tiền *</span>
+            <MoneyInput required value={form.amount} onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
+              placeholder="0" className="input-glass w-full" />
+          </label>
+          <label className="sm:col-span-2">
+            <span className="mb-1.5 block text-xs font-semibold text-on-surface">Nội dung *</span>
+            <ImeInput required value={form.content} onChange={(event) => setForm((prev) => ({ ...prev, content: event.target.value }))}
+              placeholder="Ví dụ: Mua hoa, nhận cọc đơn..." className="input-glass w-full" />
+          </label>
+          <label className="sm:col-span-2">
+            <span className="mb-1.5 block text-xs font-semibold text-on-surface">
+              {form.type === 'expense' ? 'Người mua / đối tượng' : 'Người giao / nguồn tiền'}
+            </span>
+            <ImeInput value={form.counterparty} onChange={(event) => setForm((prev) => ({ ...prev, counterparty: event.target.value }))}
+              placeholder={form.type === 'expense' ? 'Ví dụ: Minh, Ny, Hiếu' : 'Ví dụ: Khách hàng, Ny nhận cọc'}
+              className="input-glass w-full" />
+          </label>
+          <label className="sm:col-span-2">
+            <span className="mb-1.5 block text-xs font-semibold text-on-surface">Ghi chú thêm</span>
+            <ImeInput value={form.note} onChange={(event) => setForm((prev) => ({ ...prev, note: event.target.value }))}
+              placeholder="Chi tiết để đối chiếu về sau" className="input-glass w-full" />
+          </label>
+          {form.type === 'expense' && <label className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3 sm:col-span-2">
+            <input type="checkbox" checked={form.isDebt} onChange={(event) => setForm((prev) => ({ ...prev, isDebt: event.target.checked }))}
+              className="mt-0.5 h-4 w-4 accent-amber-700" />
+            <span className="text-sm text-on-surface"><strong>Cần đối soát với người mua</strong>
+              <span className="mt-0.5 block text-xs text-on-surface-variant">Khoản này xuất hiện trong phần tổng hợp chi cần đối soát.</span>
+            </span>
+          </label>}
+          {formError && <p role="alert" className="rounded-xl bg-error-container/40 px-3 py-2 text-sm text-error sm:col-span-2">{formError}</p>}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-outline-variant/20 px-4 py-3 sm:px-6">
+          <button type="button" onClick={closeForm} className="rounded-xl border border-outline-variant/30 px-4 py-2 text-sm font-medium text-on-surface-variant">Hủy</button>
+          <button type="submit" disabled={isSaving} className="btn-primary disabled:opacity-60">{isSaving ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Thêm vào sổ'}</button>
+        </div>
+      </form>
+    </div>}
+  </div>
 }
 
 export default CashbookPage
