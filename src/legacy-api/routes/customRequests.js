@@ -17,6 +17,7 @@ import {
 import { emitNewNotification, emitNewRequest } from '../socket.js'
 import { createUniqueInvoiceCode, isInvoiceCodeConflict } from '../utils/invoiceCode.js'
 import { deductOrderStock, getStockShortages } from '../utils/orderStock.js'
+import { buildDateRangeFilter } from '../utils/orderDateRange.js'
 import {
   fallbackInvoiceCode,
   normalizeOrderItems,
@@ -506,12 +507,14 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
           parseShipDate(body.shipDate) ||
           parseShipDate(body.deliveryTimeSlot) ||
           parseShipDate(body.deliveryDate)
-        const allowedStatus = ['pending', 'arranging', 'ready', 'done', 'reviewed']
-        const allowedShipping = ['pending', 'booked', 'shipping', 'delivered']
-        const resolvedStatus = allowedStatus.includes(body.status) ? body.status : 'pending'
-        const resolvedShippingStatus = allowedShipping.includes(body.shippingStatus)
+        const allowedStatus = ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
+        const allowedShipping = ['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
+        const requestedShippingStatus = allowedShipping.includes(body.shippingStatus)
           ? body.shippingStatus
           : 'pending'
+        const isCancelled = body.status === 'cancelled' || requestedShippingStatus === 'cancelled'
+        const resolvedStatus = isCancelled ? 'cancelled' : allowedStatus.includes(body.status) ? body.status : 'pending'
+        const resolvedShippingStatus = isCancelled ? 'cancelled' : requestedShippingStatus
 
         let invoiceCode = ''
         if (requestedCode) {
@@ -630,49 +633,6 @@ function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function isIsoDate(value) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '').trim())
-}
-
-function vnDayStart(isoDate) {
-  return new Date(`${isoDate}T00:00:00+07:00`)
-}
-
-function vnDayEnd(isoDate) {
-  return new Date(`${isoDate}T23:59:59.999+07:00`)
-}
-
-function buildDateRangeFilter(dateField, from, to) {
-  const field = ['shipDate', 'orderDate', 'createdAt'].includes(dateField) ? dateField : 'shipDate'
-  const fromIso = isIsoDate(from) ? from : ''
-  const toIso = isIsoDate(to) ? to : ''
-  if (!fromIso && !toIso) return null
-
-  const range = {}
-  if (fromIso) range.$gte = vnDayStart(fromIso)
-  if (toIso) range.$lte = vnDayEnd(toIso)
-
-  if (field !== 'shipDate') {
-    return { [field]: range }
-  }
-
-  const deliveryRange = {}
-  if (fromIso) deliveryRange.$gte = fromIso
-  if (toIso) deliveryRange.$lte = toIso
-
-  return {
-    $or: [
-      { shipDate: range },
-      {
-        $and: [
-          { $or: [{ shipDate: null }, { shipDate: { $exists: false } }] },
-          { deliveryDate: deliveryRange },
-        ],
-      },
-    ],
-  }
-}
-
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const { status, shippingStatus, paymentStatus, from, to, q, dateField } = req.query
@@ -685,7 +645,10 @@ router.get('/', requireAuth, async (req, res, next) => {
       if (status === 'arranging') filter.status = { $in: ['arranging', 'reviewed'] }
       else filter.status = status
     }
-    if (shippingStatus) filter.shippingStatus = shippingStatus
+    if (shippingStatus === 'needs_delivery') {
+      filter.status = { $ne: 'cancelled' }
+      filter.shippingStatus = { $nin: ['delivered', 'delivery_failed', 'returned', 'cancelled'] }
+    } else if (shippingStatus) filter.shippingStatus = shippingStatus
     if (paymentStatus) filter.paymentStatus = paymentStatus
 
     const clauses = []
@@ -799,7 +762,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     const previousPaid = existing.paidAmount || 0
 
     if (status) {
-      const allowed = ['pending', 'arranging', 'ready', 'done', 'reviewed']
+      const allowed = ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
       if (!allowed.includes(status)) {
         return res.status(400).json({ success: false, message: 'Trạng thái không hợp lệ.' })
       }
@@ -812,7 +775,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     }
 
     if (shippingStatus) {
-      const allowedShipping = ['pending', 'booked', 'shipping', 'delivered']
+      const allowedShipping = ['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
       if (!allowedShipping.includes(shippingStatus)) {
         return res.status(400).json({
           success: false,
@@ -820,6 +783,14 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
         })
       }
       existing.shippingStatus = shippingStatus
+    }
+    if (status === 'cancelled' || shippingStatus === 'cancelled') {
+      existing.status = 'cancelled'
+      existing.shippingStatus = 'cancelled'
+    } else if (status && existing.shippingStatus === 'cancelled') {
+      existing.shippingStatus = 'pending'
+    } else if (shippingStatus && existing.status === 'cancelled') {
+      existing.status = 'pending'
     }
 
     if (note !== undefined) existing.note = note.trim()
@@ -925,10 +896,10 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     if (!existing.shipDate) {
       existing.shipDate = parseFlexibleDate(existing.deliveryDate || existing.deliveryTimeSlot)
     }
-    if (!['pending', 'arranging', 'ready', 'done', 'reviewed'].includes(existing.status)) {
+    if (!['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'].includes(existing.status)) {
       existing.status = 'pending'
     }
-    if (!['pending', 'booked', 'shipping', 'delivered'].includes(existing.shippingStatus)) {
+    if (!['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled'].includes(existing.shippingStatus)) {
       existing.shippingStatus = 'pending'
     }
     if (!PAYMENT_STATUSES.includes(existing.paymentStatus)) {

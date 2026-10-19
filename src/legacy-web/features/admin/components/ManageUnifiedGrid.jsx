@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { SHIPPING_STATUS_META, SHIPPING_STATUS_OPTIONS } from '../../../constants/customRequestDefaults'
+import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
+import ShippingStatusOptions from './ShippingStatusOptions'
 import { buildCustomerOrderSummary } from '../../../utils/customerOrderSummary'
 import { getOrderDeliveryTone } from '../../../utils/orderDeliveryTone'
 import { formatMoney } from '../../../utils/money'
@@ -154,10 +155,10 @@ function ManageUnifiedGrid({
                   value={item.shippingStatus || 'pending'}
                   disabled={busy || updatingId === item.id}
                   onChange={(event) => onShippingStatusChange?.(item.id, event.target.value)}
-                  aria-label={`Trạng thái giao hàng đơn ${item.code}`}
+                  aria-label={`Trạng thái đơn và giao hàng ${item.code}`}
                   className={`max-w-[7rem] rounded-md border-0 px-1.5 py-0.5 text-[10px] font-medium outline-none focus:ring-1 focus:ring-primary/30 disabled:opacity-60 ${shippingStatus.className}`}
                 >
-                  {SHIPPING_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  <ShippingStatusOptions />
                 </select>
               </div>
             </article>
@@ -185,9 +186,9 @@ function ManageUnifiedGrid({
             {selectedIds.includes(currentItem.id) ? 'Bỏ chọn' : 'Chọn đơn'}
           </button>
           <label className="mt-2 block border-t border-outline-variant/20 px-2 pt-2 text-xs font-medium text-on-surface-variant">
-            Trạng thái giao hàng
+            Trạng thái đơn và giao hàng
             <select value={currentItem.shippingStatus || 'pending'} disabled={busy || updatingId === currentItem.id} onChange={(event) => { onShippingStatusChange?.(currentItem.id, event.target.value); setOpenMenu(null) }} className="mt-1 w-full rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-sm text-on-surface">
-              {SHIPPING_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              <ShippingStatusOptions />
             </select>
           </label>
           <button type="button" disabled={busy} onClick={() => { setOpenMenu(null); onDelete?.(currentItem) }} className="mt-2 flex w-full items-center gap-2 rounded-lg border-t border-outline-variant/20 px-2 py-2 text-left text-sm text-rose-600 hover:bg-rose-50 disabled:opacity-50">

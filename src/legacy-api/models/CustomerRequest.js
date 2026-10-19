@@ -220,7 +220,7 @@ const customerRequestSchema = new mongoose.Schema(
     },
     shippingStatus: {
       type: String,
-      enum: ['pending', 'booked', 'shipping', 'delivered'],
+      enum: ['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled'],
       default: 'pending',
       index: true,
     },
@@ -232,7 +232,7 @@ const customerRequestSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'arranging', 'ready', 'done', 'reviewed'],
+      enum: ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'],
       default: 'pending',
       index: true,
     },

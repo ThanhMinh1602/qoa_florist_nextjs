@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ImeInput } from '../../../components/common/ImeTextField'
 import MaterialIcon from '../../../components/common/MaterialIcon'
@@ -65,30 +66,45 @@ function EntryCard({ entry, onEdit, onDelete }) {
 }
 
 function CashbookPage() {
+  const location = useLocation()
   const { alert, confirm } = useDialog()
   const today = new Date()
-  const [month, setMonth] = useState(today.getMonth() + 1)
-  const [year, setYear] = useState(today.getFullYear())
-  const [typeFilter, setTypeFilter] = useState('all')
+  const initialQuery = new URLSearchParams(location.search)
+  const [month, setMonth] = useState(() => Number(initialQuery.get('month')) || today.getMonth() + 1)
+  const [year, setYear] = useState(() => Number(initialQuery.get('year')) || today.getFullYear())
+  const [typeFilter, setTypeFilter] = useState(() => initialQuery.get('type') || 'all')
+  const [dateRange, setDateRange] = useState(() => ({ from: initialQuery.get('from') || '', to: initialQuery.get('to') || '' }))
+  const [debtOnly, setDebtOnly] = useState(() => initialQuery.get('debt') === 'true')
   const [search, setSearch] = useState('')
   const [form, setForm] = useState(() => makeEmptyEntry())
   const [editingId, setEditingId] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [formError, setFormError] = useState('')
+  useEffect(() => {
+    const query = new URLSearchParams(location.search)
+    setMonth(Number(query.get('month')) || today.getMonth() + 1)
+    setYear(Number(query.get('year')) || today.getFullYear())
+    setTypeFilter(query.get('type') || 'all')
+    setDateRange({ from: query.get('from') || '', to: query.get('to') || '' })
+    setDebtOnly(query.get('debt') === 'true')
+  }, [location.search])
   useScrollLock(formOpen)
 
-  const cashParams = useMemo(() => ({ month, year }), [month, year])
+  const cashParams = useMemo(() => dateRange.from
+    ? { from: dateRange.from, to: dateRange.to || dateRange.from }
+    : { month, year }, [month, year, dateRange])
   const { entries, totals, isLoading, error: cashError, mutate } = useCashbook(cashParams)
 
   const visibleEntries = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('vi-VN')
     return entries.filter((entry) => (
       (typeFilter === 'all' || entry.type === typeFilter)
+      && (!debtOnly || entry.isDebt)
       && (!term || [entry.content, entry.counterparty, entry.note]
         .some((value) => String(value || '').toLocaleLowerCase('vi-VN').includes(term)))
     ))
-  }, [entries, typeFilter, search])
+  }, [entries, typeFilter, search, dateRange, debtOnly])
 
   const people = useMemo(() => {
     const grouped = new Map()
@@ -192,8 +208,8 @@ function CashbookPage() {
 
     <motion.section className="grid gap-3 sm:grid-cols-3" initial="hidden" animate="show" variants={staggerFast}>
       {[
-        { label: 'Tổng thu trong tháng', value: totals.income, icon: 'trending_up', color: 'text-primary' },
-        { label: 'Tổng chi trong tháng', value: totals.expense, icon: 'trending_down', color: 'text-error' },
+        { label: dateRange.from ? 'Tổng thu theo ngày lọc' : 'Tổng thu trong tháng', value: totals.income, icon: 'trending_up', color: 'text-primary' },
+        { label: dateRange.from ? 'Tổng chi theo ngày lọc' : 'Tổng chi trong tháng', value: totals.expense, icon: 'trending_down', color: 'text-error' },
         { label: 'Thu trừ chi', value: totals.balance, icon: 'account_balance_wallet', color: 'text-on-surface' },
       ].map((item) => <motion.div key={item.label} variants={fadeUp}
         className="rounded-2xl border border-outline-variant/20 bg-white/75 p-4 shadow-sm sm:p-5">
@@ -204,7 +220,7 @@ function CashbookPage() {
         <p className={`mt-2 font-display text-xl font-semibold tabular-nums sm:text-2xl ${item.color}`}>{formatMoney(item.value)}</p>
       </motion.div>)}
     </motion.section>
-    <p className="-mt-3 text-xs text-on-surface-variant">Thu trừ chi chỉ tính các bút toán trong tháng, chưa gồm số dư đầu kỳ.</p>
+    <p className="-mt-3 text-xs text-on-surface-variant">Thu trừ chi chỉ tính các bút toán trong {dateRange.from ? 'khoảng ngày lọc' : 'tháng'}, chưa gồm số dư đầu kỳ.</p>
 
     <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
       <section className="min-w-0 rounded-2xl border border-outline-variant/20 bg-white/70 shadow-sm">
@@ -216,13 +232,13 @@ function CashbookPage() {
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[115px] flex-1 sm:flex-none">
               <span className="mb-1 block text-xs font-medium text-on-surface-variant">Tháng</span>
-              <select value={month} onChange={(event) => setMonth(Number(event.target.value))} className="input-glass w-full !py-2 text-sm">
+              <select value={month} onChange={(event) => { setMonth(Number(event.target.value)); setDateRange({ from: '', to: '' }) }} className="input-glass w-full !py-2 text-sm">
                 {Array.from({ length: 12 }, (_, index) => <option key={index + 1} value={index + 1}>Tháng {index + 1}</option>)}
               </select>
             </label>
             <label className="min-w-[100px] flex-1 sm:flex-none">
               <span className="mb-1 block text-xs font-medium text-on-surface-variant">Năm</span>
-              <select value={year} onChange={(event) => setYear(Number(event.target.value))} className="input-glass w-full !py-2 text-sm">
+              <select value={year} onChange={(event) => { setYear(Number(event.target.value)); setDateRange({ from: '', to: '' }) }} className="input-glass w-full !py-2 text-sm">
                 {[year - 2, year - 1, year, year + 1, year + 2].map((value) =>
                   <option key={value} value={value}>{value}</option>)}
               </select>
@@ -239,6 +255,11 @@ function CashbookPage() {
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition sm:text-sm ${typeFilter === value
                   ? 'bg-white text-primary shadow-sm' : 'text-on-surface-variant hover:text-on-surface'}`}>{label}</button>)}
           </div>
+          {(dateRange.from || debtOnly) && <div className="flex flex-wrap items-center gap-2 text-xs text-primary">
+            {dateRange.from && <span className="rounded-full bg-primary/10 px-2.5 py-1">Ngày {dateRange.from}{dateRange.to !== dateRange.from ? ` đến ${dateRange.to}` : ''}</span>}
+            {debtOnly && <span className="rounded-full bg-primary/10 px-2.5 py-1">Cần đối soát</span>}
+            <button type="button" onClick={() => { setDateRange({ from: '', to: '' }); setDebtOnly(false) }} className="font-semibold underline">Bỏ lọc</button>
+          </div>}
         </div>
 
         {cashError && <p className="m-4 rounded-xl bg-error-container/40 px-4 py-3 text-sm text-error">{cashError.message}</p>}

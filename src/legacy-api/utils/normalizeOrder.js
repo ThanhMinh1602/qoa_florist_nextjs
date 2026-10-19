@@ -1,5 +1,5 @@
-const STATUS_VALUES = ['pending', 'arranging', 'ready', 'done', 'reviewed']
-const SHIPPING_VALUES = ['pending', 'booked', 'shipping', 'delivered']
+const STATUS_VALUES = ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
+const SHIPPING_VALUES = ['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
 const PAYMENT_VALUES = ['unpaid', 'deposit', 'paid']
 
 export function fallbackInvoiceCode(id) {
@@ -78,6 +78,9 @@ export function serializeOrder(doc) {
     .trim()
     .toUpperCase()
   const customerName = String(doc.customerName || '').trim()
+  const status = pickStatus(doc.status, STATUS_VALUES, 'pending')
+  const shippingStatus = pickStatus(doc.shippingStatus, SHIPPING_VALUES, 'pending')
+  const isCancelled = status === 'cancelled' || shippingStatus === 'cancelled'
 
   return {
     ...doc,
@@ -106,8 +109,8 @@ export function serializeOrder(doc) {
       toIsoSafe(doc.deliveryTimeSlot) ||
       null,
     createdAt: toIsoSafe(doc.createdAt),
-    status: pickStatus(doc.status, STATUS_VALUES, 'pending'),
-    shippingStatus: pickStatus(doc.shippingStatus, SHIPPING_VALUES, 'pending'),
+    status: isCancelled ? 'cancelled' : status,
+    shippingStatus: isCancelled ? 'cancelled' : shippingStatus,
     paymentStatus: pickStatus(doc.paymentStatus, PAYMENT_VALUES, 'unpaid'),
     addOnAmount: Math.max(0, Number(doc.addOnAmount) || 0),
     productsTotal: Math.max(0, Number(doc.productsTotal) || 0),

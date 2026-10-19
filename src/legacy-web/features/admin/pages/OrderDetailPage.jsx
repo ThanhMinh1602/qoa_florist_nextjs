@@ -5,7 +5,7 @@ import {
   updateCustomRequestApi,
 } from '../../../api/notificationsApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { SHIPPING_STATUS_OPTIONS } from '../../../constants/customRequestDefaults'
+import ShippingStatusOptions from '../components/ShippingStatusOptions'
 import { useDialog } from '../../../context/DialogContext'
 import { buildZaloChatUrlToCustomer, openZaloChatWithCustomer } from '../../../utils/zalo'
 import OrderDetailContent from '../components/OrderDetailContent'
@@ -163,8 +163,8 @@ function OrderDetailPage() {
                 </button>
               ) : null}
               <RequestExportButton request={request} />
-              <select value={shippingKey} disabled={updatingId === request.id} onChange={(event) => void handleShippingStatusChange(request.id, event.target.value)} aria-label="Trạng thái giao hàng" className="rounded-xl border border-outline-variant/35 bg-white px-2.5 py-2 text-xs font-semibold text-primary outline-none focus:ring-2 focus:ring-primary/20">
-                {SHIPPING_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              <select value={shippingKey} disabled={updatingId === request.id} onChange={(event) => void handleShippingStatusChange(request.id, event.target.value)} aria-label="Trạng thái đơn và giao hàng" className="rounded-xl border border-outline-variant/35 bg-white px-2.5 py-2 text-xs font-semibold text-primary outline-none focus:ring-2 focus:ring-primary/20">
+                <ShippingStatusOptions />
               </select>
               {headerActions}
             </div>

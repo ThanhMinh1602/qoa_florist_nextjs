@@ -2,9 +2,11 @@ import {
   PAYMENT_STATUS_OPTIONS,
   SHIPPING_STATUS_OPTIONS,
 } from '../constants/customRequestDefaults'
+import { ORDER_STATUS_OPTIONS } from '../constants/orderStatus'
 
 export const EMPTY_ORDER_FILTERS = {
   q: '',
+  status: '',
   shippingStatus: '',
   paymentStatus: '',
   dateField: 'shipDate',
@@ -87,6 +89,7 @@ export function parseOrderFiltersFromSearch(searchParams) {
   const to = searchParams.get('to') || ''
   return {
     q: searchParams.get('q') || '',
+    status: searchParams.get('status') || '',
     shippingStatus: searchParams.get('shippingStatus') || '',
     paymentStatus: searchParams.get('paymentStatus') || '',
     dateField: DATE_FIELDS.includes(dateFieldRaw) ? dateFieldRaw : 'shipDate',
@@ -99,6 +102,7 @@ export function parseOrderFiltersFromSearch(searchParams) {
 export function serializeOrderFilters(filters) {
   const params = new URLSearchParams()
   if (filters.q?.trim()) params.set('q', filters.q.trim())
+  if (filters.status) params.set('status', filters.status)
   if (filters.shippingStatus) params.set('shippingStatus', filters.shippingStatus)
   if (filters.paymentStatus) params.set('paymentStatus', filters.paymentStatus)
   if (filters.from) params.set('from', filters.from)
@@ -112,6 +116,7 @@ export function serializeOrderFilters(filters) {
 export function countActiveOrderFilters(filters) {
   let count = 0
   if (filters.q?.trim()) count += 1
+  if (filters.status) count += 1
   if (filters.shippingStatus) count += 1
   if (filters.paymentStatus) count += 1
   if (filters.from || filters.to) count += 1
@@ -140,6 +145,9 @@ export function summarizeActiveOrderFilters(filters) {
 
   const shipping = SHIPPING_STATUS_OPTIONS.find((item) => item.value === filters.shippingStatus)
   if (shipping) chips.push({ id: 'shipping', label: shipping.label })
+  else if (filters.shippingStatus === 'needs_delivery') chips.push({ id: 'shipping', label: 'Cần giao' })
+  const status = ORDER_STATUS_OPTIONS.find((item) => item.value === filters.status)
+  if (status) chips.push({ id: 'status', label: status.label })
 
   const payment = PAYMENT_STATUS_OPTIONS.find((item) => item.value === filters.paymentStatus)
   if (payment) chips.push({ id: 'payment', label: payment.label })
@@ -152,6 +160,7 @@ export function toOrderListQuery(filters, { page, limit }) {
     page,
     limit,
     q: filters.q,
+    status: filters.status,
     shippingStatus: filters.shippingStatus,
     paymentStatus: filters.paymentStatus,
     from: filters.from,

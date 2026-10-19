@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { useNotifications } from '../../../context/NotificationsContext'
 import { useIsLgUp } from '../../../hooks/useMediaQuery'
@@ -8,8 +8,9 @@ import { useScrollLock } from '../../../hooks/useScrollLock'
 import { popoverEnter } from '../../../lib/motion'
 import { formatTimeAgo } from '../../../utils/formatTimeAgo'
 
-function NotificationBell() {
+function NotificationBell({ mobile = false }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const panelRef = useRef(null)
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -17,6 +18,18 @@ function NotificationBell() {
   useScrollLock(isOpen && !isLgUp)
   const { notifications, unreadCount, isConnected, loadNotifications, markRead, markAllRead } =
     useNotifications()
+  const notificationView = new URLSearchParams(location.search).get('notifications')
+  const visibleNotifications = notificationView === 'unread'
+    ? notifications.filter((notification) => !notification.read)
+    : notifications
+
+  useEffect(() => {
+    if (mobile === !isLgUp && location.pathname === '/admin' && notificationView) {
+      setIsOpen(true)
+      setIsLoading(true)
+      void loadNotifications().finally(() => setIsLoading(false))
+    }
+  }, [location.pathname, notificationView, isLgUp, mobile])
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -91,7 +104,7 @@ function NotificationBell() {
           {...popoverEnter}
         >
           <div className="flex items-center justify-between border-b border-surface-container px-4 py-3">
-            <h3 className="text-sm font-semibold text-on-surface">Thông báo</h3>
+            <h3 className="text-sm font-semibold text-on-surface">{notificationView === 'unread' ? 'Thông báo chưa đọc' : 'Thông báo'}</h3>
             {unreadCount > 0 ? (
               <button
                 type="button"
@@ -106,11 +119,11 @@ function NotificationBell() {
           <div data-scroll-lock-scrollable className="max-h-96 overflow-y-auto overscroll-contain">
             {isLoading ? (
               <p className="px-4 py-8 text-center text-sm text-on-surface-variant">Đang tải...</p>
-            ) : notifications.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-on-surface-variant">Chưa có thông báo nào.</p>
+            ) : visibleNotifications.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-on-surface-variant">Không có thông báo trong bộ lọc này.</p>
             ) : (
               <ul>
-                {notifications.map((notification) => (
+                {visibleNotifications.map((notification) => (
                   <li key={notification.id}>
                     <button
                       type="button"

@@ -382,8 +382,9 @@ function buildOrderReminderOverrides(schedule, notifyTimes) {
 
 function isOpenDeliveryOrder(order) {
   if (!order) return false
-  if (order.shippingStatus === 'delivered') return false
-  if (order.status === 'done') return false
+  if (order.status === 'cancelled') return false
+  if (['delivered', 'returned', 'delivery_failed', 'cancelled'].includes(order.shippingStatus)) return false
+  if (order.status === 'done' && order.shippingStatus !== 'redelivery') return false
   return true
 }
 

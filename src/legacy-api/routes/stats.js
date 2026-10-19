@@ -31,12 +31,13 @@ function orderCost(order) {
 }
 
 function summarizeOrders(orders) {
-  const revenue = orders.reduce((sum, order) => sum + orderRevenue(order), 0)
-  const cost = orders.reduce((sum, order) => sum + orderCost(order), 0)
-  const deposit = orders.reduce((sum, order) => sum + (Number(order.deposit) || 0), 0)
-  const shippingFee = orders.reduce((sum, order) => sum + (Number(order.shippingFee) || 0), 0)
+  const activeOrders = orders.filter((order) => order.status !== 'cancelled' && order.shippingStatus !== 'cancelled')
+  const revenue = activeOrders.reduce((sum, order) => sum + orderRevenue(order), 0)
+  const cost = activeOrders.reduce((sum, order) => sum + orderCost(order), 0)
+  const deposit = activeOrders.reduce((sum, order) => sum + (Number(order.deposit) || 0), 0)
+  const shippingFee = activeOrders.reduce((sum, order) => sum + (Number(order.shippingFee) || 0), 0)
   return {
-    orderCount: orders.length,
+    orderCount: activeOrders.length,
     revenue,
     cost,
     profit: revenue - cost,
@@ -61,12 +62,14 @@ router.get('/overview', async (req, res, next) => {
         CustomerRequest.find({ createdAt: { $gte: monthStart } }).lean(),
         CustomerRequest.find({ createdAt: { $gte: yearStart } }).lean(),
         CashEntry.find({ date: { $gte: monthStart } }).lean(),
-        CustomerRequest.countDocuments({ shippingStatus: { $ne: 'delivered' } }),
-        CustomerRequest.find({ shippingStatus: { $ne: 'delivered' } })
+        CustomerRequest.countDocuments({ status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'returned', 'cancelled'] } }),
+        CustomerRequest.find({ status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'returned', 'cancelled'] } })
           .sort({ createdAt: -1 })
           .limit(10)
           .lean(),
         CustomerRequest.find({
+          status: { $ne: 'cancelled' },
+          shippingStatus: { $nin: ['delivered', 'returned', 'delivery_failed', 'cancelled'] },
           $or: [
             { shipDate: { $gte: dayStart, $lt: tomorrow } },
             {
@@ -96,6 +99,7 @@ router.get('/overview', async (req, res, next) => {
 
     const productSales = new Map()
     for (const order of allOrders) {
+      if (order.status === 'cancelled' || order.shippingStatus === 'cancelled') continue
       for (const item of order.items || []) {
         const key = item.productId || item.productName
         const prev = productSales.get(key) || {

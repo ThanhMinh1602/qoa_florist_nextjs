@@ -175,6 +175,7 @@ const ORDER_STATUS_IMPORT = {
   arranging: 'Đang cắm',
   ready: 'Sẵn sàng',
   done: 'Hoàn thành',
+  cancelled: 'Đơn bị hủy',
   reviewed: 'Đang cắm',
 }
 
@@ -183,6 +184,10 @@ const SHIPPING_STATUS_IMPORT = {
   booked: 'Đã lên đơn',
   shipping: 'Đang giao',
   delivered: 'Đã giao',
+  delivery_failed: 'Giao thất bại',
+  returned: 'Trả hàng',
+  redelivery: 'Giao lại',
+  cancelled: 'Đơn bị hủy',
 }
 
 function isChecked(value) {

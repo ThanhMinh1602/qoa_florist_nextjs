@@ -359,6 +359,7 @@ function AdminManagePage() {
   const showPagination = total > 0
   const emptyLabel =
     filters.q?.trim() ||
+    filters.status ||
     filters.shippingStatus ||
     filters.paymentStatus ||
     filters.from ||

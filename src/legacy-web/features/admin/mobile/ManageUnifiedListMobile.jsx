@@ -1,8 +1,8 @@
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import {
   SHIPPING_STATUS_META,
-  SHIPPING_STATUS_OPTIONS,
 } from '../../../constants/customRequestDefaults'
+import ShippingStatusOptions from '../components/ShippingStatusOptions'
 import { formatMoney } from '../../../utils/money'
 import { getOrderDeliveryTone, ORDER_DELIVERY_ROW_CLASS } from '../../../utils/orderDeliveryTone'
 import { formatShipDate } from '../components/ManageUnifiedTable'
@@ -87,14 +87,10 @@ function ManageUnifiedListMobile({
                     value={shipKey}
                     disabled={busy || isRowUpdating}
                     onChange={(event) => onShippingStatusChange?.(item.id, event.target.value)}
-                    aria-label="Trạng thái giao hàng"
+                    aria-label="Trạng thái đơn và giao hàng"
                     className={`max-w-[5.75rem] rounded border-0 px-1.5 py-0.5 text-[10px] font-medium leading-tight outline-none focus:ring-1 focus:ring-primary/20 disabled:opacity-60 ${shipMeta.className}`}
                   >
-                    {SHIPPING_STATUS_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
+                    <ShippingStatusOptions />
                   </select>
                 </div>
               </div>

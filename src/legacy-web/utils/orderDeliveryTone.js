@@ -18,9 +18,12 @@ function utcDay(iso) {
   return Date.UTC(year, month - 1, day)
 }
 
-/** Thứ tự ưu tiên: đã giao → quá hạn → trong 4 ngày tới → mặc định. */
+/** Trạng thái kết thúc/sự cố được ưu tiên trước màu theo ngày giao. */
 export function getOrderDeliveryTone(order, now = new Date()) {
   if (order.shippingStatus === 'delivered') return 'delivered'
+  if (order.shippingStatus === 'returned') return 'returned'
+  if (order.shippingStatus === 'cancelled' || order.status === 'cancelled') return 'cancelled'
+  if (order.shippingStatus === 'delivery_failed') return 'failed'
 
   const dueDate = order.neededDate || order.shipDate
   const dueIso = toIsoDateInput(dueDate) || toIsoDateInput(formatViDate(dueDate))
@@ -35,6 +38,9 @@ export function getOrderDeliveryTone(order, now = new Date()) {
 export const ORDER_DELIVERY_ROW_CLASS = {
   default: 'hover:bg-emerald-50/60',
   delivered: 'bg-emerald-50/80 hover:bg-emerald-100/80',
+  returned: 'bg-slate-100/80 hover:bg-slate-200/80',
+  cancelled: 'bg-zinc-100/80 hover:bg-zinc-200/80',
+  failed: 'bg-rose-50/90 hover:bg-rose-100/90',
   late: 'bg-rose-50/90 hover:bg-rose-100/90',
   soon: 'bg-amber-50/90 hover:bg-amber-100/90',
 }

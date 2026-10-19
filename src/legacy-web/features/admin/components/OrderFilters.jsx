@@ -3,8 +3,9 @@ import MaterialIcon from '../../../components/common/MaterialIcon'
 import ViDatePicker from '../../../components/common/ViDatePicker'
 import {
   PAYMENT_STATUS_OPTIONS,
-  SHIPPING_STATUS_OPTIONS,
 } from '../../../constants/customRequestDefaults'
+import ShippingStatusOptions from './ShippingStatusOptions'
+import { ORDER_STATUS_OPTIONS } from '../../../constants/orderStatus'
 import {
   ORDER_DATE_FIELD_OPTIONS,
   ORDER_DATE_PRESETS,
@@ -191,18 +192,21 @@ function OrderFilters({
             <div className="min-w-0 border-t border-outline-variant/20 pt-3 lg:border-t-0 lg:pl-3 lg:pt-0">
               <h4 className={headingClass}>Trạng thái</h4>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <FilterField label="Giao hàng">
+                <FilterField label="Xử lý đơn">
+                  <select value={filters.status} onChange={(event) => onChange({ status: event.target.value })} className={controlClass}>
+                    <option value="">Tất cả</option>
+                    {ORDER_STATUS_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  </select>
+                </FilterField>
+                <FilterField label="Đơn / giao hàng">
                   <select
                     value={filters.shippingStatus}
                     onChange={(event) => onChange({ shippingStatus: event.target.value })}
                     className={controlClass}
                   >
                     <option value="">Tất cả</option>
-                    {SHIPPING_STATUS_OPTIONS.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
+                    <option value="needs_delivery">Cần giao</option>
+                    <ShippingStatusOptions />
                   </select>
                 </FilterField>
                 <FilterField label="Thanh toán">

@@ -5,6 +5,7 @@ import serverless from 'serverless-http'
 import { configureCloudinary } from '../legacy-api/config/cloudinary'
 import { errorHandler } from '../legacy-api/middleware/errorHandler'
 import authRouter from '../legacy-api/routes/auth'
+import adminAssistantRouter from '../legacy-api/routes/adminAssistant'
 import cardsRouter from '../legacy-api/routes/cards'
 import cashbookRouter from '../legacy-api/routes/cashbook'
 import customRequestsRouter from '../legacy-api/routes/customRequests'
@@ -24,6 +25,7 @@ app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',').map((v) => v.trim()) 
 app.use(express.json({ limit: '2mb' }))
 app.get('/api/health', (_req, res) => res.json({ success: true, message: 'QOA Florist API is running' }))
 app.use('/api/auth', authRouter)
+app.use('/api/admin-assistant', adminAssistantRouter)
 app.use('/api/cards', cardsRouter)
 app.use('/api/cashbook', cashbookRouter)
 app.use('/api/custom-requests', customRequestsRouter)

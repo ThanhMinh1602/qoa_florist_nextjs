@@ -24,20 +24,17 @@ router.get('/', async (req, res, next) => {
 
     if (month && year) {
       const y = Number(year)
-      const m = Number(month) - 1
-      const start = new Date(y, m, 1)
-      const end = new Date(y, m + 1, 1)
+      const m = Number(month)
+      const start = new Date(`${y}-${String(m).padStart(2, '0')}-01T00:00:00+07:00`)
+      const next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10)
+      const end = new Date(`${next}T00:00:00+07:00`)
       filter.date = { $gte: start, $lt: end }
     } else if (from || to) {
       filter.date = {}
-      const fromDate = parseDate(from)
-      const toDate = parseDate(to)
+      const fromDate = /^\d{4}-\d{2}-\d{2}$/.test(String(from)) ? new Date(`${from}T00:00:00+07:00`) : null
+      const toDate = /^\d{4}-\d{2}-\d{2}$/.test(String(to)) ? new Date(`${to}T23:59:59.999+07:00`) : null
       if (fromDate) filter.date.$gte = fromDate
-      if (toDate) {
-        const end = new Date(toDate)
-        end.setHours(23, 59, 59, 999)
-        filter.date.$lte = end
-      }
+      if (toDate) filter.date.$lte = toDate
     }
 
     const entries = await CashEntry.find(filter).sort({ date: -1, createdAt: -1 }).lean()

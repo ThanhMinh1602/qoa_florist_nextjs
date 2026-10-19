@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { SHIPPING_STATUS_META, SHIPPING_STATUS_OPTIONS } from '../../../constants/customRequestDefaults'
+import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
+import ShippingStatusOptions from './ShippingStatusOptions'
 import { formatViDate } from '../../../utils/dateFormat'
 import { formatMoney, toDateInputValue } from '../../../utils/money'
 import { buildCustomerOrderSummary } from '../../../utils/customerOrderSummary'
@@ -274,14 +275,14 @@ function ManageUnifiedTable({
             {selectedIds.includes(currentItem.id) ? 'Bỏ chọn' : 'Chọn đơn'}
           </button>
           <label className="mt-2 block border-t border-outline-variant/20 px-2 pt-2 text-xs font-medium text-on-surface-variant">
-            Trạng thái giao hàng
+            Trạng thái đơn và giao hàng
             <select
               value={currentItem.shippingStatus || 'pending'}
               disabled={busy || updatingId === currentItem.id}
               onChange={(event) => { onShippingStatusChange?.(currentItem.id, event.target.value); setOpenMenu(null) }}
               className="mt-1 w-full rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-sm text-on-surface"
             >
-              {SHIPPING_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              <ShippingStatusOptions />
             </select>
           </label>
           <button

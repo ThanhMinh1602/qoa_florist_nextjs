@@ -122,7 +122,7 @@ function orderMoney(order) {
 }
 
 function statusLabel(map, value) {
-  return map[value]?.label || value || ''
+  return (typeof map[value] === 'string' ? map[value] : map[value]?.label) || value || ''
 }
 
 /**

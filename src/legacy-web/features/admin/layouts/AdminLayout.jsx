@@ -9,6 +9,7 @@ import AdminMobileBottomNav from '../mobile/AdminMobileBottomNav'
 import AdminMobileDrawer from '../mobile/AdminMobileDrawer'
 import BrandLogo from '../../../components/common/BrandLogo'
 import NotificationBell from '../components/NotificationBell'
+import AdminAssistant from '../components/AdminAssistant'
 import { ADMIN_MOBILE_MORE_SECTIONS } from '../constants/adminNavItems'
 
 /** Trùng surface-container-lowest — status bar / header cùng màu trắng */
@@ -22,7 +23,7 @@ function AdminMobileTopBar({ onOpenMenu }) {
         <p className="font-display truncate text-base leading-none text-primary">QOA Florist</p>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        <NotificationBell />
+        <NotificationBell mobile />
         <button
           type="button"
           onClick={onOpenMenu}
@@ -87,6 +88,7 @@ function AdminLayout() {
         </div>
 
         <AdminMobileBottomNav />
+        <AdminAssistant />
         <AdminMobileDrawer
           isOpen={isDrawerOpen}
           onClose={() => setIsDrawerOpen(false)}

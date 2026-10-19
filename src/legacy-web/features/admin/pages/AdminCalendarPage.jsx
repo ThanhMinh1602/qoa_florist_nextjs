@@ -31,7 +31,7 @@ const MONTH_LABELS = [
   'Tháng Mười Hai',
 ]
 
-/** 4 màu: sắp tới · hôm nay · quá hạn · hoàn thành */
+/** Màu theo lịch giao và kết quả giao hàng. */
 const TONE = {
   upcoming: {
     key: 'upcoming',
@@ -59,6 +59,42 @@ const TONE = {
     dayBadge: 'bg-[#a35448] text-white',
     chip: 'bg-[#efd5d0] text-[#8a3f36] ring-[#d4a39a]',
     legend: 'bg-[#f7e9e6] border-[#d4a39a]',
+  },
+  failed: {
+    key: 'failed',
+    label: 'Giao thất bại',
+    cell: 'border-rose-300 bg-rose-50',
+    cellHover: 'hover:border-rose-400 hover:bg-rose-100',
+    dayBadge: 'bg-rose-700 text-white',
+    chip: 'bg-rose-100 text-rose-800 ring-rose-300',
+    legend: 'bg-rose-50 border-rose-300',
+  },
+  redelivery: {
+    key: 'redelivery',
+    label: 'Giao lại',
+    cell: 'border-violet-300 bg-violet-50',
+    cellHover: 'hover:border-violet-400 hover:bg-violet-100',
+    dayBadge: 'bg-violet-700 text-white',
+    chip: 'bg-violet-100 text-violet-800 ring-violet-300',
+    legend: 'bg-violet-50 border-violet-300',
+  },
+  returned: {
+    key: 'returned',
+    label: 'Trả hàng',
+    cell: 'border-slate-300 bg-slate-100',
+    cellHover: 'hover:border-slate-400 hover:bg-slate-200',
+    dayBadge: 'bg-slate-600 text-white',
+    chip: 'bg-slate-200 text-slate-800 ring-slate-300',
+    legend: 'bg-slate-100 border-slate-300',
+  },
+  cancelled: {
+    key: 'cancelled',
+    label: 'Đơn bị hủy',
+    cell: 'border-zinc-300 bg-zinc-100',
+    cellHover: 'hover:border-zinc-400 hover:bg-zinc-200',
+    dayBadge: 'bg-zinc-700 text-white',
+    chip: 'bg-zinc-200 text-zinc-800 ring-zinc-300',
+    legend: 'bg-zinc-100 border-zinc-300',
   },
   done: {
     key: 'done',
@@ -117,6 +153,10 @@ function isOrderDelivered(order) {
 
 /** Tone từng đơn: quá hạn chỉ khi chưa giao */
 function getOrderTone(order, today) {
+  if (order?.shippingStatus === 'cancelled' || order?.status === 'cancelled') return 'cancelled'
+  if (order?.shippingStatus === 'returned') return 'returned'
+  if (order?.shippingStatus === 'delivery_failed') return 'failed'
+  if (order?.shippingStatus === 'redelivery') return 'redelivery'
   if (isOrderDelivered(order)) return 'done'
   const iso = toIsoDay(order.shipDate || order.deliveryDate)
   if (!iso) return 'upcoming'
@@ -125,15 +165,19 @@ function getOrderTone(order, today) {
   return 'upcoming'
 }
 
-/** Tone ô ngày — ưu tiên: quá hạn > hôm nay > sắp tới > hoàn thành */
+/** Tone ô ngày ưu tiên sự cố và lần giao lại trước lịch thông thường. */
 function getDayTone(dayOrders, iso, today) {
   if (!dayOrders.length) {
     return iso === today ? 'today' : 'empty'
   }
   const tones = dayOrders.map((order) => getOrderTone(order, today))
+  if (tones.includes('failed')) return 'failed'
   if (tones.includes('overdue')) return 'overdue'
-  if (iso === today) return 'today'
+  if (tones.includes('redelivery')) return 'redelivery'
+  if (tones.includes('today')) return 'today'
   if (tones.includes('upcoming') || tones.includes('today')) return 'upcoming'
+  if (tones.includes('returned')) return 'returned'
+  if (tones.includes('cancelled')) return 'cancelled'
   return 'done'
 }
 
@@ -385,7 +429,7 @@ function AdminCalendarPage() {
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-2 border-b border-outline-variant/15 px-4 py-2.5 sm:px-5">
-            {['upcoming', 'today', 'overdue', 'done'].map((key) => {
+            {['upcoming', 'today', 'overdue', 'failed', 'redelivery', 'returned', 'cancelled', 'done'].map((key) => {
               const tone = TONE[key]
               return (
                 <span

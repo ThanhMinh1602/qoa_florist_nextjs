@@ -414,6 +414,10 @@ router.get('/', async (req, res, next) => {
   try {
     const { active, q } = req.query
     const filter = { ...NOT_DELETED }
+    if (req.query.stock === 'low') {
+      filter.stock = { $lte: 5 }
+      filter.active = true
+    }
     if (active === 'true') filter.active = true
     if (active === 'false') filter.active = false
 

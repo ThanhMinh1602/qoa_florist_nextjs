@@ -6,6 +6,7 @@ import { configureCloudinary } from './config/cloudinary.js'
 import { connectDB } from './config/db.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import authRouter from './routes/auth.js'
+import adminAssistantRouter from './routes/adminAssistant.js'
 import cardsRouter from './routes/cards.js'
 import cashbookRouter from './routes/cashbook.js'
 import customRequestsRouter from './routes/customRequests.js'
@@ -55,6 +56,7 @@ app.get('/api/health', (_req, res) => {
 })
 
 app.use('/api/auth', authRouter)
+app.use('/api/admin-assistant', adminAssistantRouter)
 app.use('/api/cards', cardsRouter)
 app.use('/api/custom-requests', customRequestsRouter)
 app.use('/api/google-calendar', googleCalendarRouter)

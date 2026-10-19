@@ -48,6 +48,10 @@ export const SHIPPING_STATUS_LABELS = {
   booked: 'Đã lên đơn',
   shipping: 'Đang giao',
   delivered: 'Đã giao',
+  delivery_failed: 'Giao thất bại',
+  returned: 'Trả hàng',
+  redelivery: 'Giao lại',
+  cancelled: 'Đơn bị hủy',
 }
 
 export const SHIPPING_STATUS_META = {
@@ -67,10 +71,31 @@ export const SHIPPING_STATUS_META = {
     label: 'Đã giao',
     className: 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300',
   },
+  delivery_failed: {
+    label: 'Giao thất bại',
+    className: 'bg-rose-100 text-rose-800 ring-1 ring-rose-300',
+  },
+  returned: {
+    label: 'Trả hàng',
+    className: 'bg-slate-200 text-slate-800 ring-1 ring-slate-300',
+  },
+  redelivery: {
+    label: 'Giao lại',
+    className: 'bg-violet-100 text-violet-800 ring-1 ring-violet-300',
+  },
+  cancelled: {
+    label: 'Đơn bị hủy',
+    className: 'bg-zinc-200 text-zinc-800 ring-1 ring-zinc-300',
+  },
 }
 
-export const SHIPPING_STATUS_OPTIONS = Object.entries(SHIPPING_STATUS_LABELS).map(
-  ([value, label]) => ({ value, label }),
+export const SHIPPING_STATUS_GROUPS = [
+  { label: 'Quy trình giao', values: ['pending', 'booked', 'shipping', 'delivered'] },
+  { label: 'Sự cố & xử lý', values: ['delivery_failed', 'returned', 'redelivery', 'cancelled'] },
+]
+
+export const SHIPPING_STATUS_OPTIONS = SHIPPING_STATUS_GROUPS.flatMap(({ values }) =>
+  values.map((value) => ({ value, label: SHIPPING_STATUS_LABELS[value] })),
 )
 
 export const PAYMENT_STATUS_OPTIONS = [

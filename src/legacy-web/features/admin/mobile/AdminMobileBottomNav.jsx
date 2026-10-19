@@ -21,10 +21,10 @@ function AdminMobileBottomNav() {
 
     const syncHeight = () => {
       const rect = el.getBoundingClientRect()
-      const bottomGap = window.innerHeight - rect.bottom
+      const bottomGap = rect.height > 0 ? window.innerHeight - rect.bottom : 0
       document.documentElement.style.setProperty(
         '--admin-bottom-nav-offset',
-        `${Math.ceil(rect.height + Math.max(0, bottomGap))}px`,
+        `${Math.ceil(rect.height > 0 ? rect.height + Math.max(0, bottomGap) : 0)}px`,
       )
     }
 

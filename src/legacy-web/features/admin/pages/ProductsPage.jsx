@@ -144,6 +144,7 @@ function ProductThumb({ product }) {
 function ProductsPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const lowStockOnly = new URLSearchParams(location.search).get('stock') === 'low'
   const { alert, confirm } = useDialog()
   const {
     products,
@@ -205,6 +206,7 @@ function ProductsPage() {
         page,
         limit: PAGE_SIZE,
         q: debouncedSearch,
+        stock: lowStockOnly ? 'low' : undefined,
       })
       if (seq !== loadSeqRef.current) return
       const rows = Array.isArray(result.data) ? result.data : []
@@ -224,7 +226,7 @@ function ProductsPage() {
     } finally {
       if (seq === loadSeqRef.current) setIsLoadingPage(false)
     }
-  }, [isLgUp, page, debouncedSearch])
+  }, [isLgUp, page, debouncedSearch, lowStockOnly])
 
   useEffect(() => {
     void loadMobileProducts()
@@ -277,14 +279,15 @@ function ProductsPage() {
 
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase()
-    if (!keyword) return products
-    return products.filter((item) =>
+    const inventory = lowStockOnly ? products.filter((item) => item.active && Number(item.stock) <= 5) : products
+    if (!keyword) return inventory
+    return inventory.filter((item) =>
       [item.code, item.name, item.description, ...(item.categories || []).map((c) => c.name)]
         .join(' ')
         .toLowerCase()
         .includes(keyword),
     )
-  }, [products, search])
+  }, [products, search, lowStockOnly])
 
   const desktopPageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const desktopSafePage = Math.min(desktopPage, desktopPageCount)
@@ -522,6 +525,9 @@ function ProductsPage() {
                       tabIndex={showTools ? 0 : -1}
                       className="min-w-0 flex-1 rounded-lg border border-outline-variant/25 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
                     />
+                    <Link to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'} className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${lowStockOnly ? 'bg-primary text-white' : 'border border-outline-variant/30 text-primary'}`}>
+                      Sắp hết hàng
+                    </Link>
                     {pagedProducts.length > 0 ? (
                       <label className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] text-on-surface-variant">
                         <input
@@ -641,6 +647,9 @@ function ProductsPage() {
             placeholder="Tìm mã, tên..."
             className="min-w-0 max-w-md flex-1 rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-4 py-2.5 text-sm text-on-surface outline-none ring-primary/20 transition focus:ring-2"
           />
+          <Link to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${lowStockOnly ? 'bg-primary text-white' : 'border border-outline-variant/30 bg-white text-primary'}`}>
+            Sắp hết hàng
+          </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <Link
               to="/admin/categories"
