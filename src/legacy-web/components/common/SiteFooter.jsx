@@ -7,6 +7,7 @@ import { useLandingSettings } from '../../hooks/swr'
 import { viewportOnce } from '../../lib/motion'
 import { getZaloShopPhone } from '../../utils/zalo'
 import { buildFacebookMessengerUrl } from '../../utils/facebook'
+import { version as appVersion } from '../../../../package.json'
 
 const FOOTER_LINKS = [
   { label: 'Trang chủ', to: '/' },
@@ -58,7 +59,7 @@ function SiteFooter() {
         </Reveal>
 
         <motion.nav
-          className="mt-8 flex flex-wrap items-center justify-center gap-x-1 gap-y-2 sm:mt-10"
+          className="mt-8 grid grid-cols-2 items-center justify-center gap-x-2 gap-y-2 sm:mt-10 lg:flex lg:flex-wrap lg:gap-x-1"
           aria-label="Footer"
           initial={reduceMotion ? false : 'hidden'}
           whileInView={reduceMotion ? undefined : 'show'}
@@ -71,7 +72,7 @@ function SiteFooter() {
           {FOOTER_LINKS.map((link, index) => (
             <motion.div
               key={link.to}
-              className="flex items-center"
+              className="flex items-center justify-center"
               variants={{
                 hidden: { opacity: 0, y: 10 },
                 show: {
@@ -82,7 +83,7 @@ function SiteFooter() {
               }}
             >
               {index > 0 ? (
-                <span className="mx-2 h-1 w-1 rounded-full bg-outline-variant/70 sm:mx-3" aria-hidden="true" />
+                <span className="mx-2 hidden h-1 w-1 rounded-full bg-outline-variant/70 sm:mx-3 lg:inline-block" aria-hidden="true" />
               ) : null}
               <Link
                 to={link.to}
@@ -119,6 +120,7 @@ function SiteFooter() {
           <p className="text-[11px] text-on-surface-variant sm:text-xs">
             © {year} {copy.footerBrand}. {copy.footerCopyright}
           </p>
+          <p className="text-[10px] text-on-surface-variant/75">Giao diện responsive · v{appVersion}</p>
         </div>
       </div>
     </footer>

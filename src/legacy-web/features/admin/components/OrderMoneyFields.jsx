@@ -267,7 +267,7 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
         </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <label className="block">
           <span className="mb-0.5 block text-[11px] text-on-surface-variant">{readOnlyPayment ? 'Đã thu (sổ quỹ)' : 'Cọc / CK'}</span>
           <MoneyInput

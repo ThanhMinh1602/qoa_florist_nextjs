@@ -26,7 +26,7 @@ function CreateOrderSuccess({ request, onCreateAnother, compact = false }) {
         </p>
       </div>
 
-      <div className={['mt-5 grid gap-2', compact ? 'grid-cols-1' : 'sm:grid-cols-2'].join(' ')}>
+      <div className={['mt-5 grid gap-2', compact ? 'grid-cols-1' : 'md:grid-cols-2'].join(' ')}>
         <Link
           to={`/admin/manage?highlight=${request.id}`}
           className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3 text-center text-sm font-medium text-primary transition hover:bg-surface-container-low"

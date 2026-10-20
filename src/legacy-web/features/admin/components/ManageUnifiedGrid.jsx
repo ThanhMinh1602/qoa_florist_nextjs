@@ -105,7 +105,7 @@ function ManageUnifiedGrid({
 
   return (
     <>
-      <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      <div className="grid grid-cols-1 items-stretch gap-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {items.map((item) => {
           const tone = getOrderDeliveryTone(item)
           const shippingStatus = SHIPPING_STATUS_META[item.shippingStatus] ?? SHIPPING_STATUS_META.pending
@@ -207,7 +207,7 @@ export default ManageUnifiedGrid
 
 export function ManageUnifiedGridSkeleton({ cards = 12 }) {
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
       {Array.from({ length: cards }, (_, index) => (
         <div key={index} className="min-h-40 space-y-2 rounded-xl border border-outline-variant/25 bg-surface-container-lowest p-2.5">
           <div className="img-shimmer h-3 w-20 rounded" />

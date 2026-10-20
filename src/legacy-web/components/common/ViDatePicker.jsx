@@ -170,7 +170,7 @@ export default function ViDatePicker({ value = '', onChange, className = '', req
             const iso = isoDay(view.year, view.month, day)
             const active = iso === value
             return <button key={iso} type="button" aria-label={`${day} tháng ${view.month} năm ${view.year}`} aria-pressed={active} onClick={() => choose(iso)}
-              className={`flex size-9 items-center justify-center rounded-xl text-sm tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-primary ${active ? 'bg-primary font-semibold text-white shadow-sm' : iso === todayIso ? 'bg-primary/10 font-semibold text-primary' : 'text-on-surface hover:bg-surface-container-low'}`}>{day}</button>
+              className={`flex size-8 items-center justify-center rounded-xl text-sm tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-primary md:size-9 ${active ? 'bg-primary font-semibold text-white shadow-sm' : iso === todayIso ? 'bg-primary/10 font-semibold text-primary' : 'text-on-surface hover:bg-surface-container-low'}`}>{day}</button>
           })}
         </div>}
         <div className="mt-3 flex items-center justify-between border-t border-outline-variant/20 pt-2">

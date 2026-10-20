@@ -167,7 +167,7 @@ function LandingHeroCarousel({
         </motion.p>
         <motion.div
           variants={fadeUp}
-          className="flex w-full max-w-[10.5rem] flex-col items-stretch justify-center gap-1.5 sm:max-w-none sm:w-auto sm:flex-row sm:flex-wrap sm:gap-2 md:gap-3"
+          className="flex w-full max-w-[10.5rem] flex-col items-stretch justify-center gap-1.5 md:max-w-none md:w-auto md:flex-row md:flex-wrap md:gap-3"
         >
           {preview || !onExplore ? (
             <span className="btn-primary pointer-events-none box-border h-7 min-h-7 w-full border border-transparent !px-2.5 !py-0 text-[8px] tracking-[0.08em] shadow-lg shadow-black/25 opacity-90 sm:h-9 sm:min-h-9 sm:w-auto sm:!px-4 sm:text-[10px] md:h-11 md:min-h-11 md:!px-7 md:text-xs">

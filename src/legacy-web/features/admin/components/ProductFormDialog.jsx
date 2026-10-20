@@ -1019,7 +1019,7 @@ function ProductFormDialog({
         <div className="border-b border-outline-variant/20 p-2.5">
           <h3 className={sectionTitleClass}>Thông tin</h3>
           <div className="mt-1.5 space-y-2.5">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               <label className="block min-w-0">
                 <span className={labelClass}>Mã SP</span>
                 <div className="flex gap-1.5">
@@ -1090,7 +1090,7 @@ function ProductFormDialog({
       <section className="rounded-xl border border-outline-variant/25 bg-surface-container-lowest p-2.5">
         <h3 className={sectionTitleClass}>Giá & bán</h3>
         <div className="mt-1.5 space-y-2.5">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {[
               ['costPrice', 'Giá cost', '0'],
               ['sellPrice', 'Giá bán', '0'],
@@ -1147,7 +1147,7 @@ function ProductFormDialog({
 
   const formBody = (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2">
         <label className="block text-sm">
           <span className={labelClass}>Mã SP</span>
           <div className="flex gap-1.5">
@@ -1205,7 +1205,7 @@ function ProductFormDialog({
         disabled={false}
       />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {[
           ['costPrice', 'Giá cost', '0'],
           ['sellPrice', 'Giá bán', '0'],
@@ -1321,7 +1321,7 @@ function ProductFormDialog({
         <section className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 sm:p-5">
           <h3 className={sectionTitleClass}>Thông tin</h3>
           <div className="mt-3 space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-2">
               <div className="min-w-0">
                 <span className={labelClass}>Mã SP</span>
                 {readOnly ? (
@@ -1416,7 +1416,7 @@ function ProductFormDialog({
         <section className="rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-4 sm:p-5">
           <h3 className={sectionTitleClass}>Giá & bán</h3>
           <div className="mt-3 space-y-3">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
               {[
                 ['costPrice', 'Giá cost', '0'],
                 ['sellPrice', 'Giá bán', '0'],
@@ -1565,7 +1565,7 @@ function ProductFormDialog({
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[90] flex items-end justify-center p-0 md:items-center md:p-4"
           {...overlayFade}
         >
           <button
@@ -1579,7 +1579,7 @@ function ProductFormDialog({
             role="dialog"
             aria-modal="true"
             aria-labelledby="product-form-title"
-            className="relative z-10 flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-2xl sm:rounded-2xl"
+            className="relative z-10 flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-2xl md:rounded-2xl"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

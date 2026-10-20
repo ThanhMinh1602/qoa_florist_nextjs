@@ -789,3 +789,15 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: #4a3020 !important;
   transition: background-color 5000s ease-in-out 0s;
 }
+
+@media (max-width: 1023px) {
+  html {
+    scrollbar-gutter: auto;
+  }
+}
+
+@media (max-width: 767px) {
+  body {
+    min-width: 0;
+  }
+}

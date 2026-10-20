@@ -105,7 +105,7 @@ function SettingsSectionsPage() {
         <div className="space-y-8">
           <div>
             <h3 className="mb-3 text-sm font-semibold text-primary">Section trang chủ</h3>
-            <div className="grid w-full gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {SECTION_FIELDS.filter((field) =>
                 ['priceTiersTitle', 'featuredTitle'].includes(field.key),
               ).map((field) => (
@@ -125,7 +125,7 @@ function SettingsSectionsPage() {
 
           <div>
             <h3 className="mb-3 text-sm font-semibold text-primary">Khối thiệp số</h3>
-            <div className="grid w-full gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {SECTION_FIELDS.filter((field) =>
                 !['priceTiersTitle', 'featuredTitle'].includes(field.key),
               ).map((field) => (
@@ -133,7 +133,7 @@ function SettingsSectionsPage() {
                   key={field.key}
                   className={[
                     'block',
-                    field.span ? 'sm:col-span-2 xl:col-span-3' : '',
+                    field.span ? 'md:col-span-2 xl:col-span-3' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}

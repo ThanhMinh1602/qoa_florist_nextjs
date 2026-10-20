@@ -80,7 +80,7 @@ function AppDialog({ dialog, onResolve }) {
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <div className="mt-6 flex flex-col-reverse gap-2 md:flex-row md:justify-end">
                 {isConfirm ? (
                   <button
                     type="button"

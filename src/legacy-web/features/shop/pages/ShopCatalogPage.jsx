@@ -46,7 +46,7 @@ function ProductCard({ product }) {
             <ShopImage
               src={cloudinaryUrl(product.mainImage, { width: 960 })}
               srcSet={cloudinarySrcSet(product.mainImage, [480, 720, 960, 1280, 1600])}
-              sizes="(min-width: 1280px) 28vw, (min-width: 640px) 40vw, 50vw"
+              sizes="(min-width: 1280px) 28vw, (min-width: 768px) 40vw, 100vw"
               alt={product.name}
               className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.05]"
               loading="lazy"
@@ -65,16 +65,16 @@ function ProductCard({ product }) {
           )}
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-black/70 via-black/35 to-transparent p-2.5 pt-10 sm:hidden">
-          <h3 className="font-display line-clamp-2 text-[13px] leading-tight text-white">
+        <div className="absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-14 md:hidden">
+          <h3 className="font-display line-clamp-2 text-base leading-tight text-white">
             {product.name}
           </h3>
-          <p className="mt-0.5 text-[11px] font-semibold text-white/95">
+          <p className="mt-1 text-sm font-semibold text-white/95">
             {formatMoney(product.price)}
           </p>
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 z-[2] hidden bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-16 sm:block">
+        <div className="absolute inset-x-0 bottom-0 z-[2] hidden bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-16 md:block">
           {product.code ? (
             <p className="truncate font-mono text-[10px] font-bold tracking-wider text-white/70">
               {product.code}
@@ -556,7 +556,7 @@ function ShopCatalogPage() {
           ) : null}
 
           {isLoading ? (
-            <ul className="grid grid-cols-2 gap-2.5 sm:gap-x-5 sm:gap-y-8 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-x-5 md:gap-y-8 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, index) => (
                 <li key={index} className="animate-pulse">
                   <div className="aspect-[4/5] rounded-xl bg-surface-container-high sm:rounded-2xl" />
@@ -581,7 +581,7 @@ function ShopCatalogPage() {
             </div>
           ) : (
             <>
-              <ul className="grid grid-cols-2 gap-2.5 sm:gap-x-5 sm:gap-y-8 xl:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-x-5 md:gap-y-8 xl:grid-cols-3">
                 {products.map((product, index) => (
                   <motion.li
                     key={product.id}

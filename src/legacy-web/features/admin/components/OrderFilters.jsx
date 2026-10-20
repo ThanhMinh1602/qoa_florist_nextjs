@@ -152,7 +152,7 @@ function OrderFilters({
           <div className="grid gap-3 lg:grid-cols-2 lg:gap-0">
             <div className="min-w-0 lg:border-r lg:border-outline-variant/20 lg:pr-3">
               <h4 className={headingClass}>Thời gian</h4>
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
                 <FilterField label="Theo">
                   <select
                     value={filters.dateField}
@@ -191,7 +191,7 @@ function OrderFilters({
 
             <div className="min-w-0 border-t border-outline-variant/20 pt-3 lg:border-t-0 lg:pl-3 lg:pt-0">
               <h4 className={headingClass}>Trạng thái</h4>
-              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
                 <FilterField label="Xử lý đơn">
                   <select value={filters.status} onChange={(event) => onChange({ status: event.target.value })} className={controlClass}>
                     <option value="">Tất cả</option>

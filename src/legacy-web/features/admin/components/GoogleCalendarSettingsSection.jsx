@@ -499,7 +499,7 @@ async function handleSyncShares() {
               </div>
             </div>
 
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid gap-2 md:grid-cols-2">
               {notifyTimes.map((time, index) => {
                 const period = periodMetaForTime(time)
                 return (

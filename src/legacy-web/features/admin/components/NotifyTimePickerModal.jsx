@@ -134,7 +134,7 @@ function NotifyTimePickerModal({
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[110] flex items-end justify-center p-0 md:items-center md:p-4"
           {...overlayFade}
         >
           <button
@@ -148,11 +148,11 @@ function NotifyTimePickerModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="notify-time-modal-title"
-            className="relative z-10 flex max-h-[min(92dvh,40rem)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+            className="relative z-10 flex max-h-[min(92dvh,40rem)] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl md:rounded-3xl"
             {...modalEnter}
           >
             <div className="shrink-0 border-b border-outline-variant/15 px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-outline-variant/40 sm:hidden" />
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-outline-variant/40 md:hidden" />
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-outline">

@@ -67,7 +67,7 @@ function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
 
       <div
         className={[
-          'flex flex-col items-center gap-4 sm:flex-row sm:items-start',
+          'flex flex-col items-center gap-4 md:flex-row md:items-start',
           embedded ? 'mt-4' : 'mt-6',
         ].join(' ')}
       >

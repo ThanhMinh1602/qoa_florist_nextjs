@@ -17,7 +17,7 @@ export function OrderCustomerFields({ values, onChange }) {
   const handleChange = makeFieldChange(onChange)
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-2 md:grid-cols-2">
       <label className="block">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">
           Tên KH <span className="text-primary">*</span>
@@ -41,7 +41,7 @@ export function OrderCustomerFields({ values, onChange }) {
           placeholder="vd: 0907 155 210"
         />
       </label>
-      <label className="block sm:col-span-2">
+      <label className="block md:col-span-2">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">Địa chỉ</span>
         <ImeTextarea
           value={values.deliveryAddress}
@@ -59,7 +59,7 @@ export function OrderScheduleFields({ values, onChange }) {
   const handleChange = makeFieldChange(onChange)
 
   return (
-    <div className="grid gap-2 sm:grid-cols-3">
+    <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
       <label className="block">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">Ngày đặt</span>
         <DateDmYField
@@ -111,7 +111,7 @@ export function OrderTrackingFields({ values, onChange }) {
   const handleChange = makeFieldChange(onChange)
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-2 md:grid-cols-2">
       <div className="block">
         <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">
           Đơn vị vận chuyển

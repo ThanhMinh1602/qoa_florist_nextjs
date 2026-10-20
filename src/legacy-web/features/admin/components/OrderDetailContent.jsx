@@ -269,7 +269,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
           <span className="rounded-md bg-surface-container-low px-2 py-1 font-mono text-[11px] font-semibold text-on-surface-variant">#{getInvoiceCode(request)}</span>
         } />
         {isEditing ? (
-          <div className="mt-2 grid gap-x-3 gap-y-2 sm:grid-cols-2">
+          <div className="mt-2 grid gap-x-3 gap-y-2 md:grid-cols-2">
             <label className="block text-sm">
               <span className="mb-1 block font-medium text-on-surface">Tên KH</span>
               <ImeInput
@@ -288,7 +288,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 className="w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 outline-none focus:ring-2 focus:ring-primary/20"
               />
             </label>
-            <label className="block text-sm sm:col-span-2">
+            <label className="block text-sm md:col-span-2">
               <span className="mb-1 block font-medium text-on-surface">Địa chỉ</span>
               <ImeTextarea
                 rows={2}
@@ -330,7 +330,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
           </div>
         } />
         {isEditing ? (
-          <div className="mt-2 grid gap-x-3 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-2 grid gap-x-3 gap-y-2 md:grid-cols-2 xl:grid-cols-3">
             <label className="block min-w-0 text-sm">
               <span className="mb-1 block font-medium text-on-surface">Ngày đặt</span>
               <DateDmYField
@@ -362,7 +362,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 onChange={setShippingProvider}
               />
             </div>
-            <label className="block text-sm sm:col-span-2">
+            <label className="block text-sm md:col-span-2">
               <span className="mb-1 block font-medium text-on-surface">Mã vận đơn</span>
               <ImeInput
                 type="text"
@@ -376,7 +376,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 placeholder="vd: 148143415811"
               />
             </label>
-            <label className="flex items-center gap-2 text-sm text-on-surface sm:col-span-2 xl:col-span-3">
+            <label className="flex items-center gap-2 text-sm text-on-surface md:col-span-2 xl:col-span-3">
               <input
                 type="checkbox"
                 checked={monthEndChecked}
@@ -388,7 +388,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
           </div>
         ) : (
           <div className="mt-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <ViewField label="Ngày đặt">{displayValue(formatViDate(orderDate))}</ViewField>
               <ViewField label="Ngày cần" tone="rose"><span className="text-rose-600">{displayValue(formatViDate(neededDate))}</span></ViewField>
               <ViewField label="Thời gian ship" tone="sky"><span className="text-sky-700">{displayValue(formatViDate(shipDate))}</span></ViewField>
@@ -470,7 +470,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
             </div>
           ) : (
             <>
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 <ViewField label="SP">{formatMoney(totals.productsTotal)}</ViewField>
                 <ViewField label="Tổng đơn" tone="brand">
                   <span className="text-base font-extrabold text-primary">{formatMoney(totals.orderTotal)}</span>

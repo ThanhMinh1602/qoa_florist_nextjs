@@ -11,11 +11,11 @@ export default async function ShopPage({ searchParams }) {
   const { data: products, pagination } = await getPublicCatalog({ page: query?.page, limit: 12 })
   return (
     <main className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="font-display text-3xl font-semibold">Hoa của QOA Florist</h1>
+      <h1 className="font-display text-2xl font-semibold lg:text-3xl">Hoa của QOA Florist</h1>
       {products.length === 0 ? <p className="mt-6">Chưa có sản phẩm nào.</p> : null}
-      <ul className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+      <ul className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         {products.map((product) => (
-          <li key={product.id} className="overflow-hidden rounded-2xl bg-surface-container-low shadow-sm">
+          <li key={product.id} className="min-w-0 overflow-hidden rounded-2xl bg-surface-container-low shadow-sm">
             {product.mainImage ? (
               <img src={product.mainImage} alt={product.name} className="aspect-[4/5] w-full object-cover" />
             ) : (
@@ -28,7 +28,7 @@ export default async function ShopPage({ searchParams }) {
           </li>
         ))}
       </ul>
-      <nav className="mt-8 flex gap-4" aria-label="Phân trang sản phẩm">
+      <nav className="mt-8 flex flex-wrap gap-4" aria-label="Phân trang sản phẩm">
         {pagination.page > 1 ? <Link href={`/shop?page=${pagination.page - 1}`}>Trang trước</Link> : null}
         {pagination.hasMore ? <Link href={`/shop?page=${pagination.page + 1}`}>Trang sau</Link> : null}
       </nav>

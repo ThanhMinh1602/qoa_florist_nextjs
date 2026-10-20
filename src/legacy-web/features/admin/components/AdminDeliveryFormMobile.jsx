@@ -18,7 +18,7 @@ export function OrderCustomerFieldsMobile({ values, onChange }) {
 
   return (
     <div className="grid gap-2.5">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-on-surface">
             Tên KH <span className="text-primary">*</span>
@@ -65,7 +65,7 @@ export function OrderScheduleFieldsMobile({ values, onChange }) {
 
   return (
     <div className="grid gap-2.5">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <label className="block min-w-0">
           <span className="mb-1 block text-xs font-medium text-on-surface">Ngày đặt</span>
           <DateDmYField

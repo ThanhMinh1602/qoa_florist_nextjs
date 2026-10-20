@@ -205,7 +205,7 @@ function CategoryFormDialog({
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[90] flex items-end justify-center p-0 md:items-center md:p-4"
           {...overlayFade}
         >
           <button
@@ -219,7 +219,7 @@ function CategoryFormDialog({
             role="dialog"
             aria-modal="true"
             aria-labelledby="category-form-title"
-            className="relative z-10 w-full max-w-md overflow-hidden rounded-t-3xl border border-white/50 bg-surface-container-lowest/90 shadow-2xl backdrop-blur-2xl sm:rounded-2xl"
+            className="relative z-10 w-full max-w-md overflow-hidden rounded-t-3xl border border-white/50 bg-surface-container-lowest/90 shadow-2xl backdrop-blur-2xl md:rounded-2xl"
             {...sheetEnter}
           >
             <div className="flex items-start justify-between gap-3 border-b border-white/40 px-5 py-4">

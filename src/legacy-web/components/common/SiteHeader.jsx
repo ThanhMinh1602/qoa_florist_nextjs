@@ -202,7 +202,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-40 bg-on-surface/35 md:hidden"
+            className="fixed inset-0 z-40 bg-on-surface/35 lg:hidden"
             onClick={() => setMenuOpen(false)}
           />
         ) : null}
@@ -232,7 +232,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
               </button>
 
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <div ref={navListRef} className="relative hidden items-center gap-2 md:flex">
+                <div ref={navListRef} className="relative hidden items-center gap-2 lg:flex">
                   {SITE_NAV_ITEMS.map((item) => {
                     const isActive = resolvedActive === item.id
                     return (
@@ -265,7 +265,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
                 <button
                   type="button"
                   className={[
-                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full md:hidden',
+                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full lg:hidden',
                     menuBtnClass,
                   ].join(' ')}
                   aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
@@ -289,7 +289,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18, ease: 'easeOut' }}
-                className={['w-full border-b md:hidden', mobilePanelClass].join(' ')}
+                className={['w-full border-b md:mt-2 md:overflow-hidden md:rounded-3xl md:border lg:hidden', mobilePanelClass].join(' ')}
               >
                 <div className="mx-auto flex max-w-7xl flex-col gap-0.5 px-3 py-2">
                   {SITE_NAV_ITEMS.map((item) => {

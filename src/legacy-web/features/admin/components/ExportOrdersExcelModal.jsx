@@ -66,14 +66,14 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] md:items-center md:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-orders-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-t-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-xl sm:rounded-2xl"
+        className="w-full max-w-md rounded-t-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-xl md:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -161,7 +161,7 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
               </div>
             ) : null}
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
               <label className="block text-xs font-medium text-on-surface-variant">
                 Tháng
                 <select

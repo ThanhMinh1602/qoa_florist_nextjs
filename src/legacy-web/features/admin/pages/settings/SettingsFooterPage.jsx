@@ -90,7 +90,7 @@ function SettingsFooterPage() {
       {isLoading ? (
         <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải...</p>
       ) : (
-        <div className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <label className="block">
             <span className="label-caps text-on-surface-variant">Tên brand</span>
             <ImeInput
@@ -111,7 +111,7 @@ function SettingsFooterPage() {
               className="input-glass mt-1.5"
             />
           </label>
-          <label className="block sm:col-span-2 lg:col-span-3">
+          <label className="block md:col-span-2 lg:col-span-3">
             <span className="label-caps text-on-surface-variant">Tagline</span>
             <ImeInput
               type="text"

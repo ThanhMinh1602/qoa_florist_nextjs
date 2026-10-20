@@ -104,7 +104,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center p-0 md:items-center md:p-4"
       {...overlayFade}
     >
       <button
@@ -116,7 +116,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
       <motion.div
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-xl sm:rounded-3xl"
+        className="relative z-10 flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-xl md:rounded-3xl"
         {...sheetEnter}
       >
         <div className="flex items-start justify-between gap-3 border-b border-outline-variant/25 px-6 py-5 sm:px-8">
@@ -165,8 +165,8 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
             </>
           ) : (
             <>
-              <dl className="grid gap-4 sm:grid-cols-2 sm:gap-5">
-                <div className="sm:col-span-2">
+              <dl className="grid gap-4 md:grid-cols-2 md:gap-5">
+                <div className="md:col-span-2">
                   <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
                     Mã thiệp
                   </dt>
@@ -174,7 +174,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                     {card.code || '—'}
                   </dd>
                 </div>
-                <div className="sm:col-span-2">
+                <div className="md:col-span-2">
                   <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
                     {card.topicId === 'galaxy_love' ? 'Tên khách hàng' : 'Tên gợi nhớ'}
                   </dt>
@@ -183,7 +183,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
 
                 {card.topicId === 'galaxy_love' ? (
                   <>
-                    <div className="sm:col-span-2">
+                    <div className="md:col-span-2">
                       <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
                         Keywords
                       </dt>
@@ -191,7 +191,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                         {(card.keywords || []).filter(Boolean).join(' · ') || '—'}
                       </dd>
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="md:col-span-2">
                       <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
                         Lời nhắn
                       </dt>
@@ -226,7 +226,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                         <dd className="mt-1 text-base text-on-surface">{card.senderName}</dd>
                       </div>
                     ) : null}
-                    <div className="sm:col-span-2">
+                    <div className="md:col-span-2">
                       <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
                         Lời chúc
                       </dt>
@@ -253,7 +253,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                   <dd className="mt-1 text-base text-on-surface">{formatTimeAgo(card.createdAt)}</dd>
                 </div>
 
-                <div className="sm:col-span-2">
+                <div className="md:col-span-2">
                   <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
                     Link
                   </dt>

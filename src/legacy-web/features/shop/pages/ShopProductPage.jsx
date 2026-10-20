@@ -338,7 +338,7 @@ function ShopProductPage() {
             ) : null}
 
             {/* Desktop CTAs */}
-            <motion.div variants={fadeUp} className="hidden flex-col gap-3 sm:flex sm:flex-row">
+            <motion.div variants={fadeUp} className="hidden flex-col gap-3 md:flex md:flex-row">
               <motion.button
                 type="button"
                 onClick={() => setOrderSheetOpen(true)}
@@ -357,7 +357,7 @@ function ShopProductPage() {
             </motion.div>
             <motion.p
               variants={fadeUp}
-              className="hidden text-xs leading-relaxed text-outline sm:block"
+              className="hidden text-xs leading-relaxed text-outline md:block"
             >
               Inbox Facebook Messenger để chốt màu, lời thiệp QR và giờ giao. Mỗi bó được làm theo
               đơn, nên số lượng có thể thay đổi theo ngày.
@@ -388,7 +388,7 @@ function ShopProductPage() {
               Tất cả
             </Link>
           </motion.div>
-          <ul className="grid grid-cols-2 gap-2.5 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
             {related.map((item) => (
               <motion.li
                 key={item.id}
@@ -403,7 +403,7 @@ function ShopProductPage() {
                       <ShopImage
                         src={cloudinaryUrl(item.mainImage, { width: 800 })}
                         srcSet={cloudinarySrcSet(item.mainImage, [480, 720, 960, 1280])}
-                        sizes="(min-width: 1024px) 30vw, 50vw"
+                        sizes="(min-width: 1024px) 30vw, (min-width: 768px) 50vw, 100vw"
                         alt={item.name}
                         className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]"
                         loading="lazy"
@@ -424,16 +424,16 @@ function ShopProductPage() {
                       </div>
                     )}
                     {/* Mobile overlay */}
-                    <div className="absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-black/70 via-black/35 to-transparent p-2.5 pt-8 sm:hidden">
-                      <h3 className="font-display line-clamp-2 text-[13px] leading-tight text-white">
+                    <div className="absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-14 md:hidden">
+                      <h3 className="font-display line-clamp-2 text-base leading-tight text-white">
                         {item.name}
                       </h3>
-                      <p className="mt-0.5 text-[11px] font-semibold text-white/95">
+                      <p className="mt-1 text-sm font-semibold text-white/95">
                         {formatMoney(item.price)}
                       </p>
                     </div>
                     {/* Desktop overlay — gradient như mobile */}
-                    <div className="absolute inset-x-0 bottom-0 z-[2] hidden bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-16 sm:block">
+                    <div className="absolute inset-x-0 bottom-0 z-[2] hidden bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-16 md:block">
                       {item.code ? (
                         <p className="truncate font-mono text-[10px] font-bold tracking-wider text-white/70">
                           {item.code}
@@ -455,7 +455,7 @@ function ShopProductPage() {
       ) : null}
 
       {/* Mobile sticky CTA */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/20 bg-surface-container-lowest/95 px-4 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/20 bg-surface-container-lowest/95 px-4 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11px] text-on-surface-variant">{product.name}</p>

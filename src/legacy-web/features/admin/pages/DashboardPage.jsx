@@ -73,7 +73,7 @@ function DashboardPage() {
         ) : (
           <>
             <motion.section
-              className="grid grid-cols-2 gap-2.5 lg:gap-4 xl:grid-cols-4"
+              className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:gap-4 xl:grid-cols-4"
               initial="hidden"
               animate="show"
               variants={staggerFast}
@@ -114,7 +114,7 @@ function DashboardPage() {
             >
               <motion.div className="glass-card p-4 lg:p-5" variants={fadeUp}>
                 <h3 className="font-display text-lg text-primary lg:text-xl">Tháng này</h3>
-                <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                <dl className="mt-4 grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
                   <div>
                     <dt className="label-caps text-outline">Giá trị đơn tạo</dt>
                     <dd className="mt-1 text-lg font-semibold text-on-surface">
@@ -144,7 +144,7 @@ function DashboardPage() {
 
               <motion.div className="glass-card p-4 lg:p-5" variants={fadeUp}>
                 <h3 className="font-display text-lg text-primary lg:text-xl">Năm nay</h3>
-                <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                <dl className="mt-4 grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
                   <div>
                     <dt className="label-caps text-outline">Giá trị đơn tạo</dt>
                     <dd className="mt-1 text-lg font-semibold text-on-surface">

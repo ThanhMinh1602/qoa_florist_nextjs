@@ -81,7 +81,7 @@ function MessengerOrderSheet({ open, product, selectedColor = null, onClose }) {
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-[95] flex items-end justify-center sm:items-center sm:p-4"
+          className="fixed inset-0 z-[95] flex items-end justify-center md:items-center md:p-4"
           {...overlayFade}
         >
           <button
@@ -95,7 +95,7 @@ function MessengerOrderSheet({ open, product, selectedColor = null, onClose }) {
             aria-modal="true"
             aria-labelledby="messenger-order-title"
             {...sheetEnter}
-            className="relative z-10 flex max-h-[min(88dvh,640px)] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-2xl sm:rounded-2xl"
+            className="relative z-10 flex max-h-[min(88dvh,640px)] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-2xl md:rounded-2xl"
           >
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-surface-container px-4 py-4 sm:px-5">
               <div>

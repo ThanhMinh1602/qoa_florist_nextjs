@@ -206,7 +206,7 @@ function CashbookPage() {
         </button>
       </div>} />
 
-    <motion.section className="grid gap-3 sm:grid-cols-3" initial="hidden" animate="show" variants={staggerFast}>
+    <motion.section className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" initial="hidden" animate="show" variants={staggerFast}>
       {[
         { label: dateRange.from ? 'Tổng thu theo ngày lọc' : 'Tổng thu trong tháng', value: totals.income, icon: 'trending_up', color: 'text-primary' },
         { label: dateRange.from ? 'Tổng chi theo ngày lọc' : 'Tổng chi trong tháng', value: totals.expense, icon: 'trending_down', color: 'text-error' },
@@ -352,7 +352,7 @@ function CashbookPage() {
             <MaterialIcon name="close" />
           </button>
         </div>
-        <div data-scroll-lock-scrollable className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-2 sm:p-6">
+        <div data-scroll-lock-scrollable className="grid min-h-0 grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-4 md:grid-cols-2 md:p-6">
           <div className="sm:col-span-2">
             <span className="mb-1.5 block text-xs font-semibold text-on-surface">Loại bút toán</span>
             <div className="grid grid-cols-2 gap-2">
