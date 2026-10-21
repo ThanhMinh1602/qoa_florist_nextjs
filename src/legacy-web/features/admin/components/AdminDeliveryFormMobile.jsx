@@ -90,6 +90,7 @@ export function OrderScheduleFieldsMobile({ values, onChange }) {
           onChange={(next) => onChange('shipDate', next)}
           className={dateClassName}
         />
+        <span className="mt-1 block text-[11px] text-on-surface-variant">Tự tính: sau ngày đặt 2 ngày, hoặc trước ngày cần 5 ngày.</span>
       </label>
     </div>
   )

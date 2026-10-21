@@ -28,19 +28,28 @@ function vnYmd(date) {
 }
 
 function invoicePrefix(day, month, year) {
+  return `${String(day).padStart(2, '0')}${String(month).padStart(2, '0')}${year}-`
+}
+
+function legacyInvoicePrefix(day, month, year) {
   return `${day}T${month}.${String(year).slice(-2)}.`
 }
 
-async function maxExistingSeq(prefix) {
-  const escaped = prefix.replace(/\./g, '\\.')
+export function invoiceCodePrefix(orderDate) {
+  const { year, month, day } = vnYmd(coerceDate(orderDate))
+  return invoicePrefix(day, month, year)
+}
+
+async function maxExistingSeq(prefixes) {
+  const escaped = prefixes.map((prefix) => prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const rows = await CustomerRequest.find(
-    { invoiceCode: new RegExp(`^${escaped}\\d+$`, 'i') },
+    { $or: escaped.map((prefix) => ({ invoiceCode: new RegExp(`^${prefix}\\d+$`, 'i') })) },
     { invoiceCode: 1, _id: 0 },
   ).lean()
 
   let max = 0
   for (const row of rows) {
-    const match = String(row.invoiceCode).match(/\.(\d+)$/)
+    const match = String(row.invoiceCode).match(/(?:\.|-)(\d+)$/)
     if (match) max = Math.max(max, Number(match[1]))
   }
   return max
@@ -53,7 +62,7 @@ async function nextDaySeq(year, month, day) {
   const existing = await Counter.findById(key).lean()
   if (!existing) {
     try {
-      await Counter.create({ _id: key, seq: await maxExistingSeq(prefix) })
+      await Counter.create({ _id: key, seq: await maxExistingSeq([prefix, legacyInvoicePrefix(day, month, year)]) })
     } catch (error) {
       if (error?.code !== 11000) throw error
     }
@@ -79,7 +88,7 @@ export function isInvoiceCodeConflict(error) {
 
 /**
  * Mã đơn theo ngày đặt (giờ VN), luôn có năm → không trùng giữa các năm.
- * Đơn thứ 5 ngày 12/8/2026 → 12T8.26.5
+ * Đơn thứ 5 ngày 12/8/2026 → 12082026-5
  *
  * Seq lấy atomic (Counter) + unique index invoiceCode.
  */

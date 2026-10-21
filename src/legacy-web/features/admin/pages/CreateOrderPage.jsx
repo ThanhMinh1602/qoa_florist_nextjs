@@ -13,6 +13,7 @@ import { useIsLgUp } from '../../../hooks/useMediaQuery'
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { normalizeAddOnItems, sumAddOnItems } from '../../../../lib/order-add-ons'
 import { normalizeTrackingCode } from '../../../utils/trackingCode'
+import { suggestOrderShipDate } from '../../../../lib/order-ship-date'
 import {
   OrderCustomerFields,
   OrderNoteFields,
@@ -39,6 +40,8 @@ function CreateOrderPage() {
   const isLgUp = useIsLgUp()
 
   const productsTotal = useMemo(() => calcItemsSubtotal(items), [items])
+  const effectiveShipDate = deliveryData.shipDate || suggestOrderShipDate(deliveryData.orderDate, deliveryData.deliveryDate)
+  const scheduleData = useMemo(() => ({ ...deliveryData, shipDate: effectiveShipDate }), [deliveryData, effectiveShipDate])
   const totals = useMemo(
     () =>
       calcOrderMoney({
@@ -70,7 +73,11 @@ function CreateOrderPage() {
   }, [])
 
   function handleQuickFill({ delivery, money: filledMoney, items: filledItems, hasProductLines }) {
-    setDeliveryData((previous) => ({ ...previous, ...delivery }))
+    setDeliveryData((previous) => ({
+      ...previous,
+      ...delivery,
+      ...((delivery.orderDate || delivery.deliveryDate) && !delivery.shipDate ? { shipDate: '' } : {}),
+    }))
     setMoney((previous) => ({ ...previous, ...filledMoney }))
     if (hasProductLines) setItems(filledItems)
     setError('')
@@ -104,10 +111,10 @@ function CreateOrderPage() {
         deliveryPhone: customerPhone,
         deliveryAddress: deliveryData.deliveryAddress.trim(),
         deliveryDate: deliveryData.deliveryDate || '',
-        deliveryTimeSlot: deliveryData.shipDate || deliveryData.deliveryTimeSlot || '',
+        deliveryTimeSlot: effectiveShipDate || deliveryData.deliveryTimeSlot || '',
         note: deliveryData.note || '',
         orderDate: deliveryData.orderDate || undefined,
-        shipDate: deliveryData.shipDate || deliveryData.deliveryDate || undefined,
+        shipDate: effectiveShipDate || undefined,
         shippingProvider: deliveryData.shippingProvider || '',
         shippingTrackingCode: normalizeTrackingCode(deliveryData.shippingTrackingCode),
         items,
@@ -161,7 +168,7 @@ function CreateOrderPage() {
         {({ requestClose }) => (
           <CreateOrderMobileView
             mode="create"
-            deliveryData={deliveryData}
+            deliveryData={scheduleData}
             products={products}
             items={items}
             money={money}
@@ -265,7 +272,7 @@ function CreateOrderPage() {
                         <h3 className="text-sm font-semibold text-on-surface">Lịch & vận đơn</h3>
                         <div className="mt-3 space-y-2">
                           <OrderScheduleFields
-                            values={deliveryData}
+                            values={scheduleData}
                             onChange={handleDeliveryChange}
                           />
                           <OrderTrackingFields

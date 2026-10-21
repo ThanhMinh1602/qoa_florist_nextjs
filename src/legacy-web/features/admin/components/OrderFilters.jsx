@@ -223,7 +223,12 @@ function OrderFilters({
                     ))}
                   </select>
                 </FilterField>
+                <label className="flex items-center gap-2 rounded-lg border border-outline-variant/25 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface">
+                  <input type="checkbox" checked={Boolean(filters.duplicates)} onChange={(event) => onChange({ duplicates: event.target.checked })} />
+                  Chỉ đơn có thể trùng
+                </label>
               </div>
+              <p className="mt-1.5 text-[10px] text-on-surface-variant">So khớp số điện thoại, ngày ship, sản phẩm, số lượng và tổng tiền.</p>
             </div>
           </div>
           </div>

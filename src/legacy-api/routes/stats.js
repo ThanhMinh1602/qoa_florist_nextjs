@@ -2,6 +2,8 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { CashEntry } from '../models/CashEntry.js'
 import { CustomerRequest } from '../models/CustomerRequest.js'
+import { vietnamDateOnly } from '../../lib/order-ship-date.js'
+import { selectTodayShipOrders } from '../../lib/today-ship-orders.js'
 
 const router = Router()
 
@@ -52,10 +54,7 @@ router.get('/overview', async (req, res, next) => {
     const dayStart = startOfDay(now)
     const monthStart = startOfMonth(now)
     const yearStart = startOfYear(now)
-    const tomorrow = new Date(dayStart)
-    tomorrow.setDate(tomorrow.getDate() + 1)
-
-    const [allOrders, dayOrders, monthOrders, yearOrders, monthCash, pendingOrderCount, pendingOrders, todayShip] =
+    const [allOrders, dayOrders, monthOrders, yearOrders, monthCash, pendingOrderCount, pendingOrders] =
       await Promise.all([
         CustomerRequest.find({}).lean(),
         CustomerRequest.find({ createdAt: { $gte: dayStart } }).lean(),
@@ -67,26 +66,10 @@ router.get('/overview', async (req, res, next) => {
           .sort({ createdAt: -1 })
           .limit(10)
           .lean(),
-        CustomerRequest.find({
-          status: { $ne: 'cancelled' },
-          shippingStatus: { $nin: ['delivered', 'returned', 'delivery_failed', 'cancelled'] },
-          $or: [
-            { shipDate: { $gte: dayStart, $lt: tomorrow } },
-            {
-              shipDate: null,
-              deliveryDate: {
-                $in: [
-                  now.toISOString().slice(0, 10),
-                  `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`,
-                ],
-              },
-            },
-          ],
-        })
-          .sort({ createdAt: -1 })
-          .limit(10)
-          .lean(),
       ])
+
+    const todayShipDate = vietnamDateOnly(now)
+    const todayShip = selectTodayShipOrders(allOrders, now)
 
     const monthCashTotals = monthCash.reduce(
       (acc, entry) => {
@@ -152,6 +135,7 @@ router.get('/overview', async (req, res, next) => {
         pendingOrders,
         pendingOrderCount,
         todayShip,
+        todayShipDate,
         topProducts,
         recentCash: recentCash.map((entry) => ({
           ...entry,

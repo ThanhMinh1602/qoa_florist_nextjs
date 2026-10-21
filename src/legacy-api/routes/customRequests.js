@@ -18,6 +18,7 @@ import { emitNewNotification, emitNewRequest } from '../socket.js'
 import { createUniqueInvoiceCode, isInvoiceCodeConflict } from '../utils/invoiceCode.js'
 import { deductOrderStock, getStockShortages } from '../utils/orderStock.js'
 import { buildDateRangeFilter } from '../utils/orderDateRange.js'
+import { suggestOrderShipDate } from '../../lib/order-ship-date.js'
 import {
   fallbackInvoiceCode,
   normalizeOrderItems,
@@ -341,7 +342,8 @@ router.post('/', async (req, res, next) => {
           deliveryTimeSlot: deliveryTimeSlot?.trim() ?? '',
           deliveryNote: deliveryNote?.trim() ?? '',
           orderDate: resolvedOrderDate,
-          shipDate: parseShipDate(shipDate) || parseShipDate(deliveryDate),
+          shipDate: parseShipDate(shipDate) || parseShipDate(deliveryTimeSlot) ||
+            parseShipDate(suggestOrderShipDate(resolvedOrderDate, parseShipDate(deliveryDate))),
           items: normalizedItems,
           productsTotal: money.productsTotal,
           addOnAmount: money.addOnAmount,
@@ -506,7 +508,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
         const resolvedShipDate =
           parseShipDate(body.shipDate) ||
           parseShipDate(body.deliveryTimeSlot) ||
-          parseShipDate(body.deliveryDate)
+          parseShipDate(suggestOrderShipDate(resolvedOrderDate, parseShipDate(body.deliveryDate)))
         const allowedStatus = ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
         const allowedShipping = ['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
         const requestedShippingStatus = allowedShipping.includes(body.shippingStatus)
@@ -635,7 +637,7 @@ function escapeRegex(value) {
 
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    const { status, shippingStatus, paymentStatus, from, to, q, dateField } = req.query
+    const { status, shippingStatus, paymentStatus, from, to, q, dateField, duplicates } = req.query
     const page = Math.max(1, Number(req.query.page) || 1)
     const limit = Math.min(2000, Math.max(1, Number(req.query.limit) || 25))
     const filter = {}
@@ -674,10 +676,23 @@ router.get('/', requireAuth, async (req, res, next) => {
     if (clauses.length === 1) Object.assign(filter, clauses[0])
     else if (clauses.length > 1) filter.$and = clauses
 
+    if (duplicates === '1') {
+      const groups = await CustomerRequest.aggregate([
+        { $match: { customerPhone: /\d/, shipDate: { $ne: null } } },
+        { $group: {
+          _id: { phone: '$customerPhone', shipDate: '$shipDate', products: '$items.productName', quantities: '$items.quantity', subtotal: '$subtotal' },
+          ids: { $push: '$id' },
+          count: { $sum: 1 },
+        } },
+        { $match: { count: { $gt: 1 } } },
+      ])
+      filter.id = { $in: groups.flatMap((group) => group.ids) }
+    }
+
     const [total, requests] = await Promise.all([
       CustomerRequest.countDocuments(filter),
       CustomerRequest.find(filter)
-        .sort({ shipDate: -1, createdAt: -1 })
+        .sort(duplicates === '1' ? { shipDate: -1, customerPhone: 1, createdAt: -1 } : { shipDate: -1, createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
@@ -894,7 +909,8 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       existing.orderDate = existing.createdAt || new Date()
     }
     if (!existing.shipDate) {
-      existing.shipDate = parseFlexibleDate(existing.deliveryDate || existing.deliveryTimeSlot)
+      existing.shipDate = parseFlexibleDate(existing.deliveryTimeSlot) ||
+        parseFlexibleDate(suggestOrderShipDate(existing.orderDate, parseFlexibleDate(existing.deliveryDate)))
     }
     if (!['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'].includes(existing.status)) {
       existing.status = 'pending'

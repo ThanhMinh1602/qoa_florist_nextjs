@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx'
 import { normalizeTrackingCode } from './trackingCode'
+import { suggestOrderShipDate } from '../../lib/order-ship-date'
 
 /**
  * Parse file Sheet ĐƠN HÀNG QOA (.xlsx / .xls / .csv / .tsv)
@@ -336,6 +337,8 @@ function finalizeDraft(draft) {
   if (!addOnAmount && orderTotalHint > productsTotal) {
     addOnAmount = orderTotalHint - productsTotal
   }
+  const explicitShipDate = draft.shipDate || parseSheetDate(draft.deliveryTimeSlot)
+  const shipDate = explicitShipDate || suggestOrderShipDate(draft.orderDate || new Date(), draft.deliveryDate)
 
   return {
     rowLabel: draft.stt || draft.customerName,
@@ -346,7 +349,7 @@ function finalizeDraft(draft) {
     deliveryAddress: draft.deliveryAddress.trim(),
     orderDate: draft.orderDate || undefined,
     deliveryDate: draft.deliveryDate || '',
-    shipDate: draft.shipDate || parseSheetDate(draft.deliveryTimeSlot) || draft.deliveryDate || undefined,
+    shipDate: shipDate || undefined,
     deliveryTimeSlot:
       draft.shipDate || parseSheetDate(draft.deliveryTimeSlot) || draft.deliveryTimeSlot.trim(),
     note: draft.note.trim(),

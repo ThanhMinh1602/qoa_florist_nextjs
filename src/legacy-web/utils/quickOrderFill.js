@@ -2,6 +2,7 @@ import { nameKey, normalizeDisplayName } from '../../lib/name-key.js'
 import { findCatalogProduct } from '../../lib/catalog-product-match.js'
 import { priceFromName } from '../../lib/price-in-name.js'
 import { dmYToIso } from './dateFormat.js'
+import { suggestOrderShipDate } from '../../lib/order-ship-date.js'
 
 export const QUICK_ORDER_SAMPLE = `Tên: Nguyễn Thanh Minh
 Số điện thoại: 0901234567
@@ -92,6 +93,10 @@ function parseProduct(value, products, lineNumber, errors) {
     return null
   }
   const product = findCatalogProduct(products, requestedName)
+  if (!product) {
+    errors.push(`Dòng ${lineNumber}: sản phẩm “${requestedName}” không có trong Catalog. Hãy chọn đúng tên hoặc mã sản phẩm đang có.`)
+    return null
+  }
   const fields = {}
   for (const option of options) {
     const match = option.match(/^([^:：]+)[:：]\s*(.*)$/)
@@ -106,14 +111,13 @@ function parseProduct(value, products, lineNumber, errors) {
   if (!Number.isSafeInteger(quantity) || quantity < 1) errors.push(`Dòng ${lineNumber}: SL phải là số nguyên lớn hơn 0.`)
   const embeddedPrice = priceFromName(requestedName)
   const unitPrice = fields.unitPrice === undefined ? (embeddedPrice ?? product?.sellPrice ?? 0) : parseAmount(fields.unitPrice)
-  if (!product && fields.unitPrice === undefined && embeddedPrice === null) errors.push(`Dòng ${lineNumber}: sản phẩm chưa có trong Catalog, cần thêm “Giá: ...”.`)
   if (unitPrice === null) errors.push(`Dòng ${lineNumber}: giá sản phẩm không hợp lệ.`)
   return {
-    productId: product?.id || '',
-    productName: product?.name || requestedName,
+    productId: product.id,
+    productName: product.name,
     quantity: Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1,
     unitPrice: unitPrice ?? 0,
-    unitCost: product?.costPrice || 0,
+    unitCost: product.costPrice || 0,
     color: fields.color || '',
     note: fields.note || '',
   }
@@ -127,6 +131,10 @@ function parseAddOn(value, accessories, lineNumber, errors) {
     return null
   }
   const accessory = accessories.find((item) => nameKey(item.name) === nameKey(requestedName))
+  if (!accessory) {
+    errors.push(`Dòng ${lineNumber}: phụ kiện/thiệp “${requestedName}” không có trong danh mục. Hãy chọn đúng tên đang có.`)
+    return null
+  }
   let amount = priceFromName(requestedName) ?? accessory?.price ?? null
   for (const option of options) {
     const match = option.match(/^([^:：]+)[:：]\s*(.*)$/)
@@ -136,11 +144,11 @@ function parseAddOn(value, accessories, lineNumber, errors) {
     }
     amount = parseAmount(match[2].trim())
   }
-  if (amount === null) errors.push(`Dòng ${lineNumber}: yêu cầu thêm cần có “Giá: ...” nếu chưa có trong danh mục phụ kiện.`)
+  if (amount === null) errors.push(`Dòng ${lineNumber}: giá phụ kiện không hợp lệ.`)
   return {
-    name: accessory?.name || requestedName,
+    name: accessory.name,
     amount: amount ?? 0,
-    ...(accessory?.id ? { accessoryId: accessory.id } : {}),
+    accessoryId: accessory.id,
   }
 }
 
@@ -220,5 +228,8 @@ export function parseQuickOrderFill(text, products = [], accessories = [], curre
     errors.push('Hãy dán thông tin đơn hàng vào ô nhập.')
   }
   if (!delivery.customerName) errors.push('Cần có dòng “Tên: ...” để điền đơn hàng.')
+  if (!delivery.shipDate && (delivery.orderDate || delivery.deliveryDate)) {
+    delivery.shipDate = suggestOrderShipDate(delivery.orderDate, delivery.deliveryDate)
+  }
   return { delivery, money, items, hasProductLines: items.length > 0, errors }
 }

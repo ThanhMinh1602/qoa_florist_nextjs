@@ -362,6 +362,7 @@ function AdminManagePage() {
     filters.status ||
     filters.shippingStatus ||
     filters.paymentStatus ||
+    filters.duplicates ||
     filters.from ||
     filters.to
       ? 'Không có đơn khớp bộ lọc'

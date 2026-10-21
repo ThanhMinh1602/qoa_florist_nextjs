@@ -9,6 +9,7 @@ export const EMPTY_ORDER_FILTERS = {
   status: '',
   shippingStatus: '',
   paymentStatus: '',
+  duplicates: false,
   dateField: 'shipDate',
   from: '',
   to: '',
@@ -92,6 +93,7 @@ export function parseOrderFiltersFromSearch(searchParams) {
     status: searchParams.get('status') || '',
     shippingStatus: searchParams.get('shippingStatus') || '',
     paymentStatus: searchParams.get('paymentStatus') || '',
+    duplicates: searchParams.get('duplicates') === '1',
     dateField: DATE_FIELDS.includes(dateFieldRaw) ? dateFieldRaw : 'shipDate',
     from,
     to,
@@ -105,6 +107,7 @@ export function serializeOrderFilters(filters) {
   if (filters.status) params.set('status', filters.status)
   if (filters.shippingStatus) params.set('shippingStatus', filters.shippingStatus)
   if (filters.paymentStatus) params.set('paymentStatus', filters.paymentStatus)
+  if (filters.duplicates) params.set('duplicates', '1')
   if (filters.from) params.set('from', filters.from)
   if (filters.to) params.set('to', filters.to)
   if (filters.dateField && filters.dateField !== 'shipDate') {
@@ -119,6 +122,7 @@ export function countActiveOrderFilters(filters) {
   if (filters.status) count += 1
   if (filters.shippingStatus) count += 1
   if (filters.paymentStatus) count += 1
+  if (filters.duplicates) count += 1
   if (filters.from || filters.to) count += 1
   return count
 }
@@ -131,6 +135,7 @@ function shortIso(iso) {
 
 export function summarizeActiveOrderFilters(filters) {
   const chips = []
+  if (filters.duplicates) chips.push({ id: 'duplicates', label: 'Có thể trùng' })
   const preset = ORDER_DATE_PRESETS.find((item) => item.id === filters.preset)
   if (preset) {
     chips.push({ id: 'date', label: preset.label })
@@ -163,6 +168,7 @@ export function toOrderListQuery(filters, { page, limit }) {
     status: filters.status,
     shippingStatus: filters.shippingStatus,
     paymentStatus: filters.paymentStatus,
+    duplicates: filters.duplicates ? '1' : '',
     from: filters.from,
     to: filters.to,
     dateField: filters.from || filters.to ? filters.dateField : '',

@@ -110,14 +110,16 @@ export function resolveAiCatalog(order, sourceInput, catalog) {
     if (!sourceName || !sourceKey.includes(comparableName(sourceName))) {
       errors.push(`Không tìm thấy tên sản phẩm gốc “${sourceName || '(trống)'}” trong nội dung đơn hàng.`)
     }
-    const selected = products.find((product) => product.id === item?.catalogProductId)
-      || findCatalogProduct(products, sourceName)
+    const selected = findCatalogProduct(products, sourceName)
       || findCatalogProduct(products, proposedName)
     if (selected) {
       matchedProducts.push(selected)
       return { ...item, name: selected.name, unitPrice: sourcePrice ?? item.unitPrice ?? selected.sellPrice ?? undefined }
     }
-    if (sourceName) customProducts.push(sourceName)
+    if (sourceName) {
+      customProducts.push(sourceName)
+      errors.push(`Sản phẩm “${sourceName}” chưa có trong Catalog.`)
+    }
     return { ...item, name: sourceName, unitPrice: sourcePrice ?? item.unitPrice ?? undefined }
   })
   const resolvedAddOns = (Array.isArray(order?.addOns) ? order.addOns : []).map((item) => {
@@ -128,14 +130,16 @@ export function resolveAiCatalog(order, sourceInput, catalog) {
     if (!sourceName || !sourceKey.includes(comparableName(sourceName))) {
       errors.push(`Không tìm thấy tên phụ kiện gốc “${sourceName || '(trống)'}” trong nội dung đơn hàng.`)
     }
-    const selected = accessories.find((accessory) => accessory.id === item?.catalogAccessoryId)
-      || uniqueCatalogMatch(accessories, proposedName)
+    const selected = uniqueCatalogMatch(accessories, proposedName)
       || uniqueCatalogMatch(accessories, sourceName)
     if (selected) {
       matchedAccessories.push(selected)
       return { ...item, name: selected.name, amount: sourcePrice ?? tablePrice ?? item.amount ?? undefined }
     }
-    if (sourceName) customAccessories.push(sourceName)
+    if (sourceName) {
+      customAccessories.push(sourceName)
+      errors.push(`Phụ kiện/thiệp “${sourceName}” chưa có trong danh mục.`)
+    }
     return { ...item, name: sourceName, amount: sourcePrice ?? tablePrice ?? item.amount ?? undefined }
   })
   return { order: { ...order, products: resolvedProducts, addOns: resolvedAddOns }, matchedProducts, matchedAccessories, customProducts, customAccessories, errors }

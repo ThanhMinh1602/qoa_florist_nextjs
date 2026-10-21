@@ -15,16 +15,24 @@ import OrderItemsEditor, { calcItemsSubtotal } from './OrderItemsEditor'
 import OrderMoneyFields from './OrderMoneyFields'
 import DateDmYField from './DateDmYField'
 import ShippingProviderSelect from './ShippingProviderSelect'
+import { suggestOrderShipDate } from '../../../../lib/order-ship-date'
 
 function moneyStateFromRequest(request) {
+  const items = normalizeOrderItems(request.items)
+  const autoCod = calcOrderMoney({
+    productsTotal: calcItemsSubtotal(items),
+    addOnAmount: sumAddOnItems(editableAddOnItems(request)),
+    deposit: request.deposit,
+    shippingFee: request.shippingFee,
+  }).autoCod
   return {
     addOnItems: editableAddOnItems(request),
-    deposit: request.paidAmount ?? '',
+    deposit: request.deposit ?? '',
     shippingFee: request.shippingFee ?? '',
     actualShippingFee: request.actualShippingFee ?? '',
     incidentalAmount: request.incidentalAmount ?? '',
     codAmount: request.codAmount ?? '',
-    codManual: false,
+    codManual: request.codAmount != null && Number(request.codAmount) !== autoCod,
     paymentNote: request.paymentNote || '',
   }
 }
@@ -41,13 +49,10 @@ function formStateFromRequest(request) {
     neededDate:
       toIsoDateInput(request.deliveryDate) ||
       toDateInputValue(request.deliveryDate) ||
-      toDateInputValue(request.shipDate) ||
       '',
     shipDate:
       toDateInputValue(request.shipDate) ||
       toIsoDateInput(request.deliveryTimeSlot) ||
-      toIsoDateInput(request.deliveryDate) ||
-      toDateInputValue(request.deliveryDate) ||
       '',
     shippingProvider: request.shippingProvider || '',
     trackingCode: normalizeTrackingCode(request.shippingTrackingCode),
@@ -118,16 +123,14 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   const [neededDate, setNeededDate] = useState(
     toIsoDateInput(request.deliveryDate) ||
       toDateInputValue(request.deliveryDate) ||
-      toDateInputValue(request.shipDate) ||
       '',
   )
   const [shipDate, setShipDate] = useState(
     toDateInputValue(request.shipDate) ||
       toIsoDateInput(request.deliveryTimeSlot) ||
-      toIsoDateInput(request.deliveryDate) ||
-      toDateInputValue(request.deliveryDate) ||
       '',
   )
+  const effectiveShipDate = shipDate || suggestOrderShipDate(orderDate, neededDate)
   const [shippingProvider, setShippingProvider] = useState(request.shippingProvider || '')
   const [trackingCode, setTrackingCode] = useState(() =>
     normalizeTrackingCode(request.shippingTrackingCode),
@@ -186,6 +189,12 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     setError('')
   }
 
+  function changeScheduleDate(field, value) {
+    if (shipDate === suggestOrderShipDate(orderDate, neededDate)) setShipDate('')
+    if (field === 'orderDate') setOrderDate(value)
+    else setNeededDate(value)
+  }
+
   useEffect(() => {
     fetchProductsApi(true)
       .then((result) => setProducts(result.data || []))
@@ -206,9 +215,11 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
         items,
         addOnItems,
         addOnAmount: totals.addOnAmount,
+        deposit: totals.deposit,
         shippingFee: totals.shippingFee,
         actualShippingFee: totals.actualShippingFee,
         incidentalAmount: totals.incidentalAmount,
+        ...(money.codManual ? { codAmount: totals.codAmount } : {}),
         paymentNote: money.paymentNote,
         note,
         customerName: customerName.trim(),
@@ -217,9 +228,9 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
         deliveryPhone: customerPhone.trim() || request.deliveryPhone,
         deliveryAddress: deliveryAddress.trim(),
         orderDate: orderDate || null,
-        shipDate: shipDate || neededDate || null,
+        shipDate: effectiveShipDate || null,
         deliveryDate: neededDate || '',
-        deliveryTimeSlot: shipDate || request.deliveryTimeSlot || '',
+        deliveryTimeSlot: effectiveShipDate || request.deliveryTimeSlot || '',
         shippingProvider,
         shippingTrackingCode: normalizeTrackingCode(trackingCode),
         monthEndChecked,
@@ -258,7 +269,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- save closes over latest form state
-    [isSaving, items, money, note, customerName, customerPhone, deliveryAddress, orderDate, neededDate, shipDate, shippingProvider, trackingCode, monthEndChecked, totals, request],
+    [isSaving, items, money, note, customerName, customerPhone, deliveryAddress, orderDate, neededDate, shipDate, effectiveShipDate, shippingProvider, trackingCode, monthEndChecked, totals, request],
   )
 
   return (
@@ -335,7 +346,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
               <span className="mb-1 block font-medium text-on-surface">Ngày đặt</span>
               <DateDmYField
                 value={orderDate}
-                onChange={setOrderDate}
+                onChange={(value) => changeScheduleDate('orderDate', value)}
                 className="w-full min-w-0 max-w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 text-sm outline-none [color-scheme:light] focus:ring-2 focus:ring-primary/20"
               />
             </label>
@@ -343,17 +354,18 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
               <span className="mb-1 block font-medium text-rose-700">Ngày cần</span>
               <DateDmYField
                 value={neededDate}
-                onChange={setNeededDate}
+                onChange={(value) => changeScheduleDate('neededDate', value)}
                 className="w-full min-w-0 max-w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 text-sm text-rose-700 outline-none [color-scheme:light] focus:ring-2 focus:ring-primary/20"
               />
             </label>
             <label className="block min-w-0 text-sm">
               <span className="mb-1 block font-medium text-sky-700">Thời gian ship</span>
               <DateDmYField
-                value={shipDate}
+                value={effectiveShipDate}
                 onChange={setShipDate}
                 className="w-full min-w-0 max-w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 text-sm text-sky-700 outline-none [color-scheme:light] focus:ring-2 focus:ring-primary/20"
               />
+              <span className="mt-1 block text-[10px] text-on-surface-variant">Xóa ngày ship để tính lại theo ngày đặt/ngày cần.</span>
             </label>
             <div className="block text-sm">
               <span className="mb-1 block font-medium text-on-surface">Đơn vị vận chuyển</span>
@@ -456,8 +468,8 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 values={money}
                 onChange={(field, value) => setMoney((prev) => ({ ...prev, [field]: value }))}
                 productsTotal={productsTotal}
-                readOnlyPayment
               />
+              <p className="text-xs text-on-surface-variant">Đã thu theo sổ quỹ: {formatMoney(request.paidAmount || 0)}. Sửa Cọc / CK không thay đổi giao dịch đã ghi; dùng mục Ghi thu / hoàn tiền để cập nhật số đã thu.</p>
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-on-surface">Note đơn</span>
                 <ImeTextarea

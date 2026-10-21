@@ -125,10 +125,7 @@ function QuickFillOrderButton({ products = [], onApply, className = '' }) {
       const matchedAccessories = payload.matchedAccessories || []
       setAiMatchedProducts(matchedProducts)
       setAiMatchedAccessories(matchedAccessories)
-      setCatalogWarnings([
-        ...(payload.customProducts || []).map((name) => `Sản phẩm “${name}” chưa có trong catalog; sẽ thêm tùy chỉnh vào đơn.`),
-        ...(payload.customAccessories || []).map((name) => `Phụ kiện “${name}” chưa có trong catalog; sẽ thêm riêng vào đơn.`),
-      ])
+      setCatalogWarnings([])
       setAiText(payload.text || '')
       const blocks = String(payload.text || '').trim().split(/\n\s*\n/u).filter(Boolean)
       const validationErrors = blocks.flatMap((block, index) => parseQuickOrderFill(block, [...matchedProducts, ...products], [...matchedAccessories, ...accessories]).errors.map((error) => blocks.length > 1 ? `Đơn ${index + 1}: ${error}` : error))
@@ -227,7 +224,7 @@ function QuickFillOrderButton({ products = [], onApply, className = '' }) {
                   <ImeTextarea ref={formInputRef} value={formText} onDraftChange={(event) => { setFormText(event.target.value); setErrors([]) }} rows={9}
                     placeholder={'Tên: ...\nSố điện thoại: ...\nĐịa chỉ: ...'} className={`${textareaClass} font-mono`} />
                 </label>
-                <p className="text-[11px] leading-relaxed text-on-surface-variant">Chỉ dòng Tên là bắt buộc. Lặp lại dòng Sản phẩm hoặc Yêu cầu thêm nếu có nhiều món; đặt Ghi chú SP ngay sau sản phẩm tương ứng. Các thuộc tính có thể ngăn bằng dấu phẩy, gạch ngang hoặc chấm phẩy. Những ô không có trong đoạn dán sẽ giữ nguyên. Giá nhập bằng đồng; ngày có thể là dd/mm/yyyy hoặc dd/mm (tự lấy năm hiện tại).</p>
+                <p className="text-[11px] leading-relaxed text-on-surface-variant">Chỉ dòng Tên là bắt buộc. Tên sản phẩm, thiệp và phụ kiện phải khớp danh mục hiện có. Lặp lại dòng Sản phẩm hoặc Yêu cầu thêm nếu có nhiều món; đặt Ghi chú SP ngay sau sản phẩm tương ứng. Những ô không có trong đoạn dán sẽ giữ nguyên. Giá nhập bằng đồng; ngày có thể là dd/mm/yyyy hoặc dd/mm (tự lấy năm hiện tại).</p>
               </>}
               {errors.length > 0 && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                 <p className="font-semibold">Kiểm tra lại nội dung:</p>
