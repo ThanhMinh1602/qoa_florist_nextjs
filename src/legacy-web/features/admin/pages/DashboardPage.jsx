@@ -258,6 +258,44 @@ function DashboardPage() {
           <p className="py-16 text-center text-sm text-on-surface-variant">Đang tải thống kê...</p>
         ) : (
           <>
+            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start lg:gap-6">
+              <PendingWorkSection pendingWork={pendingWork} todayIso={data.todayShipDate} />
+
+              <motion.section className="glass-card min-w-0 overflow-hidden lg:sticky lg:top-4" initial="hidden" animate="show" variants={fadeUp}>
+                <div className="bg-primary px-4 py-3 text-on-primary">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display min-w-0 text-base leading-tight lg:text-lg">Đơn cần giao hôm nay</h3>
+                    <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-on-primary/20 px-1.5 text-xs font-bold">{todayShip.length}</span>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-on-primary/85">{isoToDmY(data.todayShipDate)}</span>
+                    <Link to="/admin/manage" className="font-semibold text-on-primary underline underline-offset-4 hover:text-on-primary/75">Xem tất cả →</Link>
+                  </div>
+                </div>
+                {todayShip.length ? (
+                  <ul className="max-h-[32rem] divide-y divide-outline-variant/30 overflow-y-auto">
+                    {todayShip.map((order) => {
+                      const status = SHIPPING_STATUS_META[order.shippingStatus] ?? SHIPPING_STATUS_META.pending
+                      const products = (order.items || []).map((item) => `${item.productName} ×${item.quantity || 1}`).join(', ')
+                      return (
+                        <li key={order.id} className="min-w-0">
+                          <Link to={`/admin/orders/${order.id}`} className="block px-4 py-2.5 transition hover:bg-primary/5 focus-visible:bg-primary/5">
+                            <div className="flex min-w-0 items-center justify-between gap-2">
+                              <span className="min-w-0 truncate font-mono text-xs font-bold text-secondary">#{getInvoiceCode(order)}</span>
+                              <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${status.className}`}>{status.label}</span>
+                            </div>
+                            <p className="mt-0.5 truncate text-sm font-bold text-primary">{order.customerName || 'Khách hàng'}</p>
+                            <p className="truncate text-xs font-medium text-on-surface">{products || 'Chưa có sản phẩm'}</p>
+                            {order.deliveryAddress ? <p className="truncate text-[11px] text-on-surface-variant">{order.deliveryAddress}</p> : null}
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : <p className="px-4 py-6 text-center text-sm font-medium text-primary">Hôm nay không có đơn cần giao.</p>}
+              </motion.section>
+            </div>
+
             <motion.section
               className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:gap-4 xl:grid-cols-4"
               initial="hidden"
@@ -291,44 +329,6 @@ function DashboardPage() {
                 accent="muted"
               />
             </motion.section>
-
-            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start lg:gap-6">
-              <motion.section className="glass-card min-w-0 overflow-hidden lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1" initial="hidden" animate="show" variants={fadeUp}>
-                <div className="bg-primary px-4 py-3 text-on-primary">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display min-w-0 text-base leading-tight lg:text-lg">Đơn cần giao hôm nay</h3>
-                    <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-on-primary/20 px-1.5 text-xs font-bold">{todayShip.length}</span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-on-primary/85">{isoToDmY(data.todayShipDate)}</span>
-                    <Link to="/admin/manage" className="font-semibold text-on-primary underline underline-offset-4 hover:text-on-primary/75">Xem tất cả →</Link>
-                  </div>
-                </div>
-                {todayShip.length ? (
-                  <ul className="max-h-[32rem] divide-y divide-outline-variant/30 overflow-y-auto">
-                    {todayShip.map((order) => {
-                      const status = SHIPPING_STATUS_META[order.shippingStatus] ?? SHIPPING_STATUS_META.pending
-                      const products = (order.items || []).map((item) => `${item.productName} ×${item.quantity || 1}`).join(', ')
-                      return (
-                        <li key={order.id} className="min-w-0">
-                          <Link to={`/admin/orders/${order.id}`} className="block px-4 py-2.5 transition hover:bg-primary/5 focus-visible:bg-primary/5">
-                            <div className="flex min-w-0 items-center justify-between gap-2">
-                              <span className="min-w-0 truncate font-mono text-xs font-bold text-secondary">#{getInvoiceCode(order)}</span>
-                              <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${status.className}`}>{status.label}</span>
-                            </div>
-                            <p className="mt-0.5 truncate text-sm font-bold text-primary">{order.customerName || 'Khách hàng'}</p>
-                            <p className="truncate text-xs font-medium text-on-surface">{products || 'Chưa có sản phẩm'}</p>
-                            {order.deliveryAddress ? <p className="truncate text-[11px] text-on-surface-variant">{order.deliveryAddress}</p> : null}
-                          </Link>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                ) : <p className="px-4 py-6 text-center text-sm font-medium text-primary">Hôm nay không có đơn cần giao.</p>}
-              </motion.section>
-
-              <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1 lg:gap-6">
-            <PendingWorkSection pendingWork={pendingWork} todayIso={data.todayShipDate} />
 
             <motion.section
               className="grid gap-4 lg:grid-cols-2"
@@ -511,8 +511,6 @@ function DashboardPage() {
                   Quản lý sản phẩm
                 </Link>
               </section>
-            </div>
-              </div>
             </div>
           </>
         )}
