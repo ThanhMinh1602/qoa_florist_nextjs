@@ -182,6 +182,7 @@ const ORDER_STATUS_IMPORT = {
 
 const SHIPPING_STATUS_IMPORT = {
   pending: 'Chưa giao',
+  booking: 'Đang lên đơn',
   booked: 'Đã lên đơn',
   shipping: 'Đang giao',
   delivered: 'Đã giao',

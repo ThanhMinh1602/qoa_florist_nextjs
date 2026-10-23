@@ -1,12 +1,195 @@
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import ViDatePicker from '../../../components/common/ViDatePicker'
 import { useStatsOverview } from '../../../hooks/swr'
 import { easeOut, fadeUp, staggerFast } from '../../../lib/motion'
 import { formatMoney } from '../../../utils/money'
 import { getInvoiceCode } from '../../../utils/invoiceCode'
 import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
 import { isoToDmY } from '../../../utils/dateFormat'
+import { filterPendingWorkProducts } from '../../../../lib/pending-work-products'
+
+const EMPTY_PENDING_WORK = { totalQuantity: 0, boxQuantity: 0, orderCount: 0, byDate: [] }
+const EMPTY_WORK_FILTERS = { from: '', to: '', kind: 'all', q: '' }
+
+function PendingWorkSection({ pendingWork, todayIso }) {
+  const [filters, setFilters] = useState(EMPTY_WORK_FILTERS)
+  const filtered = useMemo(() => filterPendingWorkProducts(pendingWork, filters), [pendingWork, filters])
+  const hasFilters = Boolean(filters.from || filters.to || filters.kind !== 'all' || filters.q.trim())
+
+  function patch(next) {
+    setFilters((prev) => ({ ...prev, ...next }))
+  }
+
+  function applyPreset(preset) {
+    if (preset === 'today' && todayIso) {
+      patch({ from: todayIso, to: todayIso })
+      return
+    }
+    if (preset === 'upcoming' && todayIso) {
+      patch({ from: todayIso, to: '' })
+      return
+    }
+    patch({ from: '', to: '' })
+  }
+
+  const controlClass =
+    'h-9 w-full rounded-lg border border-outline-variant/30 bg-white px-2.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20'
+
+  return (
+    <motion.section className="glass-card overflow-hidden" initial="hidden" animate="show" variants={fadeUp}>
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-outline-variant/25 px-4 py-3 lg:px-5">
+        <div className="min-w-0">
+          <h3 className="font-display text-lg text-primary lg:text-xl">Sản phẩm cần làm</h3>
+          <p className="mt-0.5 text-xs text-on-surface-variant">
+            Chưa làm · chưa ship · theo ngày giao
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded-full bg-secondary-fixed/60 px-2.5 py-1 font-semibold text-secondary">
+            {filtered.totalQuantity} SP
+          </span>
+          {filtered.boxQuantity > 0 ? (
+            <span className="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">
+              {filtered.boxQuantity} hộp
+            </span>
+          ) : null}
+          <span className="text-outline">
+            {hasFilters ? `${filtered.dayCount} ngày` : `${pendingWork.orderCount || 0} đơn`}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-3 border-b border-outline-variant/25 px-4 py-3 lg:px-5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'all', label: 'Tất cả ngày' },
+            { id: 'today', label: 'Hôm nay' },
+            { id: 'upcoming', label: 'Từ hôm nay' },
+          ].map((preset) => {
+            const active =
+              preset.id === 'all'
+                ? !filters.from && !filters.to
+                : preset.id === 'today'
+                  ? filters.from === todayIso && filters.to === todayIso
+                  : filters.from === todayIso && !filters.to
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset.id)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-container text-on-surface-variant hover:bg-primary/10 hover:text-primary'
+                }`}
+              >
+                {preset.label}
+              </button>
+            )
+          })}
+          {hasFilters ? (
+            <button
+              type="button"
+              onClick={() => setFilters(EMPTY_WORK_FILTERS)}
+              className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10"
+            >
+              <MaterialIcon name="filter_alt_off" className="text-sm" />
+              Xóa lọc
+            </button>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="block min-w-0">
+            <span className="mb-1 block text-[10px] font-medium text-on-surface-variant">Từ ngày</span>
+            <ViDatePicker
+              label="Từ ngày"
+              value={filters.from}
+              onChange={(from) => patch({ from })}
+              className={controlClass}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1 block text-[10px] font-medium text-on-surface-variant">Đến ngày</span>
+            <ViDatePicker
+              label="Đến ngày"
+              value={filters.to}
+              onChange={(to) => patch({ to })}
+              className={controlClass}
+            />
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1 block text-[10px] font-medium text-on-surface-variant">Loại</span>
+            <select
+              value={filters.kind}
+              onChange={(event) => patch({ kind: event.target.value })}
+              className={controlClass}
+            >
+              <option value="all">Tất cả SP</option>
+              <option value="box">Chỉ hộp</option>
+              <option value="other">Không phải hộp</option>
+            </select>
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1 block text-[10px] font-medium text-on-surface-variant">Tìm SP</span>
+            <input
+              type="search"
+              value={filters.q}
+              onChange={(event) => patch({ q: event.target.value })}
+              placeholder="Tên sản phẩm…"
+              className={controlClass}
+            />
+          </label>
+        </div>
+      </div>
+
+      {filtered.byDate.length ? (
+        <ul className="max-h-[22rem] divide-y divide-outline-variant/25 overflow-y-auto">
+          {filtered.byDate.map((day) => (
+            <li key={day.date || 'no-date'} className="px-4 py-3 lg:px-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold text-on-surface">
+                  {day.date ? isoToDmY(day.date) : 'Chưa có ngày ship/giao'}
+                </p>
+                <p className="text-[11px] text-outline">
+                  {day.totalQuantity} SP
+                  {day.boxQuantity > 0 ? ` · ${day.boxQuantity} hộp` : ''}
+                </p>
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {day.products.map((product) => (
+                  <li
+                    key={`${day.date}-${product.productId || product.productName}`}
+                    className="flex min-w-0 items-center justify-between gap-2 text-sm"
+                  >
+                    <span className="min-w-0 truncate text-on-surface">
+                      {product.productName}
+                      {product.isBox ? (
+                        <span className="ml-1.5 rounded bg-primary/10 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                          hộp
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-primary">
+                      ×{product.quantity}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-4 py-8 text-center text-sm text-outline lg:px-5">
+          {hasFilters ? 'Không có sản phẩm khớp bộ lọc.' : 'Không còn sản phẩm cần làm.'}
+        </p>
+      )}
+    </motion.section>
+  )
+}
 
 function KpiCard({ icon, label, value, hint, accent = 'primary' }) {
   const accents = {
@@ -37,6 +220,7 @@ function DashboardPage() {
   const { data, isLoading, error } = useStatsOverview({ refreshInterval: 5 * 60_000 })
   const errorMessage = error?.message || ''
   const todayShip = data?.todayShip || []
+  const pendingWork = data?.pendingWork || EMPTY_PENDING_WORK
 
   const maxRevenue = Math.max(...(data?.chartMonths?.map((m) => m.revenue) || [1]), 1)
 
@@ -144,6 +328,8 @@ function DashboardPage() {
               </motion.section>
 
               <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1 lg:gap-6">
+            <PendingWorkSection pendingWork={pendingWork} todayIso={data.todayShipDate} />
+
             <motion.section
               className="grid gap-4 lg:grid-cols-2"
               initial="hidden"

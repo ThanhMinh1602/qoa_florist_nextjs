@@ -1,5 +1,5 @@
 const STATUS_VALUES = ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
-const SHIPPING_VALUES = ['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
+const SHIPPING_VALUES = ['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
 const PAYMENT_VALUES = ['unpaid', 'deposit', 'paid']
 
 export function fallbackInvoiceCode(id) {

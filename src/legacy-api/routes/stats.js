@@ -4,6 +4,7 @@ import { CashEntry } from '../models/CashEntry.js'
 import { CustomerRequest } from '../models/CustomerRequest.js'
 import { vietnamDateOnly } from '../../lib/order-ship-date.js'
 import { selectTodayShipOrders } from '../../lib/today-ship-orders.js'
+import { buildPendingWorkProducts } from '../../lib/pending-work-products.js'
 
 const router = Router()
 
@@ -70,6 +71,7 @@ router.get('/overview', async (req, res, next) => {
 
     const todayShipDate = vietnamDateOnly(now)
     const todayShip = selectTodayShipOrders(allOrders, now)
+    const pendingWork = buildPendingWorkProducts(allOrders)
 
     const monthCashTotals = monthCash.reduce(
       (acc, entry) => {
@@ -136,6 +138,7 @@ router.get('/overview', async (req, res, next) => {
         pendingOrderCount,
         todayShip,
         todayShipDate,
+        pendingWork,
         topProducts,
         recentCash: recentCash.map((entry) => ({
           ...entry,

@@ -510,7 +510,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
           parseShipDate(body.deliveryTimeSlot) ||
           parseShipDate(suggestOrderShipDate(resolvedOrderDate, parseShipDate(body.deliveryDate)))
         const allowedStatus = ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
-        const allowedShipping = ['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
+        const allowedShipping = ['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
         const requestedShippingStatus = allowedShipping.includes(body.shippingStatus)
           ? body.shippingStatus
           : 'pending'
@@ -790,7 +790,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     }
 
     if (shippingStatus) {
-      const allowedShipping = ['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
+      const allowedShipping = ['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
       if (!allowedShipping.includes(shippingStatus)) {
         return res.status(400).json({
           success: false,
@@ -915,7 +915,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     if (!['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'].includes(existing.status)) {
       existing.status = 'pending'
     }
-    if (!['pending', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled'].includes(existing.shippingStatus)) {
+    if (!['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled'].includes(existing.shippingStatus)) {
       existing.shippingStatus = 'pending'
     }
     if (!PAYMENT_STATUSES.includes(existing.paymentStatus)) {

@@ -51,7 +51,7 @@ async function answerOrders(intent) {
   const count = await CustomerRequest.countDocuments(filter)
   const scope = intent.period?.label || 'trong hệ thống'
   const statusName = {
-    needs_delivery: 'cần giao', pending: 'chưa giao', booked: 'đã lên đơn', shipping: 'đang giao',
+    needs_delivery: 'cần giao', pending: 'chưa giao', booking: 'đang lên đơn', booked: 'đã lên đơn', shipping: 'đang giao',
     delivered: 'đã giao', delivery_failed: 'giao thất bại', returned: 'trả hàng',
     redelivery: 'giao lại', cancelled: 'bị hủy',
   }[intent.status] || ''

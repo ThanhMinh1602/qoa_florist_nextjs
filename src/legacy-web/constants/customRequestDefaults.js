@@ -45,6 +45,7 @@ export const SHIPPING_PROVIDERS = [
 
 export const SHIPPING_STATUS_LABELS = {
   pending: 'Chưa giao',
+  booking: 'Đang lên đơn',
   booked: 'Đã lên đơn',
   shipping: 'Đang giao',
   delivered: 'Đã giao',
@@ -58,6 +59,10 @@ export const SHIPPING_STATUS_META = {
   pending: {
     label: 'Chưa giao',
     className: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
+  },
+  booking: {
+    label: 'Đang lên đơn',
+    className: 'bg-cyan-100 text-cyan-800 ring-1 ring-cyan-200',
   },
   booked: {
     label: 'Đã lên đơn',
@@ -90,7 +95,7 @@ export const SHIPPING_STATUS_META = {
 }
 
 export const SHIPPING_STATUS_GROUPS = [
-  { label: 'Quy trình giao', values: ['pending', 'booked', 'shipping', 'delivered'] },
+  { label: 'Quy trình giao', values: ['pending', 'booking', 'booked', 'shipping', 'delivered'] },
   { label: 'Sự cố & xử lý', values: ['delivery_failed', 'returned', 'redelivery', 'cancelled'] },
 ]
 
