@@ -5,18 +5,31 @@ import { exportElementToPdf } from './exportRequestPdf'
 import { formatMoney, toDateInputValue } from './money'
 import { normalizeTrackingCode } from './trackingCode'
 
+function productLabel(item) {
+  const name = item?.productName || item?.name || 'Sản phẩm'
+  const qty = item?.quantity || 1
+  const color = item?.color ? ` · ${item.color}` : ''
+  return `${qty}× ${name}${color}`
+}
+
 function formatProductLines(items = []) {
   if (!Array.isArray(items) || items.length === 0) return ['—']
   return items.map((item) => {
-    const name = item?.productName || item?.name || 'Sản phẩm'
-    const qty = item?.quantity || 1
-    const color = item?.color ? ` · ${item.color}` : ''
-    const note = item?.note ? ` (${item.note})` : ''
     const price = Number(item?.unitPrice) > 0
-      ? ` — ${formatMoney(Number(item.unitPrice) * Math.max(1, Number(qty) || 1))}`
+      ? ` — ${formatMoney(Number(item.unitPrice) * Math.max(1, Number(item?.quantity) || 1))}`
       : ''
-    return `${qty}× ${name}${color}${note}${price}`
+    return `${productLabel(item)}${price}`
   })
+}
+
+function formatProductNoteLines(items = []) {
+  return (Array.isArray(items) ? items : [])
+    .map((item) => {
+      const note = String(item?.note || '').trim()
+      if (!note) return ''
+      return `${productLabel(item)}: ${note}`
+    })
+    .filter(Boolean)
 }
 
 function formatDay(value) {
@@ -80,7 +93,11 @@ function buildStampElement(order) {
   const deliveryNote = String(raw.deliveryNote || '').trim()
   const note = String(order.note || raw.note || '').trim()
   const paymentNote = String(order.paymentNote || raw.paymentNote || '').trim()
+  const items = Array.isArray(order.items) && order.items.length
+    ? order.items
+    : (Array.isArray(raw.items) ? raw.items : [])
   const addOnItems = Array.isArray(order.addOnItems) ? order.addOnItems : []
+  const productNoteLines = formatProductNoteLines(items)
 
   const label = document.createElement('p')
   Object.assign(label.style, {
@@ -200,12 +217,10 @@ function buildStampElement(order) {
     addRow('Mã vận đơn', tracking),
     addRow('Trạng thái', statusParts),
     addRow('Tiền', moneyParts),
-    addRow('Ghi chú GH', deliveryNote),
-    addRow('Ghi chú ĐH', note),
     addRow('Ghi chú TT', paymentNote),
   ].filter(Boolean)
 
-  const productsBlock = addBlock('Sản phẩm', formatProductLines(order.items))
+  const productsBlock = addBlock('Sản phẩm', formatProductLines(items))
   const addOnBlock = addBlock(
     'Yêu cầu thêm',
     addOnItems.map((item) => {
@@ -213,10 +228,17 @@ function buildStampElement(order) {
       return `${item?.name || 'Yêu cầu thêm'}${amount}`
     }),
   )
+  const orderNoteBlock = addBlock('Ghi chú đơn', [
+    note,
+    deliveryNote ? `Giao hàng: ${deliveryNote}` : '',
+  ].filter(Boolean))
+  const productNotesBlock = addBlock('Ghi chú sản phẩm', productNoteLines)
 
   article.append(label, code, ...rows)
   if (productsBlock) article.appendChild(productsBlock)
   if (addOnBlock) article.appendChild(addOnBlock)
+  if (orderNoteBlock) article.appendChild(orderNoteBlock)
+  if (productNotesBlock) article.appendChild(productNotesBlock)
   return article
 }
 
