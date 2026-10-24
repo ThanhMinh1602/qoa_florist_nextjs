@@ -1,4 +1,9 @@
+import { SHIPPING_PROVIDERS, SHIPPING_STATUS_LABELS } from '../constants/customRequestDefaults'
+import { ORDER_STATUS_LABELS } from '../constants/orderStatus'
+import { formatDeliverySlotDisplay, formatViDate, isoToDmY, toIsoDateInput } from './dateFormat'
 import { exportElementToPdf } from './exportRequestPdf'
+import { formatMoney, toDateInputValue } from './money'
+import { normalizeTrackingCode } from './trackingCode'
 
 function formatProductLines(items = []) {
   if (!Array.isArray(items) || items.length === 0) return ['—']
@@ -6,8 +11,22 @@ function formatProductLines(items = []) {
     const name = item?.productName || item?.name || 'Sản phẩm'
     const qty = item?.quantity || 1
     const color = item?.color ? ` · ${item.color}` : ''
-    return `${qty}× ${name}${color}`
+    const note = item?.note ? ` (${item.note})` : ''
+    const price = Number(item?.unitPrice) > 0
+      ? ` — ${formatMoney(Number(item.unitPrice) * Math.max(1, Number(qty) || 1))}`
+      : ''
+    return `${qty}× ${name}${color}${note}${price}`
   })
+}
+
+function formatDay(value) {
+  const iso = toDateInputValue(value) || toIsoDateInput(value)
+  return isoToDmY(iso) || formatViDate(value) || String(value || '').trim() || ''
+}
+
+function providerLabel(id) {
+  if (!id) return ''
+  return SHIPPING_PROVIDERS.find((item) => item.id === id)?.label ?? id
 }
 
 function stampFilenameDate() {
@@ -18,35 +37,55 @@ function stampFilenameDate() {
   return `${y}${m}${d}`
 }
 
+function moneyText(value) {
+  const amount = Number(value) || 0
+  return amount > 0 ? formatMoney(amount) : ''
+}
+
 const sheetStyle = {
   width: '794px',
   backgroundColor: '#ffffff',
   color: '#111111',
   fontFamily: "'Segoe UI', system-ui, sans-serif",
-  padding: '32px',
+  padding: '28px',
   boxSizing: 'border-box',
   display: 'grid',
   gridTemplateColumns: '1fr 1fr',
-  gap: '20px',
+  gap: '16px',
+  alignItems: 'start',
 }
 
 const stampStyle = {
   border: '1.5px solid #111111',
   borderRadius: '6px',
-  padding: '14px 16px',
-  minHeight: '160px',
+  padding: '12px 14px',
   boxSizing: 'border-box',
   backgroundColor: '#ffffff',
+  breakInside: 'avoid',
+  pageBreakInside: 'avoid',
 }
 
 function buildStampElement(order) {
   const article = document.createElement('article')
   Object.assign(article.style, stampStyle)
 
+  const raw = order.raw || {}
+  const deliveryDate = formatDay(order.neededDate || raw.deliveryDate)
+  const shipDate = formatDay(order.shipDate || raw.shipDate || raw.deliveryTimeSlot)
+  const deliverySlot = formatDeliverySlotDisplay(raw.deliveryTimeSlot || order.shipTime)
+  const orderStatus = ORDER_STATUS_LABELS[order.status || raw.status]?.label || ''
+  const shippingStatus = SHIPPING_STATUS_LABELS[order.shippingStatus || raw.shippingStatus] || ''
+  const tracking = order.trackingCode || normalizeTrackingCode(raw.shippingTrackingCode) || ''
+  const shippingProvider = providerLabel(raw.shippingProvider)
+  const deliveryNote = String(raw.deliveryNote || '').trim()
+  const note = String(order.note || raw.note || '').trim()
+  const paymentNote = String(order.paymentNote || raw.paymentNote || '').trim()
+  const addOnItems = Array.isArray(order.addOnItems) ? order.addOnItems : []
+
   const label = document.createElement('p')
   Object.assign(label.style, {
     margin: '0',
-    fontSize: '11px',
+    fontSize: '10px',
     letterSpacing: '0.08em',
     textTransform: 'uppercase',
     color: '#555555',
@@ -55,8 +94,8 @@ function buildStampElement(order) {
 
   const code = document.createElement('p')
   Object.assign(code.style, {
-    margin: '6px 0 12px',
-    fontSize: '20px',
+    margin: '4px 0 8px',
+    fontSize: '18px',
     fontWeight: '700',
     letterSpacing: '0.04em',
     wordBreak: 'break-all',
@@ -65,81 +104,125 @@ function buildStampElement(order) {
   code.textContent = order.code || '—'
 
   function addRow(key, value) {
+    const text = String(value || '').trim()
+    if (!text || text === '—') return null
     const row = document.createElement('div')
     Object.assign(row.style, {
       display: 'grid',
-      gridTemplateColumns: '72px 1fr',
-      gap: '8px',
-      marginTop: '6px',
+      gridTemplateColumns: '78px 1fr',
+      gap: '6px',
+      marginTop: '4px',
       alignItems: 'start',
     })
     const keyEl = document.createElement('span')
     Object.assign(keyEl.style, {
-      fontSize: '11px',
+      fontSize: '10px',
       color: '#555555',
       textTransform: 'uppercase',
       letterSpacing: '0.04em',
+      lineHeight: '1.35',
     })
     keyEl.textContent = key
     const valueEl = document.createElement('span')
     Object.assign(valueEl.style, {
-      fontSize: '13px',
+      fontSize: '12px',
       fontWeight: '700',
       wordBreak: 'break-word',
       color: '#111111',
+      lineHeight: '1.35',
+      whiteSpace: 'pre-wrap',
     })
-    valueEl.textContent = value
+    valueEl.textContent = text
     row.append(keyEl, valueEl)
     return row
   }
 
-  const productsWrap = document.createElement('div')
-  Object.assign(productsWrap.style, {
-    marginTop: '10px',
-    paddingTop: '8px',
-    borderTop: '1px dashed #999999',
-  })
-  const productsKey = document.createElement('span')
-  Object.assign(productsKey.style, {
-    display: 'block',
-    marginBottom: '4px',
-    fontSize: '11px',
-    color: '#555555',
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
-  })
-  productsKey.textContent = 'Sản phẩm'
-  const list = document.createElement('ul')
-  Object.assign(list.style, {
-    margin: '0',
-    paddingLeft: '18px',
-  })
-  formatProductLines(order.items).forEach((line) => {
-    const li = document.createElement('li')
-    Object.assign(li.style, {
-      fontSize: '13px',
-      lineHeight: '1.35',
-      margin: '2px 0',
-      color: '#111111',
+  function addBlock(title, lines) {
+    const list = (lines || []).map((line) => String(line || '').trim()).filter(Boolean)
+    if (!list.length) return null
+    const wrap = document.createElement('div')
+    Object.assign(wrap.style, {
+      marginTop: '8px',
+      paddingTop: '6px',
+      borderTop: '1px dashed #999999',
     })
-    li.textContent = line
-    list.appendChild(li)
-  })
-  productsWrap.append(productsKey, list)
+    const key = document.createElement('span')
+    Object.assign(key.style, {
+      display: 'block',
+      marginBottom: '3px',
+      fontSize: '10px',
+      color: '#555555',
+      textTransform: 'uppercase',
+      letterSpacing: '0.04em',
+    })
+    key.textContent = title
+    const ul = document.createElement('ul')
+    Object.assign(ul.style, {
+      margin: '0',
+      paddingLeft: '16px',
+    })
+    list.forEach((line) => {
+      const li = document.createElement('li')
+      Object.assign(li.style, {
+        fontSize: '12px',
+        lineHeight: '1.35',
+        margin: '1px 0',
+        color: '#111111',
+        wordBreak: 'break-word',
+      })
+      li.textContent = line
+      ul.appendChild(li)
+    })
+    wrap.append(key, ul)
+    return wrap
+  }
 
-  article.append(
-    label,
-    code,
-    addRow('Người nhận', order.deliveryLine || order.primaryName || '—'),
-    addRow('SĐT', order.deliveryPhone || order.secondaryPhone || '—'),
-    productsWrap,
+  const statusParts = [orderStatus, shippingStatus].filter(Boolean).join(' · ')
+  const moneyParts = [
+    moneyText(order.productsTotal) ? `SP ${moneyText(order.productsTotal)}` : '',
+    moneyText(order.addOnAmount) ? `Thêm ${moneyText(order.addOnAmount)}` : '',
+    moneyText(order.subtotal) ? `Tổng ${moneyText(order.subtotal)}` : '',
+    moneyText(order.shippingFee) ? `Ship ${moneyText(order.shippingFee)}` : '',
+    moneyText(order.deposit) ? `Cọc ${moneyText(order.deposit)}` : '',
+    moneyText(order.codAmount) ? `COD ${moneyText(order.codAmount)}` : '',
+  ].filter(Boolean).join(' · ')
+
+  const rows = [
+    addRow('Người đặt', order.primaryName),
+    addRow('SĐT đặt', order.secondaryPhone),
+    addRow('Người nhận', order.deliveryLine || order.primaryName),
+    addRow('SĐT nhận', order.deliveryPhone || order.secondaryPhone),
+    addRow('Địa chỉ', order.addressLine || raw.deliveryAddress),
+    addRow('Ngày giao', deliveryDate),
+    addRow('Ngày ship', shipDate && shipDate !== deliveryDate ? shipDate : ''),
+    addRow('Khung giờ', deliverySlot && deliverySlot !== deliveryDate ? deliverySlot : ''),
+    addRow('ĐVVC', shippingProvider),
+    addRow('Mã vận đơn', tracking),
+    addRow('Trạng thái', statusParts),
+    addRow('Tiền', moneyParts),
+    addRow('Ghi chú GH', deliveryNote),
+    addRow('Ghi chú ĐH', note),
+    addRow('Ghi chú TT', paymentNote),
+  ].filter(Boolean)
+
+  const productsBlock = addBlock('Sản phẩm', formatProductLines(order.items))
+  const addOnBlock = addBlock(
+    'Yêu cầu thêm',
+    addOnItems.map((item) => {
+      const amount = Number(item?.amount) > 0 ? ` — ${formatMoney(item.amount)}` : ''
+      return `${item?.name || 'Yêu cầu thêm'}${amount}`
+    }),
   )
+
+  article.append(label, code, ...rows)
+  if (productsBlock) article.appendChild(productsBlock)
+  if (addOnBlock) article.appendChild(addOnBlock)
   return article
 }
 
 /**
- * Xuất PDF tem vận chuyển cho các đơn đã chọn.
- * @param {Array<{ code?: string, deliveryLine?: string, primaryName?: string, deliveryPhone?: string, secondaryPhone?: string, items?: Array }>} orders
+ * Xuất PDF tem vận chuyển cho các đơn đã chọn (đủ nội dung đơn).
+ * @param {Array} orders
  */
 export async function printTransferStamps(orders = [], { filename } = {}) {
   const list = Array.isArray(orders) ? orders.filter(Boolean) : []
