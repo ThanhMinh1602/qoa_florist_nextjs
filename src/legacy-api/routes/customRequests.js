@@ -509,7 +509,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
           parseShipDate(body.shipDate) ||
           parseShipDate(body.deliveryTimeSlot) ||
           parseShipDate(suggestOrderShipDate(resolvedOrderDate, parseShipDate(body.deliveryDate)))
-        const allowedStatus = ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
+        const allowedStatus = ['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
         const allowedShipping = ['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
         const requestedShippingStatus = allowedShipping.includes(body.shippingStatus)
           ? body.shippingStatus
@@ -777,7 +777,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     const previousPaid = existing.paidAmount || 0
 
     if (status) {
-      const allowed = ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
+      const allowed = ['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
       if (!allowed.includes(status)) {
         return res.status(400).json({ success: false, message: 'Trạng thái không hợp lệ.' })
       }
@@ -912,7 +912,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       existing.shipDate = parseFlexibleDate(existing.deliveryTimeSlot) ||
         parseFlexibleDate(suggestOrderShipDate(existing.orderDate, parseFlexibleDate(existing.deliveryDate)))
     }
-    if (!['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'].includes(existing.status)) {
+    if (!['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'].includes(existing.status)) {
       existing.status = 'pending'
     }
     if (!['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled'].includes(existing.shippingStatus)) {

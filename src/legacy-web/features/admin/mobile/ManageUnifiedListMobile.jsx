@@ -2,6 +2,8 @@ import MaterialIcon from '../../../components/common/MaterialIcon'
 import {
   SHIPPING_STATUS_META,
 } from '../../../constants/customRequestDefaults'
+import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
+import OrderStatusOptions from '../components/OrderStatusOptions'
 import ShippingStatusOptions from '../components/ShippingStatusOptions'
 import { formatMoney } from '../../../utils/money'
 import { getOrderDeliveryTone, ORDER_DELIVERY_ROW_CLASS } from '../../../utils/orderDeliveryTone'
@@ -14,10 +16,12 @@ function ManageUnifiedListMobile({
   onSelect,
   onDelete,
   onShippingStatusChange,
+  onOrderStatusChange,
   busy = false,
   updatingId = null,
   emptyLabel = 'Chưa có đơn',
 }) {
+  const selectionMode = selectedIds.length > 0
   if (items.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-outline-variant/40 px-3 py-8 text-center text-xs text-on-surface-variant">
@@ -31,17 +35,34 @@ function ManageUnifiedListMobile({
       {items.map((item) => {
         const shipKey = item.shippingStatus || 'pending'
         const shipMeta = SHIPPING_STATUS_META[shipKey] ?? SHIPPING_STATUS_META.pending
+        const orderKey = item.status || 'pending'
+        const orderMeta = ORDER_STATUS_LABELS[orderKey] ?? ORDER_STATUS_LABELS.pending
         const rowTone = getOrderDeliveryTone(item)
         const checked = selectedIds.includes(item.id)
+        const itemActionLabel = selectionMode ? (checked ? 'Bỏ chọn' : 'Chọn') : 'Xem chi tiết'
         const isRowUpdating = updatingId === item.id
 
         return (
-          <div key={`${item.kind}-${item.id}`} className={`px-2.5 py-2 transition-colors ${ORDER_DELIVERY_ROW_CLASS[rowTone]}`}>
+          <div
+            key={`${item.kind}-${item.id}`}
+            className={`px-2.5 py-2 transition-colors ${ORDER_DELIVERY_ROW_CLASS[rowTone]} ${selectionMode ? 'cursor-pointer' : ''} ${checked ? 'ring-2 ring-inset ring-primary/60' : ''}`}
+            onClick={selectionMode ? () => { if (!busy) onSelect(item) } : undefined}
+            onKeyDown={selectionMode ? (event) => {
+              if (event.target !== event.currentTarget || busy) return
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                onSelect(item)
+              }
+            } : undefined}
+            tabIndex={selectionMode ? 0 : undefined}
+            aria-label={selectionMode ? `${itemActionLabel} đơn ${item.code}` : undefined}
+          >
             <div className="flex items-start gap-2">
               <input
                 type="checkbox"
                 checked={checked}
                 disabled={busy}
+                onClick={(event) => event.stopPropagation()}
                 onChange={() => onToggleSelect?.(item.id)}
                 className="mt-1 h-3.5 w-3.5 rounded border-outline-variant"
                 aria-label={`Chọn ${item.code}`}
@@ -50,8 +71,9 @@ function ManageUnifiedListMobile({
                 <div className="flex items-start gap-2">
                   <button
                     type="button"
-                    onClick={() => onSelect(item)}
+                    onClick={selectionMode ? undefined : () => onSelect(item)}
                     className="min-w-0 flex-1 text-left"
+                    aria-label={`${itemActionLabel} đơn ${item.code}`}
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <p className="min-w-0 truncate text-sm font-semibold text-on-surface">
@@ -75,19 +97,30 @@ function ManageUnifiedListMobile({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => onDelete?.(item)}
+                    onClick={(event) => { event.stopPropagation(); onDelete?.(item) }}
                     className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-red-600 hover:bg-red-50 disabled:opacity-50"
                     aria-label="Xóa"
                   >
                     <MaterialIcon name="delete" className="text-[1.05rem]" />
                   </button>
                 </div>
-                <div className="mt-1.5 flex justify-end">
+                <div className="mt-1.5 flex flex-wrap justify-end gap-1">
+                  <select
+                    value={orderKey}
+                    disabled={busy || isRowUpdating}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) => onOrderStatusChange?.(item.id, event.target.value)}
+                    aria-label="Trạng thái làm hàng"
+                    className={`max-w-[6.5rem] rounded border-0 px-1.5 py-0.5 text-[10px] font-medium leading-tight outline-none ring-1 focus:ring-1 focus:ring-primary/20 disabled:opacity-60 ${orderMeta.className}`}
+                  >
+                    <OrderStatusOptions />
+                  </select>
                   <select
                     value={shipKey}
                     disabled={busy || isRowUpdating}
+                    onClick={(event) => event.stopPropagation()}
                     onChange={(event) => onShippingStatusChange?.(item.id, event.target.value)}
-                    aria-label="Trạng thái đơn và giao hàng"
+                    aria-label="Trạng thái giao hàng"
                     className={`max-w-[5.75rem] rounded border-0 px-1.5 py-0.5 text-[10px] font-medium leading-tight outline-none focus:ring-1 focus:ring-primary/20 disabled:opacity-60 ${shipMeta.className}`}
                   >
                     <ShippingStatusOptions />

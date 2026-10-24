@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
+import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
+import OrderStatusOptions from './OrderStatusOptions'
 import ShippingStatusOptions from './ShippingStatusOptions'
 import { formatViDate } from '../../../utils/dateFormat'
 import { formatMoney, toDateInputValue } from '../../../utils/money'
@@ -73,7 +75,7 @@ export function ManageUnifiedTableHeader({ items = [], selectedIds = [], onToggl
 
 function ManageUnifiedTable({
   items, startIndex = 1, selectedIds = [], onToggleSelect,
-  onSelect, onDelete, onShippingStatusChange,
+  onSelect, onDelete, onShippingStatusChange, onOrderStatusChange,
   busy = false, updatingId = null, emptyLabel = 'Chưa có đơn',
 }) {
   const [openMenu, setOpenMenu] = useState(null)
@@ -154,6 +156,8 @@ function ManageUnifiedTable({
     })
   }
 
+  const selectionMode = selectedIds.length > 0
+
   if (items.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-outline-variant/40 px-6 py-14 text-center text-sm text-on-surface-variant">
@@ -169,23 +173,31 @@ function ManageUnifiedTable({
           <tbody className="divide-y divide-outline-variant/20">
             {items.map((item, index) => {
               const shippingStatus = SHIPPING_STATUS_META[item.shippingStatus] ?? SHIPPING_STATUS_META.pending
+              const orderStatus = ORDER_STATUS_LABELS[item.status] ?? ORDER_STATUS_LABELS.pending
               const rowTone = getOrderDeliveryTone(item)
               const productNotes = item.items?.filter((product) => product.note)
+              const isSelected = selectedIds.includes(item.id)
               return (
                 <tr
                   key={`${item.kind}-${item.id}`}
                   className={`cursor-pointer transition-colors ${ORDER_DELIVERY_ROW_CLASS[rowTone]}`}
                   onClick={() => onSelect(item)}
-                  title={`Mở đơn ${item.code}`}
+                  aria-selected={selectionMode ? isSelected : undefined}
+                  title={selectionMode ? `${isSelected ? 'Bỏ chọn' : 'Chọn'} đơn ${item.code}` : `Mở đơn ${item.code}`}
                 >
                   <td className={`${td} text-center font-semibold tabular-nums`}>{startIndex + index}</td>
                   <td className={td}>
                     <p className="font-semibold text-rose-700">Cần: {formatShipDate(item.neededDate)}</p>
                     <p className="mt-0.5 text-sky-700">Ship: {formatShipDate(item.shipTime)}</p>
                     <p className="mt-0.5 text-on-surface-variant">Đặt: {formatShipDate(item.orderDate)}</p>
-                    <span className={`mt-1 inline-block max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] ${shippingStatus.className}`}>
-                      {shippingStatus.label}
-                    </span>
+                    <div className="mt-1 flex max-w-full flex-wrap gap-1">
+                      <span className={`inline-block max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] ring-1 ${orderStatus.className}`}>
+                        {orderStatus.label}
+                      </span>
+                      <span className={`inline-block max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] ${shippingStatus.className}`}>
+                        {shippingStatus.label}
+                      </span>
+                    </div>
                   </td>
                   <td className={td}>
                     <p className="break-words font-semibold">{item.primaryName || '—'}</p>
@@ -222,17 +234,30 @@ function ManageUnifiedTable({
                   <td className={`${moneyCell} font-bold text-primary`}>{formatMoney(item.subtotal)}</td>
                   <td className={moneyCell}>{formatMoney(item.deposit)}</td>
                   <td className={`${td} text-center`}>
-                    <button
-                      type="button"
-                      onClick={(event) => toggleMenu(event, item.id)}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                      title={`Thao tác đơn ${item.code}`}
-                      aria-label={`Thao tác đơn ${item.code}`}
-                      aria-haspopup="dialog"
-                      aria-expanded={openMenu?.id === item.id}
-                    >
-                      <MaterialIcon name="more_vert" className="text-xl" />
-                    </button>
+                    {selectionMode ? (
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        disabled={busy}
+                        onClick={(event) => event.stopPropagation()}
+                        onChange={() => onToggleSelect?.(item.id)}
+                        className="h-4 w-4 rounded border-outline-variant accent-primary"
+                        aria-label={`Chọn đơn ${item.code}`}
+                        title={isSelected ? `Bỏ chọn ${item.code}` : `Chọn đơn ${item.code}`}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(event) => toggleMenu(event, item.id)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                        title={`Thao tác đơn ${item.code}`}
+                        aria-label={`Thao tác đơn ${item.code}`}
+                        aria-haspopup="dialog"
+                        aria-expanded={openMenu?.id === item.id}
+                      >
+                        <MaterialIcon name="more_vert" className="text-xl" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               )
@@ -268,14 +293,28 @@ function ManageUnifiedTable({
           <button
             type="button"
             aria-pressed={selectedIds.includes(currentItem.id)}
-            onClick={() => { onToggleSelect?.(currentItem.id); setOpenMenu(null) }}
+            onClick={() => {
+              if (!selectedIds.includes(currentItem.id)) onToggleSelect?.(currentItem.id)
+              setOpenMenu(null)
+            }}
             className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container-low"
           >
-            <MaterialIcon name={selectedIds.includes(currentItem.id) ? 'check_box' : 'check_box_outline_blank'} className="text-lg" />
-            {selectedIds.includes(currentItem.id) ? 'Bỏ chọn' : 'Chọn đơn'}
+            <MaterialIcon name="check_box_outline_blank" className="text-lg" />
+            Chọn đơn
           </button>
           <label className="mt-2 block border-t border-outline-variant/20 px-2 pt-2 text-xs font-medium text-on-surface-variant">
-            Trạng thái đơn và giao hàng
+            Trạng thái làm hàng
+            <select
+              value={currentItem.status || 'pending'}
+              disabled={busy || updatingId === currentItem.id}
+              onChange={(event) => { onOrderStatusChange?.(currentItem.id, event.target.value); setOpenMenu(null) }}
+              className="mt-1 w-full rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-sm text-on-surface"
+            >
+              <OrderStatusOptions />
+            </select>
+          </label>
+          <label className="mt-2 block px-2 text-xs font-medium text-on-surface-variant">
+            Trạng thái giao hàng
             <select
               value={currentItem.shippingStatus || 'pending'}
               disabled={busy || updatingId === currentItem.id}

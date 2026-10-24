@@ -2,6 +2,7 @@ import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 import NumericInput from '../../../components/common/NumericInput'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
 import { SHIPPING_PROVIDERS, SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
+import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
 import { fetchProductsApi } from '../../../api/productsApi'
 import { updateCustomRequestApi, recordOrderPaymentApi } from '../../../api/notificationsApi'
 import { toIsoDateInput, formatViDate } from '../../../utils/dateFormat'
@@ -143,6 +144,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   const [isRecordingPayment, setIsRecordingPayment] = useState(false)
   const [copiedField, setCopiedField] = useState('')
   const shippingStatus = SHIPPING_STATUS_META[request.shippingStatus || 'pending'] ?? SHIPPING_STATUS_META.pending
+  const orderStatus = ORDER_STATUS_LABELS[request.status || 'pending'] ?? ORDER_STATUS_LABELS.pending
 
   async function copyValue(value, field) {
     try {
@@ -332,6 +334,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
       <section className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4 shadow-[0_6px_24px_rgba(74,48,32,0.05)] sm:p-5">
         <CardHeading icon="local_shipping" tone="amber" title="Lịch & vận đơn" trailing={
           <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${orderStatus.className}`}>{orderStatus.label}</span>
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${shippingStatus.className}`}>{shippingStatus.label}</span>
             {!isEditing ? (
               <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${monthEndChecked ? 'border-primary/20 bg-primary/10 text-primary' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>

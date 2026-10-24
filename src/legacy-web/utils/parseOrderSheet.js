@@ -173,6 +173,7 @@ function parseStatusKey(value, labels) {
 
 const ORDER_STATUS_IMPORT = {
   pending: 'Mới',
+  waiting_stock: 'Đang đợi hàng',
   arranging: 'Đang cắm',
   ready: 'Sẵn sàng',
   done: 'Hoàn thành',

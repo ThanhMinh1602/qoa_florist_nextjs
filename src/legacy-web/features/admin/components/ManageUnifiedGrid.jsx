@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
+import OrderStatusOptions from './OrderStatusOptions'
 import ShippingStatusOptions from './ShippingStatusOptions'
 import { buildCustomerOrderSummary } from '../../../utils/customerOrderSummary'
 import { getOrderDeliveryTone } from '../../../utils/orderDeliveryTone'
@@ -39,9 +40,10 @@ async function copyText(text) {
 }
 
 function ManageUnifiedGrid({
-  items, selectedIds = [], onToggleSelect, onSelect, onDelete, onShippingStatusChange,
+  items, selectedIds = [], onToggleSelect, onSelect, onDelete, onShippingStatusChange, onOrderStatusChange,
   busy = false, updatingId = null, emptyLabel = 'Chưa có đơn',
 }) {
+  const selectionMode = selectedIds.length > 0
   const [copyFeedback, setCopyFeedback] = useState('')
   const [openMenu, setOpenMenu] = useState(null)
   const menuRef = useRef(null)
@@ -110,25 +112,38 @@ function ManageUnifiedGrid({
           const tone = getOrderDeliveryTone(item)
           const shippingStatus = SHIPPING_STATUS_META[item.shippingStatus] ?? SHIPPING_STATUS_META.pending
           const extras = item.addOnItems?.map((extra) => extra.name).filter(Boolean).join(', ')
+          const isSelected = selectedIds.includes(item.id)
+          const itemActionLabel = selectionMode ? (isSelected ? 'Bỏ chọn' : 'Chọn') : 'Xem chi tiết'
           return (
             <article
               key={`${item.kind}-${item.id}`}
-              className={`flex h-full min-h-40 min-w-0 flex-col rounded-xl border p-2.5 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:shadow-md ${cardTone[tone]}`}
+              className={`flex h-full min-h-40 min-w-0 flex-col rounded-xl border p-2.5 shadow-sm transition-[background-color,border-color,box-shadow] duration-200 hover:shadow-md ${cardTone[tone]} ${selectionMode ? 'cursor-pointer' : ''} ${isSelected ? 'ring-2 ring-primary/60' : ''}`}
+              onClick={selectionMode ? () => { if (!busy) onSelect(item) } : undefined}
+              onKeyDown={selectionMode ? (event) => {
+                if (event.target !== event.currentTarget || busy) return
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onSelect(item)
+                }
+              } : undefined}
+              tabIndex={selectionMode ? 0 : undefined}
+              aria-label={selectionMode ? `${itemActionLabel} đơn ${item.code}` : undefined}
             >
               <div className="flex items-start gap-1.5">
                 <input
                   type="checkbox"
-                  checked={selectedIds.includes(item.id)}
+                  checked={isSelected}
                   disabled={busy}
+                  onClick={(event) => event.stopPropagation()}
                   onChange={() => onToggleSelect?.(item.id)}
                   className="mt-1 h-3.5 w-3.5 shrink-0 rounded border-outline-variant"
                   aria-label={`Chọn đơn ${item.code}`}
                 />
-                <button type="button" onClick={() => onSelect(item)} className="min-w-0 flex-1 text-left">
+                <button type="button" onClick={selectionMode ? undefined : () => onSelect(item)} className="min-w-0 flex-1 text-left">
                   <span className="block truncate font-mono text-[10px] text-on-surface-variant">{item.code}</span>
                   <span className="block truncate text-xs font-semibold text-on-surface" title={item.primaryName}>{item.primaryName || 'Khách'}</span>
                 </button>
-                <button type="button" onClick={() => void handleCopy(item)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-primary hover:bg-primary/10" aria-label={`Sao chép xác nhận đơn ${item.code}`} title="Sao chép xác nhận đơn">
+                <button type="button" onClick={(event) => { event.stopPropagation(); void handleCopy(item) }} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-primary hover:bg-primary/10" aria-label={`Sao chép xác nhận đơn ${item.code}`} title="Sao chép xác nhận đơn">
                   <MaterialIcon name="content_copy" className="text-base" />
                 </button>
                 <button type="button" onClick={(event) => toggleMenu(event, item.id)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-primary hover:bg-primary/10" aria-label={`Thao tác đơn ${item.code}`} title="Thao tác đơn" aria-haspopup="dialog" aria-expanded={openMenu?.id === item.id}>
@@ -136,7 +151,7 @@ function ManageUnifiedGrid({
                 </button>
               </div>
 
-              <button type="button" onClick={() => onSelect(item)} className="mb-2 mt-1.5 block w-full min-w-0 text-left" aria-label={`Xem chi tiết đơn ${item.code}`}>
+              <button type="button" onClick={selectionMode ? undefined : () => onSelect(item)} className="mb-2 mt-1.5 block w-full min-w-0 text-left" aria-label={`${itemActionLabel} đơn ${item.code}`}>
                 <span className="flex items-baseline justify-between gap-1.5">
                   <span className="min-w-0 truncate text-[11px] font-semibold text-rose-700">Giao: {formatShipDate(item.neededDate)}</span>
                   <span className="shrink-0 text-xs font-bold tabular-nums text-primary">{formatMoney(item.subtotal)}</span>
@@ -154,6 +169,7 @@ function ManageUnifiedGrid({
                 <select
                   value={item.shippingStatus || 'pending'}
                   disabled={busy || updatingId === item.id}
+                  onClick={(event) => event.stopPropagation()}
                   onChange={(event) => onShippingStatusChange?.(item.id, event.target.value)}
                   aria-label={`Trạng thái đơn và giao hàng ${item.code}`}
                   className={`max-w-[7rem] rounded-md border-0 px-1.5 py-0.5 text-[10px] font-medium outline-none focus:ring-1 focus:ring-primary/30 disabled:opacity-60 ${shippingStatus.className}`}
@@ -175,9 +191,11 @@ function ManageUnifiedGrid({
           onClick={(event) => event.stopPropagation()}
         >
           <p className="truncate border-b border-outline-variant/20 px-2 py-1.5 font-mono text-xs font-semibold text-on-surface">{currentItem.code}</p>
-          <button type="button" onClick={() => { setOpenMenu(null); onSelect(currentItem) }} className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container-low">
-            <MaterialIcon name="open_in_new" className="text-lg" /> Xem chi tiết
-          </button>
+          {!selectionMode ? (
+            <button type="button" onClick={() => { setOpenMenu(null); onSelect(currentItem) }} className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container-low">
+              <MaterialIcon name="open_in_new" className="text-lg" /> Xem chi tiết
+            </button>
+          ) : null}
           <button type="button" onClick={() => void handleCopy(currentItem)} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container-low">
             <MaterialIcon name="content_copy" className="text-lg" /> Sao chép xác nhận đơn
           </button>
@@ -186,7 +204,13 @@ function ManageUnifiedGrid({
             {selectedIds.includes(currentItem.id) ? 'Bỏ chọn' : 'Chọn đơn'}
           </button>
           <label className="mt-2 block border-t border-outline-variant/20 px-2 pt-2 text-xs font-medium text-on-surface-variant">
-            Trạng thái đơn và giao hàng
+            Trạng thái làm hàng
+            <select value={currentItem.status || 'pending'} disabled={busy || updatingId === currentItem.id} onChange={(event) => { onOrderStatusChange?.(currentItem.id, event.target.value); setOpenMenu(null) }} className="mt-1 w-full rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-sm text-on-surface">
+              <OrderStatusOptions />
+            </select>
+          </label>
+          <label className="mt-2 block px-2 text-xs font-medium text-on-surface-variant">
+            Trạng thái giao hàng
             <select value={currentItem.shippingStatus || 'pending'} disabled={busy || updatingId === currentItem.id} onChange={(event) => { onShippingStatusChange?.(currentItem.id, event.target.value); setOpenMenu(null) }} className="mt-1 w-full rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-sm text-on-surface">
               <ShippingStatusOptions />
             </select>

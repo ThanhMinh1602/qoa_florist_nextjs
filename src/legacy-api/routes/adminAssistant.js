@@ -56,7 +56,7 @@ async function answerOrders(intent) {
     redelivery: 'giao lại', cancelled: 'bị hủy',
   }[intent.status] || ''
   const paymentName = { unpaid: 'chưa thanh toán', deposit: 'đã cọc', paid: 'đã thanh toán' }[intent.payment] || ''
-  const productionName = { pending: 'mới', arranging: 'đang cắm', ready: 'sẵn sàng', done: 'hoàn thành' }[intent.productionStatus] || ''
+  const productionName = { pending: 'mới', waiting_stock: 'đang đợi hàng', arranging: 'đang cắm', ready: 'sẵn sàng', done: 'hoàn thành' }[intent.productionStatus] || ''
   const qualifier = [productionName, statusName, paymentName].filter(Boolean).join(', ')
   if (intent.metric === 'revenue' || intent.metric === 'profit') {
     const activeFilter = { ...filter, status: filter.status || { $ne: 'cancelled' }, shippingStatus: filter.shippingStatus || { $ne: 'cancelled' } }

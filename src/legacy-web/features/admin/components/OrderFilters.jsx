@@ -26,10 +26,6 @@ const chipClass = (active) =>
       : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high',
   ].join(' ')
 
-function canOpenOnHover() {
-  return window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)').matches
-}
-
 function FilterField({ label, children }) {
   return (
     <label className="block min-w-0">
@@ -47,8 +43,6 @@ function OrderFilters({
   onReset,
   expanded = false,
   onToggleExpanded,
-  onExpand,
-  onCollapse,
 }) {
   const activeCount = countActiveOrderFilters({ ...filters, q: search })
   const summaryChips = summarizeActiveOrderFilters(filters)
@@ -63,23 +57,17 @@ function OrderFilters({
   }
 
   return (
-    <section
-      className="overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm"
-      onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse' && canOpenOnHover()) onExpand?.()
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse' && canOpenOnHover() && !document.querySelector('[data-vi-date-picker-open="true"]') && !event.currentTarget.contains(document.activeElement)) onCollapse?.()
-      }}
-      onBlurCapture={(event) => {
-        if (canOpenOnHover() && !event.currentTarget.contains(event.relatedTarget)) onCollapse?.()
-      }}
-    >
-      <header className="flex items-center gap-1.5 px-2 py-1.5 md:px-3">
+    <section className="overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm">
+      <header
+        className="flex cursor-pointer items-center gap-1.5 px-2 py-1.5 md:px-3"
+        onClick={(event) => {
+          if (!event.target.closest('[data-filter-search], button')) onToggleExpanded?.()
+        }}
+      >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <MaterialIcon name="tune" className="text-base" />
         </span>
-        <div className="relative min-w-0 flex-1">
+        <div data-filter-search className="relative min-w-0 flex-1 cursor-text">
           <MaterialIcon
             name="search"
             className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-base text-outline"

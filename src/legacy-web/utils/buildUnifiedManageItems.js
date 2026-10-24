@@ -53,6 +53,7 @@ export function buildUnifiedManageItems(orders = []) {
         primaryName: order.customerName || 'Khách',
         secondaryPhone: order.customerPhone || '',
         deliveryLine: order.deliveryRecipientName || order.recipientName || order.customerName || '—',
+        deliveryPhone: order.deliveryPhone || order.customerPhone || '',
         addressLine: order.deliveryAddress || '',
         productsLine: summarizeItems(items),
         items,

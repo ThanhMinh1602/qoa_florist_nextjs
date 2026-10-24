@@ -5,7 +5,9 @@ import {
   updateCustomRequestApi,
 } from '../../../api/notificationsApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import OrderStatusOptions from '../components/OrderStatusOptions'
 import ShippingStatusOptions from '../components/ShippingStatusOptions'
+import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
 import { useDialog } from '../../../context/DialogContext'
 import { buildZaloChatUrlToCustomer, openZaloChatWithCustomer } from '../../../utils/zalo'
 import OrderDetailContent from '../components/OrderDetailContent'
@@ -103,7 +105,25 @@ function OrderDetailPage() {
     }
   }
 
+  async function handleOrderStatusChange(id, status) {
+    setUpdatingId(id)
+    try {
+      const result = await updateCustomRequestApi(id, { status })
+      setRequest(result.data)
+    } catch (err) {
+      await alert({
+        title: 'Không thể cập nhật',
+        message: err.message || 'Không thể cập nhật trạng thái làm hàng.',
+        variant: 'error',
+      })
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
   const shippingKey = request?.shippingStatus || 'pending'
+  const orderKey = request?.status || 'pending'
+  const orderMeta = ORDER_STATUS_LABELS[orderKey] ?? ORDER_STATUS_LABELS.pending
 
   const headerActions = isEditing ? (
     <>
@@ -163,7 +183,16 @@ function OrderDetailPage() {
                 </button>
               ) : null}
               <RequestExportButton request={request} />
-              <select value={shippingKey} disabled={updatingId === request.id} onChange={(event) => void handleShippingStatusChange(request.id, event.target.value)} aria-label="Trạng thái đơn và giao hàng" className="rounded-xl border border-outline-variant/35 bg-white px-2.5 py-2 text-xs font-semibold text-primary outline-none focus:ring-2 focus:ring-primary/20">
+              <select
+                value={orderKey}
+                disabled={updatingId === request.id}
+                onChange={(event) => void handleOrderStatusChange(request.id, event.target.value)}
+                aria-label="Trạng thái làm hàng"
+                className={`rounded-xl border-0 px-2.5 py-2 text-xs font-semibold outline-none ring-1 focus:ring-2 focus:ring-primary/20 ${orderMeta.className}`}
+              >
+                <OrderStatusOptions />
+              </select>
+              <select value={shippingKey} disabled={updatingId === request.id} onChange={(event) => void handleShippingStatusChange(request.id, event.target.value)} aria-label="Trạng thái giao hàng" className="rounded-xl border border-outline-variant/35 bg-white px-2.5 py-2 text-xs font-semibold text-primary outline-none focus:ring-2 focus:ring-primary/20">
                 <ShippingStatusOptions />
               </select>
               {headerActions}

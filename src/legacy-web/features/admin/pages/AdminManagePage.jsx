@@ -18,6 +18,8 @@ import {
   serializeOrderFilters,
   toOrderListQuery,
 } from '../../../utils/orderFilters'
+import { downloadVtpOrdersExcel } from '../../../utils/exportVtpOrdersExcel'
+import { printTransferStamps } from '../../../utils/printTransferStamps'
 import ManageUnifiedTable, { ManageUnifiedTableHeader, ManageUnifiedTableSkeleton } from '../components/ManageUnifiedTable'
 import ManageUnifiedGrid, { ManageUnifiedGridSkeleton } from '../components/ManageUnifiedGrid'
 import ExportOrdersExcelModal from '../components/ExportOrdersExcelModal'
@@ -209,6 +211,10 @@ function AdminManagePage() {
   }, [highlightId, navigate])
 
   function handleSelectOrder(item) {
+    if (selectedIds.length > 0) {
+      if (!busy) toggleSelect(item.id)
+      return
+    }
     navigate(`/admin/orders/${item.id}`)
   }
 
@@ -239,6 +245,22 @@ function AdminManagePage() {
       await alert({
         title: 'Không thể cập nhật',
         message: err.message || 'Không thể cập nhật trạng thái giao hàng.',
+        variant: 'error',
+      })
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
+  async function handleOrderStatusChange(id, status) {
+    setUpdatingId(id)
+    try {
+      const result = await updateCustomRequestApi(id, { status })
+      setOrders((items) => items.map((item) => (item.id === id ? result.data : item)))
+    } catch (err) {
+      await alert({
+        title: 'Không thể cập nhật',
+        message: err.message || 'Không thể cập nhật trạng thái làm hàng.',
         variant: 'error',
       })
     } finally {
@@ -301,9 +323,93 @@ function AdminManagePage() {
     }
   }
 
+  function getSelectedOrders() {
+    return selectedIds
+      .map((id) => unifiedItems.find((item) => item.id === id))
+      .filter(Boolean)
+  }
+
+  async function handlePrintStamps() {
+    if (busy || selectedIds.length === 0) return
+    const selectedOrders = getSelectedOrders()
+    setBusyMessage(`Đang xuất PDF stamp (${selectedOrders.length} đơn)...`)
+    setBusy(true)
+    try {
+      await printTransferStamps(selectedOrders)
+    } catch (err) {
+      await alert({
+        title: 'Không thể xuất PDF stamp',
+        message: err.message || 'Thử lại sau.',
+        variant: 'error',
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleExportVtp() {
+    if (busy || selectedIds.length === 0) return
+    const selectedOrders = getSelectedOrders()
+    setBusyMessage(`Đang xuất Excel VTP (${selectedOrders.length} đơn)...`)
+    setBusy(true)
+    try {
+      await downloadVtpOrdersExcel(selectedOrders)
+    } catch (err) {
+      await alert({
+        title: 'Không thể xuất Excel VTP',
+        message: err.message || 'Thử lại sau.',
+        variant: 'error',
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const selectedCount = selectedIds.length
   const iconBtn =
     'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/40 text-primary hover:bg-surface-container-low'
+
+  function renderSelectionActions() {
+    if (selectedCount === 0) return null
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] text-on-surface-variant">{selectedCount} chọn</span>
+        <button
+          type="button"
+          onClick={() => setSelectedIds([])}
+          className="rounded-md px-2 py-1 text-[11px] text-on-surface-variant hover:bg-surface-container-low"
+        >
+          Bỏ
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handlePrintStamps()}
+          className="inline-flex items-center gap-0.5 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary hover:bg-primary/15 disabled:opacity-50"
+        >
+          <MaterialIcon name="picture_as_pdf" className="text-sm" />
+          Xuất stamp PDF
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleExportVtp()}
+          className="inline-flex items-center gap-0.5 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+        >
+          <MaterialIcon name="table_view" className="text-sm" />
+          Xuất VTP
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleBulkDelete()}
+          className="rounded-md bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-600 disabled:opacity-50"
+        >
+          Xóa
+        </button>
+      </div>
+    )
+  }
 
   function renderPaginationBar() {
     if (total === 0) return null
@@ -414,26 +520,7 @@ function AdminManagePage() {
 
           <div className="bg-surface-container-low/60">
             <div className="space-y-1.5 px-2 pb-2 pt-1.5 md:px-3 lg:px-4 lg:pb-3 lg:pt-2">
-                {!isLgUp && selectedCount > 0 ? (
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-on-surface-variant">{selectedCount} chọn</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds([])}
-                      className="rounded-md px-2 py-1 text-[11px] text-on-surface-variant hover:bg-surface-container-low"
-                    >
-                      Bỏ
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleBulkDelete()}
-                      className="rounded-md bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-600 disabled:opacity-50"
-                    >
-                      Xóa
-                    </button>
-                  </div>
-                ) : null}
+                {!isLgUp ? renderSelectionActions() : null}
 
                 <div className="flex min-w-0 items-start gap-2">
                   <div className="min-w-0 flex-1">
@@ -445,8 +532,6 @@ function AdminManagePage() {
                       onReset={resetFilters}
                       expanded={filtersOpen}
                       onToggleExpanded={() => setFiltersOpen((open) => !open)}
-                      onExpand={() => setFiltersOpen(true)}
-                      onCollapse={() => setFiltersOpen(false)}
                     />
                   </div>
                   <button
@@ -472,26 +557,7 @@ function AdminManagePage() {
                   </button>
                 </div>
 
-                {isLgUp && selectedCount > 0 ? (
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-on-surface-variant">{selectedCount} chọn</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds([])}
-                      className="rounded-md px-2 py-1 text-[11px] text-on-surface-variant hover:bg-surface-container-low"
-                    >
-                      Bỏ
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleBulkDelete()}
-                      className="rounded-md bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-600 disabled:opacity-50"
-                    >
-                      Xóa
-                    </button>
-                  </div>
-                ) : null}
+                {isLgUp ? renderSelectionActions() : null}
               </div>
             </div>
         </header>
@@ -555,6 +621,7 @@ function AdminManagePage() {
                   onSelect={handleSelectOrder}
                   onDelete={handleDelete}
                   onShippingStatusChange={handleShippingStatusChange}
+                  onOrderStatusChange={handleOrderStatusChange}
                   busy={busy}
                   updatingId={updatingId}
                   emptyLabel={emptyLabel}
@@ -568,6 +635,7 @@ function AdminManagePage() {
                   onSelect={handleSelectOrder}
                   onDelete={handleDelete}
                   onShippingStatusChange={handleShippingStatusChange}
+                  onOrderStatusChange={handleOrderStatusChange}
                   busy={busy}
                   updatingId={updatingId}
                   emptyLabel={emptyLabel}
@@ -580,6 +648,7 @@ function AdminManagePage() {
                   onSelect={handleSelectOrder}
                   onDelete={handleDelete}
                   onShippingStatusChange={handleShippingStatusChange}
+                  onOrderStatusChange={handleOrderStatusChange}
                   busy={busy}
                   updatingId={updatingId}
                   emptyLabel={emptyLabel}

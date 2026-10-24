@@ -88,10 +88,11 @@ export function classifyQuestion(raw, now = new Date()) {
   const payment = /chua thanh toan/.test(q) ? 'unpaid'
     : /da coc|tien coc/.test(q) ? 'deposit'
       : /da thanh toan/.test(q) ? 'paid' : ''
-  const productionStatus = /dang cam/.test(q) ? 'arranging'
-    : /san sang/.test(q) ? 'ready'
-      : /hoan thanh/.test(q) ? 'done'
-        : /don moi/.test(q) ? 'pending' : ''
+  const productionStatus = /dang doi hang/.test(q) ? 'waiting_stock'
+    : /dang cam/.test(q) ? 'arranging'
+      : /san sang/.test(q) ? 'ready'
+        : /hoan thanh/.test(q) ? 'done'
+          : /don moi/.test(q) ? 'pending' : ''
   if (/don|giao|ship|khach hang|thanh toan/.test(q) || status || payment) {
     return { kind: 'orders', period, status, productionStatus, payment, metric: 'count', dateField: /giao|ship/.test(q) || status ? 'shipDate' : 'orderDate' }
   }

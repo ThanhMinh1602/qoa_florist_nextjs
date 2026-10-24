@@ -232,7 +232,7 @@ const customerRequestSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'],
+      enum: ['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'],
       default: 'pending',
       index: true,
     },
