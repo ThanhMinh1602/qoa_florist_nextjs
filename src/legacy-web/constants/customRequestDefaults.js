@@ -4,6 +4,16 @@ export const DEFAULT_CARD_STEP = {
   message: '',
 }
 
+export const DEFAULT_SHIPPING_PROVIDER = 'viettel_post'
+
+export const SHIPPING_PROVIDERS = [
+  { id: 'viettel_post', label: 'Viettel Post' },
+  { id: 'ghn', label: 'GHN' },
+  { id: 'ghtk', label: 'GHTK' },
+  { id: 'vnpost', label: 'VNPost' },
+  { id: 'other', label: 'Khác' },
+]
+
 function todayInputValue() {
   const now = new Date()
   const month = String(now.getMonth() + 1).padStart(2, '0')
@@ -20,7 +30,7 @@ export const DEFAULT_DELIVERY_STEP = {
   shipDate: '',
   deliveryTimeSlot: '',
   note: '',
-  shippingProvider: 'viettel_post',
+  shippingProvider: DEFAULT_SHIPPING_PROVIDER,
   shippingTrackingCode: '',
 }
 
@@ -34,14 +44,6 @@ export const EMPTY_ORDER_MONEY = {
   codManual: false,
   paymentNote: '',
 }
-
-export const SHIPPING_PROVIDERS = [
-  { id: 'ghn', label: 'GHN' },
-  { id: 'ghtk', label: 'GHTK' },
-  { id: 'viettel_post', label: 'Viettel Post' },
-  { id: 'vnpost', label: 'VNPost' },
-  { id: 'other', label: 'Khác' },
-]
 
 export const SHIPPING_STATUS_LABELS = {
   pending: 'Chưa giao',

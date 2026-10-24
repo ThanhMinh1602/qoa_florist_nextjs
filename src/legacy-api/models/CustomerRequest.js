@@ -210,7 +210,7 @@ const customerRequestSchema = new mongoose.Schema(
     },
     shippingProvider: {
       type: String,
-      default: '',
+      default: 'viettel_post',
       trim: true,
     },
     shippingTrackingCode: {
@@ -248,6 +248,11 @@ const customerRequestSchema = new mongoose.Schema(
       default: Date.now,
       index: true,
     },
+    deletedAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
   },
   {
     versionKey: false,
@@ -259,5 +264,26 @@ customerRequestSchema.set('toJSON', {
     return serializeOrder(ret)
   },
 })
+
+export const ACTIVE_ORDER_FILTER = { deletedAt: null }
+
+/** Đơn đã xóa mềm — giữ 30 ngày rồi xóa vĩnh viễn. */
+export const ORDER_TRASH_RETENTION_DAYS = 30
+
+export const DELETED_ORDER_FILTER = { deletedAt: { $ne: null } }
+
+export function orderTrashCutoffDate(now = new Date()) {
+  const cutoff = new Date(now)
+  cutoff.setDate(cutoff.getDate() - ORDER_TRASH_RETENTION_DAYS)
+  return cutoff
+}
+
+export function orderTrashExpiresAt(deletedAt) {
+  if (!deletedAt) return null
+  const expires = new Date(deletedAt)
+  if (Number.isNaN(expires.getTime())) return null
+  expires.setDate(expires.getDate() + ORDER_TRASH_RETENTION_DAYS)
+  return expires
+}
 
 export const CustomerRequest = mongoose.models.CustomerRequest || mongoose.model('CustomerRequest', customerRequestSchema)

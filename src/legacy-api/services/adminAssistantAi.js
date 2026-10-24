@@ -193,7 +193,9 @@ export function normalizePlanQuery(question, query) {
 }
 
 function buildMatch(query) {
-  const match = query.source === 'products' ? { deletedAt: null } : {}
+  const match = ['products', 'orders', 'orderItems', 'notifications'].includes(query.source)
+    ? { deletedAt: null }
+    : {}
   const conditions = []
   if (query.periodField) conditions.push(buildDateRangeFilter(query.periodField, query.from, query.to))
   for (const filter of query.filters || []) {

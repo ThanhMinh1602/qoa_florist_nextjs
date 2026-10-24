@@ -109,6 +109,7 @@ export function serializeOrder(doc) {
       toIsoSafe(doc.deliveryTimeSlot) ||
       null,
     createdAt: toIsoSafe(doc.createdAt),
+    deletedAt: toIsoSafe(doc.deletedAt) || null,
     status: isCancelled ? 'cancelled' : status,
     shippingStatus: isCancelled ? 'cancelled' : shippingStatus,
     paymentStatus: pickStatus(doc.paymentStatus, PAYMENT_VALUES, 'unpaid'),

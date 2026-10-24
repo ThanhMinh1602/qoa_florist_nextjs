@@ -216,7 +216,10 @@ function ProductDetailPage() {
         sellPrice: Number(snapshot.sellPrice) || 0,
         otherCost: Number(snapshot.otherCost) || 0,
         soldCount: Math.max(0, Math.floor(Number(snapshot.soldCount) || 0)),
-        stock: Number.isFinite(Number(snapshot.stock)) ? Math.trunc(Number(snapshot.stock)) : 0,
+        stock: colors.reduce(
+          (sum, color) => sum + (Number.isFinite(Number(color.stock)) ? Math.trunc(Number(color.stock)) : 0),
+          0,
+        ),
       }
 
       if (isCreate) {

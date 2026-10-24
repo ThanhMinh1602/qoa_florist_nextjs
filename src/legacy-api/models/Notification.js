@@ -39,6 +39,11 @@ const notificationSchema = new mongoose.Schema(
       default: Date.now,
       index: true,
     },
+    deletedAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
   },
   {
     versionKey: false,
@@ -51,5 +56,7 @@ notificationSchema.set('toJSON', {
     return ret
   },
 })
+
+export const ACTIVE_NOTIFICATION_FILTER = { deletedAt: null }
 
 export const Notification = mongoose.models.Notification || mongoose.model('Notification', notificationSchema)

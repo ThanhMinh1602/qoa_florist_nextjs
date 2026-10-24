@@ -1,4 +1,4 @@
-import { toIsoDateInput } from './dateFormat'
+import { toIsoDateInput } from './dateFormat.js'
 
 export function formatMoney(value) {
   const amount = Number(value) || 0
@@ -25,14 +25,17 @@ export function formatMoneyTyping(value) {
 
 export function toDateInputValue(value) {
   if (!value) return ''
-  const fromKnown = toIsoDateInput(value)
+  const isTimestamp = value instanceof Date || /^\d{4}-\d{2}-\d{2}T/.test(String(value).trim())
+  const fromKnown = isTimestamp ? '' : toIsoDateInput(value)
   if (fromKnown) return fromKnown
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date)
+  const part = (type) => parts.find((entry) => entry.type === type)?.value
+  return `${part('year')}-${part('month')}-${part('day')}`
 }
 
 export function summarizeItems(items = []) {

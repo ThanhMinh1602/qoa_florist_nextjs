@@ -1,12 +1,12 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
-import { CustomerRequest } from '../models/CustomerRequest.js'
+import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../models/CustomerRequest.js'
 import { CashEntry } from '../models/CashEntry.js'
 import { Product } from '../models/Product.js'
 import { Category } from '../models/Category.js'
 import { Accessory } from '../models/Accessory.js'
 import { Card } from '../models/Card.js'
-import { Notification } from '../models/Notification.js'
+import { ACTIVE_NOTIFICATION_FILTER, Notification } from '../models/Notification.js'
 import { SiteSettings } from '../models/SiteSettings.js'
 import { getIntegrationDoc, serializeIntegrationStatus } from '../services/googleCalendarService.js'
 import { answerWithAi } from '../services/adminAssistantAi.js'
@@ -39,7 +39,7 @@ function cashPeriod(intent) {
 }
 
 async function answerOrders(intent) {
-  const filter = {}
+  const filter = { ...ACTIVE_ORDER_FILTER }
   if (intent.productionStatus === 'arranging') filter.status = { $in: ['arranging', 'reviewed'] }
   else if (intent.productionStatus) filter.status = intent.productionStatus
   if (intent.status === 'needs_delivery') {
@@ -145,8 +145,8 @@ async function answerOverview(intent) {
   const periodFilter = intent.period ? buildDateRangeFilter('orderDate', intent.period.from, intent.period.to) : {}
   const deliveryFilter = intent.period ? buildDateRangeFilter('shipDate', intent.period.from, intent.period.to) : {}
   const [orders, needsDelivery, products, categories, accessories, cards] = await Promise.all([
-    CustomerRequest.countDocuments(periodFilter),
-    CustomerRequest.countDocuments({ ...deliveryFilter, status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'delivery_failed', 'returned', 'cancelled'] } }),
+    CustomerRequest.countDocuments({ ...periodFilter, ...ACTIVE_ORDER_FILTER }),
+    CustomerRequest.countDocuments({ ...deliveryFilter, ...ACTIVE_ORDER_FILTER, status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'delivery_failed', 'returned', 'cancelled'] } }),
     Product.countDocuments({ deletedAt: null }), Category.countDocuments({}),
     Accessory.countDocuments({}), Card.countDocuments({}),
   ])
@@ -189,7 +189,7 @@ router.post('/', async (req, res, next) => {
     else if (intent.kind === 'products') answer = await answerProducts(intent)
     else if (intent.kind === 'overview') answer = await answerOverview(intent)
     else if (intent.kind === 'notifications') {
-      const count = await Notification.countDocuments(intent.unreadOnly ? { read: false } : {})
+      const count = await Notification.countDocuments({ ...ACTIVE_NOTIFICATION_FILTER, ...(intent.unreadOnly ? { read: false } : {}) })
       answer = {
         title: 'Thông báo',
         message: intent.unreadOnly ? `Có ${text(count)} thông báo chưa đọc.` : `Hệ thống có ${text(count)} thông báo.`,

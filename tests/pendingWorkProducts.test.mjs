@@ -16,9 +16,10 @@ test('Gom sản phẩm chưa làm & chưa ship theo ngày', () => {
       shippingStatus: 'pending',
       shipDate: '2026-10-24',
       items: [
-        { productName: 'Hộp hoa tulip nhỏ', quantity: 2 },
+        { productName: 'Hộp hoa tulip nhỏ', quantity: 2, color: 'hồng', note: 'thêm led' },
         { productName: 'Bó hồng', quantity: 1 },
       ],
+      addOnItems: [{ name: 'Thiệp', amount: 10000 }],
     },
     {
       id: 'b',
@@ -57,6 +58,9 @@ test('Gom sản phẩm chưa làm & chưa ship theo ngày', () => {
   assert.equal(result.byDate[0].date, '2026-10-24')
   assert.equal(result.byDate[0].totalQuantity, 3)
   assert.equal(result.byDate[0].boxQuantity, 2)
+  assert.equal(result.byDate[0].products[0].color, 'hồng')
+  assert.equal(result.byDate[0].products[0].note, 'thêm led')
+  assert.equal(result.byDate[0].addOns[0].name, 'Thiệp')
   assert.equal(result.byDate[1].date, '2026-10-25')
   assert.equal(result.byDate[1].boxQuantity, 1)
 })

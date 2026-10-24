@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import {
   SHIPPING_STATUS_META,
@@ -8,6 +9,8 @@ import ShippingStatusOptions from '../components/ShippingStatusOptions'
 import { formatMoney } from '../../../utils/money'
 import { getOrderDeliveryTone, ORDER_DELIVERY_ROW_CLASS } from '../../../utils/orderDeliveryTone'
 import { formatShipDate } from '../components/ManageUnifiedTable'
+import OrderCardCopyFields from '../components/OrderCardCopyFields'
+import { copyText } from '../../../utils/copyText'
 
 function ManageUnifiedListMobile({
   items,
@@ -22,6 +25,21 @@ function ManageUnifiedListMobile({
   emptyLabel = 'Chưa có đơn',
 }) {
   const selectionMode = selectedIds.length > 0
+  const [copyFeedback, setCopyFeedback] = useState('')
+
+  useEffect(() => {
+    if (!copyFeedback) return undefined
+    const timer = window.setTimeout(() => setCopyFeedback(''), 3000)
+    return () => window.clearTimeout(timer)
+  }, [copyFeedback])
+
+  async function handleCopyField(value, label) {
+    const copied = await copyText(value)
+    setCopyFeedback(copied
+      ? `Đã sao chép ${label.toLowerCase()}`
+      : 'Không thể sao chép. Hãy kiểm tra quyền truy cập clipboard.')
+  }
+
   if (items.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-outline-variant/40 px-3 py-8 text-center text-xs text-on-surface-variant">
@@ -31,6 +49,7 @@ function ManageUnifiedListMobile({
   }
 
   return (
+    <>
     <div className="divide-y divide-outline-variant/20 overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest">
       {items.map((item) => {
         const shipKey = item.shippingStatus || 'pending'
@@ -84,9 +103,7 @@ function ManageUnifiedListMobile({
                       </p>
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-on-surface-variant">
-                      <span className="font-mono">{item.code}</span>
-                      {' · '}
-                      {formatShipDate(item.neededDate)}
+                      Giao: {formatShipDate(item.neededDate)}
                     </p>
                     <p className="mt-0.5 line-clamp-1 text-[11px] text-outline">{item.productsLine}</p>
                     <p className="mt-0.5 text-[10px] text-on-surface-variant">
@@ -103,6 +120,9 @@ function ManageUnifiedListMobile({
                   >
                     <MaterialIcon name="delete" className="text-[1.05rem]" />
                   </button>
+                </div>
+                <div className="mt-1.5">
+                  <OrderCardCopyFields item={item} onCopy={handleCopyField} />
                 </div>
                 <div className="mt-1.5 flex flex-wrap justify-end gap-1">
                   <select
@@ -132,6 +152,10 @@ function ManageUnifiedListMobile({
         )
       })}
     </div>
+    {copyFeedback ? (
+      <div role="status" className="fixed bottom-5 right-5 z-[110] max-w-[min(24rem,calc(100vw-2rem))] rounded-xl bg-emerald-950 px-4 py-3 text-sm text-white shadow-xl">{copyFeedback}</div>
+    ) : null}
+    </>
   )
 }
 

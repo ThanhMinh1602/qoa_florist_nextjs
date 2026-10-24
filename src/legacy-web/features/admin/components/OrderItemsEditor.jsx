@@ -7,6 +7,7 @@ import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerO
 import AdminFloatingMenu from './AdminFloatingMenu'
 import MoneyInput from './MoneyInput'
 import NumericInput from '../../../components/common/NumericInput'
+import { formatProductStockLabel } from '../../../utils/productColors'
 
 function OrderItemsEditor({ products = [], items = [], onChange }) {
   const [catalogOpen, setCatalogOpen] = useState(false)
@@ -61,6 +62,9 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
   function addFromProduct(productId) {
     const product = products.find((item) => item.id === productId)
     if (!product) return
+    const defaultColor = Array.isArray(product.colors) && product.colors.length === 1
+      ? String(product.colors[0].name || '').trim()
+      : ''
     onChange([
       ...items,
       {
@@ -69,7 +73,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
         quantity: 1,
         unitPrice: product.sellPrice || 0,
         unitCost: product.costPrice || 0,
-        color: '',
+        color: defaultColor,
         note: '',
       },
     ])
@@ -221,7 +225,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
             <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:flex"><MaterialIcon name="local_florist" className="text-lg" /></span>
             <span className="min-w-0 flex-1">
               <span className="block break-words text-xs font-semibold text-on-surface">{product.name}</span>
-              <span className="block text-[11px] text-on-surface-variant">{product.code ? `${product.code} · ` : ''}Tồn {product.stock ?? 0}</span>
+              <span className="block text-[11px] text-on-surface-variant">{product.code ? `${product.code} · ` : ''}Tồn {formatProductStockLabel(product)}</span>
             </span>
             <span className="shrink-0 whitespace-nowrap tabular-nums text-xs font-semibold text-primary">{formatMoney(product.sellPrice)}</span>
           </button>)}

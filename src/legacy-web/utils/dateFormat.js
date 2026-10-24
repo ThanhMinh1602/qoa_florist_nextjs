@@ -40,6 +40,12 @@ export function toIsoDateInput(value) {
   return dmYToIso(raw) || ''
 }
 
+/** Giữ khung giờ ship nhập tay khi lưu các trường khác của đơn. */
+export function deliveryTimeSlotOnSave(previous, shipDate) {
+  const slot = String(previous || '').trim()
+  return slot && !toIsoDateInput(slot) ? slot : shipDate || ''
+}
+
 /** Nhận diện chuỗi Date.toString() / ISO dài (không phải khung giờ người nhập) */
 export function isRawDateTimeText(value) {
   const raw = String(value || '').trim()

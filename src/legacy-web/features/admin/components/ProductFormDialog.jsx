@@ -27,6 +27,7 @@ import {
   flattenColorsToImages,
   normalizeHexInput,
   prepareColorsPayload,
+  sumColorStocks,
 } from '../../../utils/productColors'
 
 const parseStockInput = (raw) => String(raw).replace(/[^\d-]/g, '').replace(/(?!^)-/g, '')
@@ -165,7 +166,7 @@ function toForm(product) {
     sellPrice: product.sellPrice ?? '',
     otherCost: product.otherCost ?? '',
     soldCount: product.soldCount ?? 0,
-    stock: product.stock ?? 0,
+    stock: sumColorStocks(colors),
     active: product.active !== false,
   }
 }
@@ -543,6 +544,13 @@ function ProductColorsField({
     )
   }
 
+  function updateColorStock(colorId, raw) {
+    const next = raw === '' ? '' : Number(parseStockInput(String(raw)))
+    updateColor(colorId, {
+      stock: next === '' || !Number.isFinite(next) ? (raw === '' ? '' : 0) : next,
+    })
+  }
+
   function updateColorImages(colorId, nextImages) {
     updateColor(colorId, { images: withMainFirst(nextImages).slice(0, MAX_IMAGES_PER_COLOR) })
   }
@@ -594,35 +602,63 @@ function ProductColorsField({
                     {color.name || 'Không tên'}
                   </span>
                   <span className="font-mono text-xs text-on-surface-variant">{pickerValue}</span>
+                  <span
+                    className={`text-xs font-semibold tabular-nums ${
+                      Number(color.stock) < 0 ? 'text-red-600' : 'text-on-surface'
+                    }`}
+                  >
+                    Tồn {color.stock ?? 0}
+                  </span>
                 </div>
               ) : (
-                <div className="mt-2 flex w-full min-w-0 items-center gap-1.5">
-                  <ImeInput
-                    value={color.name || ''}
-                    onChange={(event) => updateColor(color.id, { name: event.target.value })}
-                    placeholder="Tên màu"
-                    className="min-w-0 flex-1 basis-0 rounded-lg border border-outline-variant/30 bg-white px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                  <input
-                    type="color"
-                    value={pickerValue}
-                    onChange={(event) =>
-                      updateColor(color.id, { hex: normalizeHexInput(event.target.value) })
-                    }
-                    className="h-9 w-9 shrink-0 cursor-pointer rounded-lg border border-outline-variant/30 bg-white p-0.5"
-                    title="Chọn mã màu"
-                    aria-label="Chọn mã màu"
-                  />
-                  <input
-                    value={color.hex || ''}
-                    onChange={(event) =>
-                      updateColor(color.id, { hex: normalizeHexInput(event.target.value) })
-                    }
-                    placeholder="#C4A484"
-                    maxLength={7}
-                    className="w-[5.75rem] shrink-0 rounded-lg border border-outline-variant/30 bg-white px-2 py-2 font-mono text-xs uppercase outline-none focus:ring-2 focus:ring-primary/20"
-                    aria-label="Mã màu hex"
-                  />
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex w-full min-w-0 items-center gap-1.5">
+                    <ImeInput
+                      value={color.name || ''}
+                      onChange={(event) => updateColor(color.id, { name: event.target.value })}
+                      placeholder="Tên màu"
+                      className="min-w-0 flex-1 basis-0 rounded-lg border border-outline-variant/30 bg-white px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                    <input
+                      type="color"
+                      value={pickerValue}
+                      onChange={(event) =>
+                        updateColor(color.id, { hex: normalizeHexInput(event.target.value) })
+                      }
+                      className="h-9 w-9 shrink-0 cursor-pointer rounded-lg border border-outline-variant/30 bg-white p-0.5"
+                      title="Chọn mã màu"
+                      aria-label="Chọn mã màu"
+                    />
+                    <input
+                      value={color.hex || ''}
+                      onChange={(event) =>
+                        updateColor(color.id, { hex: normalizeHexInput(event.target.value) })
+                      }
+                      placeholder="#C4A484"
+                      maxLength={7}
+                      className="w-[5.75rem] shrink-0 rounded-lg border border-outline-variant/30 bg-white px-2 py-2 font-mono text-xs uppercase outline-none focus:ring-2 focus:ring-primary/20"
+                      aria-label="Mã màu hex"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2">
+                    <span className="shrink-0 text-[11px] font-medium text-on-surface-variant">
+                      Tồn kho
+                    </span>
+                    <NumericInput
+                      inputMode="text"
+                      autoComplete="off"
+                      value={
+                        color.stock === '' || color.stock == null ? '' : String(color.stock)
+                      }
+                      parse={parseStockInput}
+                      onChange={(next) => updateColorStock(color.id, next)}
+                      placeholder="0"
+                      className={`min-w-0 flex-1 rounded-lg border border-outline-variant/30 bg-white px-2.5 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-primary/20 ${
+                        Number(color.stock) < 0 ? '!text-red-600' : ''
+                      }`}
+                      aria-label={`Tồn kho màu ${color.name || index + 1}`}
+                    />
+                  </label>
                 </div>
               )}
             </div>
@@ -1078,12 +1114,19 @@ function ProductFormDialog({
               onChange={(nextColors, nextImages) => {
                 onChange('colors', nextColors)
                 onChange('images', nextImages)
+                onChange('stock', sumColorStocks(nextColors))
               }}
               onRemoveCloudImage={onRemoveCloudImage}
               disabled={false}
               compact
             />
           </div>
+          <p className="mt-2 text-[11px] text-on-surface-variant">
+            Tổng tồn:{' '}
+            <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`}>
+              {sumColorStocks(values.colors)}
+            </span>
+          </p>
         </div>
       </section>
 
@@ -1096,23 +1139,22 @@ function ProductFormDialog({
               ['sellPrice', 'Giá bán', '0'],
               ['otherCost', 'Chi phí khác', '0'],
               ['soldCount', 'Doanh số', '0'],
-              ['stock', 'Tồn kho', '0'],
             ].map(([field, label, placeholder]) => (
               <label key={field} className="block">
                 <span className={labelClass}>{label}</span>
-                {field === 'soldCount' || field === 'stock' ? (
+                {field === 'soldCount' ? (
                   <NumericInput
-                    inputMode={field === 'stock' ? 'text' : 'numeric'}
+                    inputMode="numeric"
                     autoComplete="off"
                     value={
                       values[field] === '' || values[field] == null
                         ? ''
                         : String(values[field])
                       }
-                    parse={field === 'stock' ? parseStockInput : parseMoneyInput}
+                    parse={parseMoneyInput}
                     onChange={(next) => onChange(field, next)}
                     placeholder={placeholder}
-                    className={`${fieldClass} tabular-nums ${field === 'stock' && Number(values.stock) < 0 ? '!text-red-600' : ''}`}
+                    className={`${fieldClass} tabular-nums`}
                   />
                 ) : (
                   <MoneyInput
@@ -1200,10 +1242,17 @@ function ProductFormDialog({
         onChange={(nextColors, nextImages) => {
           onChange('colors', nextColors)
           onChange('images', nextImages)
+          onChange('stock', sumColorStocks(nextColors))
         }}
         onRemoveCloudImage={onRemoveCloudImage}
         disabled={false}
       />
+      <p className="text-[11px] text-on-surface-variant">
+        Tổng tồn:{' '}
+        <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`}>
+          {sumColorStocks(values.colors)}
+        </span>
+      </p>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {[
@@ -1211,23 +1260,22 @@ function ProductFormDialog({
           ['sellPrice', 'Giá bán', '0'],
           ['otherCost', 'Chi phí khác', '0'],
           ['soldCount', 'Doanh số', '0'],
-          ['stock', 'Tồn kho', '0'],
         ].map(([field, label, placeholder]) => (
           <label key={field} className="block text-sm">
             <span className={labelClass}>{label}</span>
-            {field === 'soldCount' || field === 'stock' ? (
+            {field === 'soldCount' ? (
               <NumericInput
-                inputMode={field === 'stock' ? 'text' : 'numeric'}
+                inputMode="numeric"
                 autoComplete="off"
                 value={
                   values[field] === '' || values[field] == null
                     ? ''
                     : String(values[field])
                   }
-                parse={field === 'stock' ? parseStockInput : parseMoneyInput}
+                parse={parseMoneyInput}
                 onChange={(next) => onChange(field, next)}
                 placeholder={placeholder}
-                className={`${fieldClass} tabular-nums ${field === 'stock' && Number(values.stock) < 0 ? '!text-red-600' : ''}`}
+                className={`${fieldClass} tabular-nums`}
               />
             ) : (
               <MoneyInput
@@ -1309,11 +1357,18 @@ function ProductFormDialog({
               onChange={(nextColors, nextImages) => {
                 onChange('colors', nextColors)
                 onChange('images', nextImages)
+                onChange('stock', sumColorStocks(nextColors))
               }}
               onRemoveCloudImage={onRemoveCloudImage}
               disabled={readOnly}
               readOnly={readOnly}
             />
+          <p className="mt-3 text-xs text-on-surface-variant">
+            Tổng tồn:{' '}
+            <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`}>
+              {sumColorStocks(values.colors)}
+            </span>
+          </p>
         </div>
       </section>
 
@@ -1422,29 +1477,28 @@ function ProductFormDialog({
                 ['sellPrice', 'Giá bán', '0'],
                 ['otherCost', 'Chi phí khác', '0'],
                 ['soldCount', 'Doanh số', '0'],
-                ['stock', 'Tồn kho', '0'],
               ].map(([field, label, placeholder]) => (
                 <div key={field} className="min-w-0">
                   <span className={labelClass}>{label}</span>
                   {readOnly ? (
-                    <p className={`${readValueClass} tabular-nums ${field === 'stock' && Number(values.stock) < 0 ? '!text-red-600' : ''}`}>
-                      {field === 'soldCount' || field === 'stock'
+                    <p className={`${readValueClass} tabular-nums`}>
+                      {field === 'soldCount'
                         ? String(values[field] ?? 0)
                         : formatMoney(values[field])}
                     </p>
-                  ) : field === 'soldCount' || field === 'stock' ? (
+                  ) : field === 'soldCount' ? (
                     <NumericInput
-                      inputMode={field === 'stock' ? 'text' : 'numeric'}
+                      inputMode="numeric"
                       autoComplete="off"
                       value={
                         values[field] === '' || values[field] == null
                           ? ''
                           : String(values[field])
                       }
-                      parse={field === 'stock' ? parseStockInput : parseMoneyInput}
+                      parse={parseMoneyInput}
                       onChange={(next) => onChange(field, next)}
                       placeholder={placeholder}
-                      className={`${fieldClass} tabular-nums ${field === 'stock' && Number(values.stock) < 0 ? '!text-red-600' : ''}`}
+                      className={`${fieldClass} tabular-nums`}
                     />
                   ) : (
                     <MoneyInput

@@ -7,36 +7,15 @@ import ShippingStatusOptions from './ShippingStatusOptions'
 import { buildCustomerOrderSummary } from '../../../utils/customerOrderSummary'
 import { getOrderDeliveryTone } from '../../../utils/orderDeliveryTone'
 import { formatMoney } from '../../../utils/money'
+import { copyText } from '../../../utils/copyText'
 import { formatShipDate } from './ManageUnifiedTable'
+import OrderCardCopyFields from './OrderCardCopyFields'
 
 const cardTone = {
   default: 'border-outline-variant/30 bg-surface-container-lowest',
   delivered: 'border-emerald-200 bg-emerald-50/80',
   late: 'border-rose-200 bg-rose-50/90',
   soon: 'border-amber-200 bg-amber-50/90',
-}
-
-async function copyText(text) {
-  try {
-    if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    const area = document.createElement('textarea')
-    try {
-      area.value = text
-      area.setAttribute('readonly', '')
-      area.style.position = 'fixed'
-      area.style.left = '-9999px'
-      document.body.appendChild(area)
-      area.select()
-      return document.execCommand('copy')
-    } catch {
-      return false
-    } finally {
-      area.remove()
-    }
-  }
 }
 
 function ManageUnifiedGrid({
@@ -81,6 +60,13 @@ function ManageUnifiedGrid({
     const copied = await copyText(buildCustomerOrderSummary(item))
     setCopyFeedback(copied
       ? `Đã sao chép xác nhận đơn ${item.code}`
+      : 'Không thể sao chép. Hãy kiểm tra quyền truy cập clipboard.')
+  }
+
+  async function handleCopyField(value, label) {
+    const copied = await copyText(value)
+    setCopyFeedback(copied
+      ? `Đã sao chép ${label.toLowerCase()}`
       : 'Không thể sao chép. Hãy kiểm tra quyền truy cập clipboard.')
   }
 
@@ -140,7 +126,6 @@ function ManageUnifiedGrid({
                   aria-label={`Chọn đơn ${item.code}`}
                 />
                 <button type="button" onClick={selectionMode ? undefined : () => onSelect(item)} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate font-mono text-[10px] text-on-surface-variant">{item.code}</span>
                   <span className="block truncate text-xs font-semibold text-on-surface" title={item.primaryName}>{item.primaryName || 'Khách'}</span>
                 </button>
                 <button type="button" onClick={(event) => { event.stopPropagation(); void handleCopy(item) }} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-primary hover:bg-primary/10" aria-label={`Sao chép xác nhận đơn ${item.code}`} title="Sao chép xác nhận đơn">
@@ -149,6 +134,10 @@ function ManageUnifiedGrid({
                 <button type="button" onClick={(event) => toggleMenu(event, item.id)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-primary hover:bg-primary/10" aria-label={`Thao tác đơn ${item.code}`} title="Thao tác đơn" aria-haspopup="dialog" aria-expanded={openMenu?.id === item.id}>
                   <MaterialIcon name="more_vert" className="text-lg" />
                 </button>
+              </div>
+
+              <div className="mt-1.5">
+                <OrderCardCopyFields item={item} onCopy={handleCopyField} />
               </div>
 
               <button type="button" onClick={selectionMode ? undefined : () => onSelect(item)} className="mb-2 mt-1.5 block w-full min-w-0 text-left" aria-label={`${itemActionLabel} đơn ${item.code}`}>

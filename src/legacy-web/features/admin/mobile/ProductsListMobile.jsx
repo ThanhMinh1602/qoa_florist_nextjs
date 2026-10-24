@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { formatMoney } from '../../../utils/money'
+import { formatProductStockLabel } from '../../../utils/productColors'
 import { cloudinaryUrl } from '../../../utils/cloudinaryUrl'
 import ProductColorSwatches from '../components/ProductColorSwatches'
 
@@ -209,7 +210,7 @@ function ProductsListMobile({
                     {' · '}
                     <span className="font-semibold text-primary">{formatMoney(product.sellPrice)}</span>
                     {' · '}
-                    <span className={Number(product.stock) < 0 ? 'font-semibold text-red-600' : ''}>Tồn kho: {product.stock ?? 0}</span>
+                    <span className={Number(product.stock) < 0 ? 'font-semibold text-red-600' : ''}>Tồn: {formatProductStockLabel(product)}</span>
                     {!product.active ? ' · Đã ẩn' : ''}
                   </p>
                 </div>

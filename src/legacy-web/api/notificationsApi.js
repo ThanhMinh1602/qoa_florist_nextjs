@@ -105,3 +105,34 @@ export function bulkDeleteCustomRequestsApi(ids) {
   })
 }
 
+export function fetchDeletedOrdersApi(params = {}) {
+  const search = new URLSearchParams()
+  const page = Math.max(1, Number(params.page) || 1)
+  const limit = Math.max(1, Number(params.limit) || 25)
+  search.set('page', String(page))
+  search.set('limit', String(limit))
+  if (params.q?.trim()) search.set('q', params.q.trim())
+  return request(`/custom-requests/trash?${search.toString()}`)
+}
+
+export function restoreDeletedOrdersApi(ids) {
+  return request('/custom-requests/trash/restore', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  })
+}
+
+export function purgeDeletedOrdersApi(ids) {
+  return request('/custom-requests/trash/purge', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  })
+}
+
+export function emptyOrderTrashApi() {
+  return request('/custom-requests/trash/empty', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+}
+

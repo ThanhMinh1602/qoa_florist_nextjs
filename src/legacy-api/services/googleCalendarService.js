@@ -1,6 +1,6 @@
 import { google } from 'googleapis'
 import { GoogleCalendarIntegration } from '../models/GoogleCalendarIntegration.js'
-import { CustomerRequest } from '../models/CustomerRequest.js'
+import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../models/CustomerRequest.js'
 import { parseFlexibleDate } from '../utils/normalizeOrder.js'
 import { logger } from '../utils/logger.js'
 
@@ -382,6 +382,7 @@ function buildOrderReminderOverrides(schedule, notifyTimes) {
 
 function isOpenDeliveryOrder(order) {
   if (!order) return false
+  if (order.deletedAt) return false
   if (order.status === 'cancelled') return false
   if (['delivered', 'returned', 'delivery_failed', 'cancelled'].includes(order.shippingStatus)) return false
   if (order.status === 'done' && order.shippingStatus !== 'redelivery') return false
@@ -407,6 +408,7 @@ async function listOpenOrdersForDate(dateKey) {
   const dmyDash = dmy.replace(/\//g, '-')
 
   const candidates = await CustomerRequest.find({
+    ...ACTIVE_ORDER_FILTER,
     $or: [
       { shipDate: { $gte: dayStart, $lte: dayEnd } },
       { deliveryDate: dateKey },
@@ -553,6 +555,7 @@ export async function resyncUpcomingDayAlarms() {
   to.setDate(to.getDate() + 60)
 
   const orders = await CustomerRequest.find({
+    ...ACTIVE_ORDER_FILTER,
     $or: [
       { shipDate: { $gte: from, $lte: to } },
       {
@@ -799,6 +802,7 @@ export async function backfillOpenOrdersToCalendar({
   const toKey = formatDateKey(to)
 
   const query = {
+    ...ACTIVE_ORDER_FILTER,
     $or: [
       { shipDate: { $gte: from, $lte: to } },
       {

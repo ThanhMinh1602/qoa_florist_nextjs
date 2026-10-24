@@ -13,6 +13,7 @@ import {
 import { useDialog } from '../../../context/DialogContext'
 import { useProducts } from '../../../hooks/swr'
 import { formatMoney } from '../../../utils/money'
+import { formatProductStockLabel } from '../../../utils/productColors'
 import { cloudinaryUrl } from '../../../utils/cloudinaryUrl'
 import { useIsLgUp } from '../../../hooks/useMediaQuery'
 import ProductColorSwatches from '../components/ProductColorSwatches'
@@ -279,7 +280,13 @@ function ProductsPage() {
 
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase()
-    const inventory = lowStockOnly ? products.filter((item) => item.active && Number(item.stock) <= 5) : products
+    const inventory = lowStockOnly
+      ? products.filter((item) => {
+          if (!item.active) return false
+          if (Number(item.stock) <= 5) return true
+          return (item.colors || []).some((color) => Number(color.stock) <= 5)
+        })
+      : products
     if (!keyword) return inventory
     return inventory.filter((item) =>
       [item.code, item.name, item.description, ...(item.categories || []).map((c) => c.name)]
@@ -813,8 +820,8 @@ function ProductsPage() {
                         <td className="whitespace-nowrap px-4 py-3 font-medium text-on-surface">
                           {product.soldCount || 0}
                         </td>
-                        <td className={`whitespace-nowrap px-4 py-3 font-semibold tabular-nums ${Number(product.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`}>
-                          {product.stock ?? 0}
+                        <td className={`max-w-[220px] px-4 py-3 text-xs font-semibold tabular-nums ${Number(product.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`} title={formatProductStockLabel(product)}>
+                          <span className="line-clamp-2 whitespace-normal">{formatProductStockLabel(product)}</span>
                         </td>
                         <td
                           className="whitespace-nowrap px-4 py-3 text-right"
@@ -893,7 +900,7 @@ function ProductsPage() {
                           {formatMoney(product.sellPrice)}
                         </p>
                         <p className={`mt-0.5 text-xs font-medium ${Number(product.stock) < 0 ? 'text-red-600' : 'text-on-surface-variant'}`}>
-                          Tồn kho: {product.stock ?? 0}
+                          Tồn: {formatProductStockLabel(product)}
                         </p>
                         {!product.active ? (
                           <p className="mt-0.5 text-[11px] font-medium text-on-surface-variant">

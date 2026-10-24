@@ -1,9 +1,8 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { CashEntry } from '../models/CashEntry.js'
-import { CustomerRequest } from '../models/CustomerRequest.js'
-import { vietnamDateOnly } from '../../lib/order-ship-date.js'
-import { selectTodayShipOrders } from '../../lib/today-ship-orders.js'
+import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../models/CustomerRequest.js'
+import { buildShipQueue } from '../../lib/today-ship-orders.js'
 import { buildPendingWorkProducts } from '../../lib/pending-work-products.js'
 
 const router = Router()
@@ -57,20 +56,21 @@ router.get('/overview', async (req, res, next) => {
     const yearStart = startOfYear(now)
     const [allOrders, dayOrders, monthOrders, yearOrders, monthCash, pendingOrderCount, pendingOrders] =
       await Promise.all([
-        CustomerRequest.find({}).lean(),
-        CustomerRequest.find({ createdAt: { $gte: dayStart } }).lean(),
-        CustomerRequest.find({ createdAt: { $gte: monthStart } }).lean(),
-        CustomerRequest.find({ createdAt: { $gte: yearStart } }).lean(),
+        CustomerRequest.find(ACTIVE_ORDER_FILTER).lean(),
+        CustomerRequest.find({ createdAt: { $gte: dayStart }, ...ACTIVE_ORDER_FILTER }).lean(),
+        CustomerRequest.find({ createdAt: { $gte: monthStart }, ...ACTIVE_ORDER_FILTER }).lean(),
+        CustomerRequest.find({ createdAt: { $gte: yearStart }, ...ACTIVE_ORDER_FILTER }).lean(),
         CashEntry.find({ date: { $gte: monthStart } }).lean(),
-        CustomerRequest.countDocuments({ status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'returned', 'cancelled'] } }),
-        CustomerRequest.find({ status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'returned', 'cancelled'] } })
+        CustomerRequest.countDocuments({ ...ACTIVE_ORDER_FILTER, status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'returned', 'cancelled'] } }),
+        CustomerRequest.find({ ...ACTIVE_ORDER_FILTER, status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'returned', 'cancelled'] } })
           .sort({ createdAt: -1 })
           .limit(10)
           .lean(),
       ])
 
-    const todayShipDate = vietnamDateOnly(now)
-    const todayShip = selectTodayShipOrders(allOrders, now)
+    const shipQueue = buildShipQueue(allOrders, now)
+    const todayShipDate = shipQueue.todayShipDate
+    const todayShip = shipQueue.today
     const pendingWork = buildPendingWorkProducts(allOrders)
 
     const monthCashTotals = monthCash.reduce(
@@ -138,6 +138,13 @@ router.get('/overview', async (req, res, next) => {
         pendingOrderCount,
         todayShip,
         todayShipDate,
+        tomorrowShipDate: shipQueue.tomorrowShipDate,
+        shipQueue: {
+          today: shipQueue.today,
+          tomorrow: shipQueue.tomorrow,
+          late: shipQueue.late,
+          counts: shipQueue.counts,
+        },
         pendingWork,
         topProducts,
         recentCash: recentCash.map((entry) => ({

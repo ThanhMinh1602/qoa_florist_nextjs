@@ -9,6 +9,7 @@ const CreateOrderPage = lazy(() => import('./features/admin/pages/CreateOrderPag
 const EditOrderPage = lazy(() => import('./features/admin/pages/EditOrderPage'))
 const ImportOrdersPage = lazy(() => import('./features/admin/pages/ImportOrdersPage'))
 const OrderDetailPage = lazy(() => import('./features/admin/pages/OrderDetailPage'))
+const DeletedOrdersPage = lazy(() => import('./features/admin/pages/DeletedOrdersPage'))
 const CreateQrPage = lazy(() => import('./features/admin/pages/CreateQrPage'))
 const DashboardPage = lazy(() => import('./features/admin/pages/DashboardPage'))
 const LoginPage = lazy(() => import('./features/admin/pages/LoginPage'))
@@ -56,6 +57,7 @@ function App() {
           <Route index element={<DashboardPage />} />
           <Route path="orders/new" element={<CreateOrderPage />} />
           <Route path="orders/import" element={<ImportOrdersPage />} />
+          <Route path="orders/trash" element={<DeletedOrdersPage />} />
           <Route path="orders/:orderId" element={<OrderDetailPage />} />
           <Route path="orders/:orderId/edit" element={<EditOrderPage />} />
           <Route path="qr/new" element={<CreateQrPage />} />

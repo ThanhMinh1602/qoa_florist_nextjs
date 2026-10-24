@@ -19,6 +19,7 @@ import {
   toOrderListQuery,
 } from '../../../utils/orderFilters'
 import { downloadVtpOrdersExcel } from '../../../utils/exportVtpOrdersExcel'
+import { downloadProductionOrdersText } from '../../../utils/exportProductionOrdersText'
 import { printTransferStamps } from '../../../utils/printTransferStamps'
 import ManageUnifiedTable, { ManageUnifiedTableHeader, ManageUnifiedTableSkeleton } from '../components/ManageUnifiedTable'
 import ManageUnifiedGrid, { ManageUnifiedGridSkeleton } from '../components/ManageUnifiedGrid'
@@ -215,7 +216,7 @@ function AdminManagePage() {
       if (!busy) toggleSelect(item.id)
       return
     }
-    navigate(`/admin/orders/${item.id}`)
+    window.open(`/admin/orders/${item.id}`, '_blank', 'noopener,noreferrer')
   }
 
   function toggleSelect(id) {
@@ -271,14 +272,14 @@ function AdminManagePage() {
   async function handleDelete(item) {
     if (busy) return
     const ok = await confirm({
-      title: 'Xóa đơn hàng',
-      message: `Xóa hẳn đơn “${item.code} — ${item.primaryName}”?`,
-      confirmLabel: 'Xóa',
+      title: 'Chuyển vào thùng rác',
+      message: `Chuyển đơn “${item.code} — ${item.primaryName}” vào thùng rác? Có thể khôi phục trong 30 ngày.`,
+      confirmLabel: 'Chuyển vào thùng rác',
       variant: 'danger',
     })
     if (!ok) return
 
-    setBusyMessage('Đang xóa...')
+    setBusyMessage('Đang chuyển vào thùng rác...')
     setBusy(true)
     try {
       await deleteCustomRequestApi(item.id)
@@ -298,15 +299,15 @@ function AdminManagePage() {
   async function handleBulkDelete() {
     if (busy || selectedIds.length === 0) return
     const ok = await confirm({
-      title: 'Xóa nhiều đơn',
-      message: `Xóa ${selectedIds.length} đơn đã chọn?`,
-      confirmLabel: `Xóa ${selectedIds.length}`,
+      title: 'Chuyển vào thùng rác',
+      message: `Chuyển ${selectedIds.length} đơn đã chọn vào thùng rác? Có thể khôi phục trong 30 ngày.`,
+      confirmLabel: `Chuyển ${selectedIds.length} đơn`,
       variant: 'danger',
     })
     if (!ok) return
 
     const ids = [...selectedIds]
-    setBusyMessage(`Đang xóa ${ids.length} đơn...`)
+    setBusyMessage(`Đang chuyển ${ids.length} đơn vào thùng rác...`)
     setBusy(true)
     try {
       await bulkDeleteCustomRequestsApi(ids)
@@ -316,7 +317,7 @@ function AdminManagePage() {
     } catch (err) {
       setBusy(false)
       await alert({
-        title: 'Không thể xóa',
+        title: 'Không thể chuyển vào thùng rác',
         message: err.message || 'Thử lại sau.',
         variant: 'error',
       })
@@ -365,6 +366,24 @@ function AdminManagePage() {
     }
   }
 
+  async function handleExportProduction() {
+    if (busy || selectedIds.length === 0) return
+    const selectedOrders = getSelectedOrders()
+    setBusyMessage(`Đang xuất TXT sản phẩm cần làm (${selectedOrders.length} đơn)...`)
+    setBusy(true)
+    try {
+      downloadProductionOrdersText(selectedOrders)
+    } catch (err) {
+      await alert({
+        title: 'Không thể xuất sản phẩm cần làm',
+        message: err.message || 'Thử lại sau.',
+        variant: 'error',
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const selectedCount = selectedIds.length
   const iconBtn =
     'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/40 text-primary hover:bg-surface-container-low'
@@ -398,6 +417,15 @@ function AdminManagePage() {
         >
           <MaterialIcon name="table_view" className="text-sm" />
           Xuất VTP
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleExportProduction()}
+          className="inline-flex items-center gap-0.5 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+        >
+          <MaterialIcon name="description" className="text-sm" />
+          Xuất SP cần làm TXT
         </button>
         <button
           type="button"
@@ -484,6 +512,9 @@ function AdminManagePage() {
             </h2>
             {isLgUp ? (
               <>
+                <Link to="/admin/orders/trash" className={iconBtn} title="Đơn đã xóa">
+                  <MaterialIcon name="delete" className="text-lg" />
+                </Link>
                 <button type="button" onClick={() => setExportOpen(true)} className={iconBtn} title="Xuất Excel">
                   <MaterialIcon name="download" className="text-lg" />
                 </button>
@@ -500,6 +531,9 @@ function AdminManagePage() {
               </>
             ) : (
               <>
+                <Link to="/admin/orders/trash" className={iconBtn} title="Đơn đã xóa" aria-label="Đơn đã xóa">
+                  <MaterialIcon name="delete" className="text-lg" />
+                </Link>
                 <Link to="/admin/orders/import" className={iconBtn} title="Import">
                   <MaterialIcon name="upload_file" className="text-lg" />
                 </Link>

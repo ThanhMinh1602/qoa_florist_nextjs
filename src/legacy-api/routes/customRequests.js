@@ -6,8 +6,15 @@ import { requireAuth } from '../middleware/requireAuth.js'
 import { Card } from '../models/Card.js'
 import { Accessory } from '../models/Accessory.js'
 import { CashEntry } from '../models/CashEntry.js'
-import { CustomerRequest } from '../models/CustomerRequest.js'
-import { Notification } from '../models/Notification.js'
+import {
+  ACTIVE_ORDER_FILTER,
+  CustomerRequest,
+  DELETED_ORDER_FILTER,
+  ORDER_TRASH_RETENTION_DAYS,
+  orderTrashCutoffDate,
+  orderTrashExpiresAt,
+} from '../models/CustomerRequest.js'
+import { ACTIVE_NOTIFICATION_FILTER, Notification } from '../models/Notification.js'
 import { Product } from '../models/Product.js'
 import {
   queueOrderCalendarRemove,
@@ -564,7 +571,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
               paymentStatus: resolvedPaymentStatus,
               paymentNote: String(body.paymentNote || '').trim(),
               shippingTrackingCode: String(body.shippingTrackingCode || '').trim(),
-              shippingProvider: String(body.shippingProvider || '').trim(),
+              shippingProvider: String(body.shippingProvider || 'viettel_post').trim() || 'viettel_post',
               shippingStatus: resolvedShippingStatus,
               monthEndChecked:
                 body.monthEndChecked === true || body.monthEndChecked === 'true',
@@ -635,12 +642,42 @@ function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+function normalizeIdList(raw) {
+  return [
+    ...new Set(
+      (Array.isArray(raw) ? raw : [])
+        .map((id) => String(id || '').trim())
+        .filter(Boolean),
+    ),
+  ]
+}
+
+async function purgeExpiredDeletedOrders() {
+  const cutoff = orderTrashCutoffDate()
+  const result = await CustomerRequest.deleteMany({
+    deletedAt: { $ne: null, $lte: cutoff },
+  })
+  return result.deletedCount || 0
+}
+
+function withTrashMeta(order) {
+  const serialized = serializeOrder(order)
+  const expiresAt = orderTrashExpiresAt(order.deletedAt)
+  const msLeft = expiresAt ? expiresAt.getTime() - Date.now() : 0
+  const daysLeft = expiresAt ? Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000))) : 0
+  return {
+    ...serialized,
+    trashExpiresAt: expiresAt?.toISOString?.() ?? null,
+    trashDaysLeft: daysLeft,
+  }
+}
+
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const { status, shippingStatus, paymentStatus, from, to, q, dateField, duplicates } = req.query
     const page = Math.max(1, Number(req.query.page) || 1)
     const limit = Math.min(2000, Math.max(1, Number(req.query.limit) || 25))
-    const filter = {}
+    const filter = { ...ACTIVE_ORDER_FILTER }
 
     if (status) {
       // Legacy `reviewed` maps to arranging on admin UI
@@ -678,7 +715,7 @@ router.get('/', requireAuth, async (req, res, next) => {
 
     if (duplicates === '1') {
       const groups = await CustomerRequest.aggregate([
-        { $match: { customerPhone: /\d/, shipDate: { $ne: null } } },
+        { $match: { ...ACTIVE_ORDER_FILTER, customerPhone: /\d/, shipDate: { $ne: null } } },
         { $group: {
           _id: { phone: '$customerPhone', shipDate: '$shipDate', products: '$items.productName', quantities: '$items.quantity', subtotal: '$subtotal' },
           ids: { $push: '$id' },
@@ -717,9 +754,139 @@ router.get('/', requireAuth, async (req, res, next) => {
   }
 })
 
+router.get('/trash', requireAuth, async (req, res, next) => {
+  try {
+    const purgedCount = await purgeExpiredDeletedOrders()
+    const page = Math.max(1, Number(req.query.page) || 1)
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 25))
+    const filter = { ...DELETED_ORDER_FILTER }
+    const q = String(req.query.q || '').trim()
+
+    if (q) {
+      const keyword = escapeRegex(q)
+      filter.$or = [
+        { invoiceCode: new RegExp(keyword, 'i') },
+        { customerName: new RegExp(keyword, 'i') },
+        { customerPhone: new RegExp(keyword, 'i') },
+        { deliveryRecipientName: new RegExp(keyword, 'i') },
+        { deliveryPhone: new RegExp(keyword, 'i') },
+        { deliveryAddress: new RegExp(keyword, 'i') },
+        { shippingTrackingCode: new RegExp(keyword, 'i') },
+        { 'items.productName': new RegExp(keyword, 'i') },
+      ]
+    }
+
+    const [total, rows] = await Promise.all([
+      CustomerRequest.countDocuments(filter),
+      CustomerRequest.find(filter)
+        .sort({ deletedAt: -1, createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+    ])
+
+    const totalPages = Math.max(1, Math.ceil(total / limit))
+    res.json({
+      success: true,
+      data: rows.map(withTrashMeta),
+      pagination: {
+        page,
+        limit,
+        total,
+        hasMore: page * limit < total,
+        totalPages,
+      },
+      meta: {
+        retentionDays: ORDER_TRASH_RETENTION_DAYS,
+        purgedCount,
+      },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.post('/trash/restore', requireAuth, async (req, res, next) => {
+  try {
+    const ids = normalizeIdList(req.body?.ids)
+    if (!ids.length) {
+      return res.status(400).json({ success: false, message: 'Chưa chọn đơn để khôi phục.' })
+    }
+
+    const toRestore = await CustomerRequest.find({ id: { $in: ids }, ...DELETED_ORDER_FILTER })
+    if (!toRestore.length) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đơn đã xóa.' })
+    }
+
+    const restoredIds = toRestore.map((order) => order.id)
+    await CustomerRequest.updateMany(
+      { id: { $in: restoredIds }, ...DELETED_ORDER_FILTER },
+      { $set: { deletedAt: null } },
+    )
+
+    toRestore.forEach((order) => {
+      order.deletedAt = null
+      queueOrderCalendarSync(order)
+    })
+
+    res.json({
+      success: true,
+      message: `Đã khôi phục ${restoredIds.length} đơn hàng.`,
+      data: { restoredCount: restoredIds.length, ids: restoredIds },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.post('/trash/purge', requireAuth, async (req, res, next) => {
+  try {
+    const ids = normalizeIdList(req.body?.ids)
+    if (!ids.length) {
+      return res.status(400).json({ success: false, message: 'Chưa chọn đơn để xóa vĩnh viễn.' })
+    }
+
+    const toPurge = await CustomerRequest.find({ id: { $in: ids }, ...DELETED_ORDER_FILTER }).lean()
+    if (!toPurge.length) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đơn đã xóa.' })
+    }
+
+    const purgeIds = toPurge.map((order) => order.id)
+    const result = await CustomerRequest.deleteMany({ id: { $in: purgeIds }, ...DELETED_ORDER_FILTER })
+    toPurge.forEach((order) => queueOrderCalendarRemove(order))
+
+    res.json({
+      success: true,
+      message: `Đã xóa vĩnh viễn ${result.deletedCount || 0} đơn hàng.`,
+      data: { deletedCount: result.deletedCount || 0, ids: purgeIds },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.post('/trash/empty', requireAuth, async (req, res, next) => {
+  try {
+    const toPurge = await CustomerRequest.find(DELETED_ORDER_FILTER).lean()
+    const result = await CustomerRequest.deleteMany(DELETED_ORDER_FILTER)
+    toPurge.forEach((order) => queueOrderCalendarRemove(order))
+    res.json({
+      success: true,
+      message: `Đã dọn hết thùng rác (${result.deletedCount || 0} đơn).`,
+      data: { deletedCount: result.deletedCount || 0 },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
 router.get('/:id', requireAuth, async (req, res, next) => {
   try {
-    const request = await CustomerRequest.findOne({ id: req.params.id }).lean()
+    const includeDeleted = req.query.includeDeleted === '1'
+    const request = await CustomerRequest.findOne({
+      id: req.params.id,
+      ...(includeDeleted ? {} : ACTIVE_ORDER_FILTER),
+    }).lean()
 
     if (!request) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy yêu cầu.' })
@@ -727,7 +894,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 
     res.json({
       success: true,
-      data: serializeOrder(request),
+      data: request.deletedAt ? withTrashMeta(request) : serializeOrder(request),
     })
   } catch (error) {
     next(error)
@@ -736,7 +903,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 
 router.patch('/:id', requireAuth, async (req, res, next) => {
   try {
-    const existing = await CustomerRequest.findOne({ id: req.params.id })
+    const existing = await CustomerRequest.findOne({ id: req.params.id, ...ACTIVE_ORDER_FILTER })
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy yêu cầu.' })
     }
@@ -963,16 +1130,27 @@ router.post('/bulk-delete', requireAuth, async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Chưa chọn đơn để xóa.' })
     }
 
-    const toDelete = await CustomerRequest.find({ id: { $in: ids } }).lean()
+    const toDelete = await CustomerRequest.find({ id: { $in: ids }, ...ACTIVE_ORDER_FILTER }).lean()
+    const activeIds = toDelete.map((order) => order.id)
+    const deletedAt = new Date()
+    const result = activeIds.length
+      ? await CustomerRequest.updateMany(
+          { id: { $in: activeIds }, ...ACTIVE_ORDER_FILTER },
+          { $set: { deletedAt } },
+        )
+      : { modifiedCount: 0 }
     toDelete.forEach((order) => queueOrderCalendarRemove(order))
-
-    const result = await CustomerRequest.deleteMany({ id: { $in: ids } })
-    await Notification.deleteMany({ referenceId: { $in: ids } }).catch(() => null)
+    if (activeIds.length) {
+      await Notification.updateMany(
+        { referenceId: { $in: activeIds }, ...ACTIVE_NOTIFICATION_FILTER },
+        { $set: { deletedAt, read: true } },
+      ).catch(() => null)
+    }
 
     res.json({
       success: true,
-      message: `Đã xóa ${result.deletedCount || 0} đơn hàng.`,
-      data: { deletedCount: result.deletedCount || 0 },
+      message: `Đã chuyển ${result.modifiedCount || 0} đơn vào thùng rác.`,
+      data: { deletedCount: result.modifiedCount || 0 },
     })
   } catch (error) {
     next(error)
@@ -981,17 +1159,24 @@ router.post('/bulk-delete', requireAuth, async (req, res, next) => {
 
 router.delete('/:id', requireAuth, async (req, res, next) => {
   try {
-    const existing = await CustomerRequest.findOneAndDelete({ id: req.params.id })
+    const deletedAt = new Date()
+    const existing = await CustomerRequest.findOneAndUpdate(
+      { id: req.params.id, ...ACTIVE_ORDER_FILTER },
+      { $set: { deletedAt } },
+    )
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' })
     }
 
     queueOrderCalendarRemove(existing)
-    await Notification.deleteMany({ referenceId: existing.id }).catch(() => null)
+    await Notification.updateMany(
+      { referenceId: existing.id, ...ACTIVE_NOTIFICATION_FILTER },
+      { $set: { deletedAt, read: true } },
+    ).catch(() => null)
 
     res.json({
       success: true,
-      message: `Đã xóa đơn ${existing.invoiceCode}.`,
+      message: `Đã chuyển đơn ${existing.invoiceCode} vào thùng rác.`,
       data: { id: existing.id },
     })
   } catch (error) {

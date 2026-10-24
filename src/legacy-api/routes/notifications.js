@@ -1,13 +1,13 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
-import { Notification } from '../models/Notification.js'
+import { ACTIVE_NOTIFICATION_FILTER, Notification } from '../models/Notification.js'
 
 const router = Router()
 
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const limit = Math.min(Number(req.query.limit) || 20, 50)
-    const notifications = await Notification.find().sort({ createdAt: -1 }).limit(limit).lean()
+    const notifications = await Notification.find(ACTIVE_NOTIFICATION_FILTER).sort({ createdAt: -1 }).limit(limit).lean()
     res.json({ success: true, data: notifications })
   } catch (error) {
     next(error)
@@ -16,7 +16,7 @@ router.get('/', requireAuth, async (req, res, next) => {
 
 router.get('/unread-count', requireAuth, async (req, res, next) => {
   try {
-    const count = await Notification.countDocuments({ read: false })
+    const count = await Notification.countDocuments({ read: false, ...ACTIVE_NOTIFICATION_FILTER })
     res.json({ success: true, data: { count } })
   } catch (error) {
     next(error)
@@ -25,7 +25,7 @@ router.get('/unread-count', requireAuth, async (req, res, next) => {
 
 router.patch('/read-all', requireAuth, async (req, res, next) => {
   try {
-    await Notification.updateMany({ read: false }, { read: true })
+    await Notification.updateMany({ read: false, ...ACTIVE_NOTIFICATION_FILTER }, { read: true })
     res.json({ success: true, message: 'Đã đánh dấu tất cả là đã đọc.' })
   } catch (error) {
     next(error)
@@ -35,7 +35,7 @@ router.patch('/read-all', requireAuth, async (req, res, next) => {
 router.patch('/:id/read', requireAuth, async (req, res, next) => {
   try {
     const notification = await Notification.findOneAndUpdate(
-      { id: req.params.id },
+      { id: req.params.id, ...ACTIVE_NOTIFICATION_FILTER },
       { read: true },
       { new: true },
     ).lean()

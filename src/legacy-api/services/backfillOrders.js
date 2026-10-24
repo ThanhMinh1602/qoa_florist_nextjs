@@ -1,4 +1,4 @@
-import { CustomerRequest } from '../models/CustomerRequest.js'
+import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../models/CustomerRequest.js'
 import { fallbackInvoiceCode, parseFlexibleDate } from '../utils/normalizeOrder.js'
 import { logger } from '../utils/logger.js'
 
@@ -18,6 +18,7 @@ async function uniqueLegacyInvoiceCode(id) {
 /** Bổ sung field mới cho đơn cũ, không đụng đơn đã có dữ liệu. */
 export async function backfillLegacyOrders() {
   const filter = {
+    ...ACTIVE_ORDER_FILTER,
     $or: [
       { invoiceCode: { $exists: false } },
       { invoiceCode: null },
@@ -56,7 +57,7 @@ export async function backfillLegacyOrders() {
       if (parsed) $set.shipDate = parsed
     }
     if (Object.keys($set).length === 0) continue
-    await CustomerRequest.updateOne({ id: doc.id }, { $set })
+    await CustomerRequest.updateOne({ id: doc.id, ...ACTIVE_ORDER_FILTER }, { $set })
     updated += 1
   }
 

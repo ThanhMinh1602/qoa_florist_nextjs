@@ -14,7 +14,166 @@ import { filterPendingWorkProducts } from '../../../../lib/pending-work-products
 const EMPTY_PENDING_WORK = { totalQuantity: 0, boxQuantity: 0, orderCount: 0, byDate: [] }
 const EMPTY_WORK_FILTERS = { from: '', to: '', kind: 'all', q: '' }
 
-function PendingWorkSection({ pendingWork, todayIso }) {
+/** Gom theo tên + màu (bỏ ghi chú) để hiện tóm tắt trên danh sách card. */
+function summarizeProductsByTypeColor(products = []) {
+  const map = new Map()
+  for (const product of products) {
+    const name = String(product.productName || 'Sản phẩm').trim() || 'Sản phẩm'
+    const color = String(product.color || '').trim()
+    const key = `${name}||${color}`
+    const prev = map.get(key) || { productName: name, color, quantity: 0 }
+    prev.quantity += Math.max(0, Number(product.quantity) || 0)
+    map.set(key, prev)
+  }
+  return [...map.values()].sort(
+    (left, right) => right.quantity - left.quantity
+      || left.productName.localeCompare(right.productName, 'vi')
+      || left.color.localeCompare(right.color, 'vi'),
+  )
+}
+const EMPTY_SHIP_QUEUE = {
+  today: [],
+  tomorrow: [],
+  late: [],
+  counts: { today: 0, tomorrow: 0, late: 0 },
+}
+
+const SHIP_FILTERS = [
+  { id: 'today', label: 'Hôm nay' },
+  { id: 'tomorrow', label: 'Ngày mai' },
+  { id: 'late', label: 'Trễ' },
+]
+
+function ShipQueueSection({ shipQueue, todayIso, tomorrowIso }) {
+  const [filter, setFilter] = useState('today')
+  const orders = shipQueue?.[filter] || []
+  const counts = shipQueue?.counts || EMPTY_SHIP_QUEUE.counts
+  const dateLabel = filter === 'tomorrow'
+    ? isoToDmY(tomorrowIso)
+    : filter === 'late'
+      ? 'Quá hạn ngày ship'
+      : isoToDmY(todayIso)
+  const emptyLabel = filter === 'tomorrow'
+    ? 'Ngày mai không có đơn cần giao.'
+    : filter === 'late'
+      ? 'Không có đơn trễ ngày ship.'
+      : 'Hôm nay không có đơn cần giao.'
+
+  return (
+    <motion.section className="glass-card min-w-0 overflow-hidden lg:sticky lg:top-4" initial="hidden" animate="show" variants={fadeUp}>
+      <div className="bg-primary px-4 py-3 text-on-primary">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display min-w-0 text-base leading-tight lg:text-lg">Đơn cần giao</h3>
+          <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-on-primary/20 px-1.5 text-xs font-bold">
+            {orders.length}
+          </span>
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+          <span className="text-on-primary/85">{dateLabel}</span>
+          <Link to="/admin/manage" className="font-semibold text-on-primary underline underline-offset-4 hover:text-on-primary/75">
+            Xem tất cả →
+          </Link>
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {SHIP_FILTERS.map((item) => {
+            const active = filter === item.id
+            const count = counts[item.id] || 0
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-on-primary text-primary'
+                    : 'bg-on-primary/15 text-on-primary hover:bg-on-primary/25'
+                }`}
+              >
+                {item.label}
+                <span className={`ml-1 tabular-nums ${active ? 'text-primary/70' : 'text-on-primary/75'}`}>
+                  {count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {orders.length ? (
+        <ul className="max-h-[32rem] divide-y divide-outline-variant/30 overflow-y-auto">
+          {orders.map((order) => {
+            const status = SHIPPING_STATUS_META[order.shippingStatus] ?? SHIPPING_STATUS_META.pending
+            const items = Array.isArray(order.items) ? order.items : []
+            const productNotes = items
+              .map((item) => {
+                const note = String(item.note || '').trim()
+                if (!note) return ''
+                return `${item.productName || 'SP'}: ${note}`
+              })
+              .filter(Boolean)
+            const orderNote = String(order.note || '').trim()
+            const deliveryNote = String(order.deliveryNote || '').trim()
+            return (
+              <li key={order.id} className="min-w-0">
+                <Link
+                  to={`/admin/orders/${order.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block px-4 py-2.5 transition hover:bg-primary/5 focus-visible:bg-primary/5"
+                >
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <span className="min-w-0 truncate font-mono text-xs font-bold text-secondary">#{getInvoiceCode(order)}</span>
+                    <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${status.className}`}>{status.label}</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-sm font-bold text-primary">{order.customerName || 'Khách hàng'}</p>
+                  {items.length ? (
+                    <ul className="mt-1 space-y-0.5">
+                      {items.map((item, index) => (
+                        <li
+                          key={`${order.id}-${item.productId || item.productName}-${index}`}
+                          className="truncate text-xs font-medium text-on-surface"
+                        >
+                          <span>{item.productName || 'Sản phẩm'}</span>
+                          <span className="text-on-surface-variant">
+                            {' '}×{item.quantity || 1}
+                            {item.color ? ` · ${item.color}` : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="truncate text-xs font-medium text-on-surface">Chưa có sản phẩm</p>
+                  )}
+                  {order.deliveryAddress ? (
+                    <p className="mt-1 truncate text-[11px] text-on-surface-variant">{order.deliveryAddress}</p>
+                  ) : null}
+                  {orderNote ? (
+                    <p className="mt-1 line-clamp-2 text-[11px] text-secondary" title={orderNote}>
+                      Ghi chú: {orderNote}
+                    </p>
+                  ) : null}
+                  {deliveryNote ? (
+                    <p className="mt-0.5 line-clamp-2 text-[11px] text-on-surface-variant" title={deliveryNote}>
+                      Giao hàng: {deliveryNote}
+                    </p>
+                  ) : null}
+                  {productNotes.length ? (
+                    <p className="mt-0.5 line-clamp-2 text-[11px] text-outline" title={productNotes.join('; ')}>
+                      SP: {productNotes.join('; ')}
+                    </p>
+                  ) : null}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="px-4 py-6 text-center text-sm font-medium text-primary">{emptyLabel}</p>
+      )}
+    </motion.section>
+  )
+}
+
+function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
   const [filters, setFilters] = useState(EMPTY_WORK_FILTERS)
   const filtered = useMemo(() => filterPendingWorkProducts(pendingWork, filters), [pendingWork, filters])
   const hasFilters = Boolean(filters.from || filters.to || filters.kind !== 'all' || filters.q.trim())
@@ -28,8 +187,12 @@ function PendingWorkSection({ pendingWork, todayIso }) {
       patch({ from: todayIso, to: todayIso })
       return
     }
-    if (preset === 'upcoming' && todayIso) {
-      patch({ from: todayIso, to: '' })
+    if (preset === 'tomorrow' && tomorrowIso) {
+      patch({ from: tomorrowIso, to: tomorrowIso })
+      return
+    }
+    if (preset === 'upcoming' && tomorrowIso) {
+      patch({ from: tomorrowIso, to: '' })
       return
     }
     patch({ from: '', to: '' })
@@ -67,14 +230,17 @@ function PendingWorkSection({ pendingWork, todayIso }) {
           {[
             { id: 'all', label: 'Tất cả ngày' },
             { id: 'today', label: 'Hôm nay' },
-            { id: 'upcoming', label: 'Từ hôm nay' },
+            { id: 'tomorrow', label: 'Ngày mai' },
+            { id: 'upcoming', label: 'Từ ngày mai' },
           ].map((preset) => {
             const active =
               preset.id === 'all'
                 ? !filters.from && !filters.to
                 : preset.id === 'today'
                   ? filters.from === todayIso && filters.to === todayIso
-                  : filters.from === todayIso && !filters.to
+                  : preset.id === 'tomorrow'
+                    ? filters.from === tomorrowIso && filters.to === tomorrowIso
+                    : filters.from === tomorrowIso && !filters.to
             return (
               <button
                 key={preset.id}
@@ -147,10 +313,12 @@ function PendingWorkSection({ pendingWork, todayIso }) {
       </div>
 
       {filtered.byDate.length ? (
-        <ul className="max-h-[22rem] divide-y divide-outline-variant/25 overflow-y-auto">
-          {filtered.byDate.map((day) => (
-            <li key={day.date || 'no-date'} className="px-4 py-3 lg:px-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="max-h-[28rem] space-y-4 overflow-y-auto px-4 py-3 lg:px-5">
+          {filtered.byDate.map((day) => {
+            const typeSummary = summarizeProductsByTypeColor(day.products)
+            return (
+            <section key={day.date || 'no-date'}>
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-semibold text-on-surface">
                   {day.date ? isoToDmY(day.date) : 'Chưa có ngày ship/giao'}
                 </p>
@@ -159,29 +327,88 @@ function PendingWorkSection({ pendingWork, todayIso }) {
                   {day.boxQuantity > 0 ? ` · ${day.boxQuantity} hộp` : ''}
                 </p>
               </div>
-              <ul className="mt-2 space-y-1.5">
+
+              {typeSummary.length ? (
+                <div className="mb-2.5 rounded-lg border border-outline-variant/25 bg-surface-container-low/60 px-3 py-2">
+                  <p className="text-[11px] font-semibold text-on-surface">
+                    Cần {typeSummary.length} loại sản phẩm
+                  </p>
+                  <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                    {typeSummary.map((item) => (
+                      <li
+                        key={`${item.productName}||${item.color}`}
+                        className="text-[11px] text-on-surface-variant"
+                      >
+                        <span className="font-medium text-on-surface">{item.productName}</span>
+                        {item.color ? (
+                          <span className="text-outline"> · {item.color}</span>
+                        ) : null}
+                        <span className="ml-1 font-bold tabular-nums text-primary">×{item.quantity}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                 {day.products.map((product) => (
-                  <li
-                    key={`${day.date}-${product.productId || product.productName}`}
-                    className="flex min-w-0 items-center justify-between gap-2 text-sm"
+                  <article
+                    key={`${day.date}-${product.productId || product.productName}-${product.color || ''}-${product.note || ''}`}
+                    className="flex min-h-[7rem] min-w-0 flex-col rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-3 shadow-sm"
                   >
-                    <span className="min-w-0 truncate text-on-surface">
-                      {product.productName}
-                      {product.isBox ? (
-                        <span className="ml-1.5 rounded bg-primary/10 px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                          hộp
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="shrink-0 font-semibold tabular-nums text-primary">
-                      ×{product.quantity}
-                    </span>
-                  </li>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="line-clamp-2 text-sm font-semibold text-on-surface">
+                          {product.productName}
+                        </p>
+                        {product.isBox ? (
+                          <span className="mt-1 inline-block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                            hộp
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className="shrink-0 rounded-lg bg-primary/10 px-2 py-1 text-sm font-bold tabular-nums text-primary">
+                        ×{product.quantity}
+                      </span>
+                    </div>
+                    {product.color ? (
+                      <p className="mt-2 truncate text-[11px] text-on-surface-variant">
+                        Màu: <span className="font-medium text-on-surface">{product.color}</span>
+                      </p>
+                    ) : null}
+                    {product.note ? (
+                      <p className="mt-auto pt-2 line-clamp-3 text-[11px] text-secondary" title={product.note}>
+                        Ghi chú: {product.note}
+                      </p>
+                    ) : null}
+                  </article>
                 ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+              </div>
+
+              {day.addOns?.length ? (
+                <div className="mt-3">
+                  <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-outline">
+                    Phụ kiện thêm
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                    {day.addOns.map((addOn) => (
+                      <article
+                        key={`${day.date}-addon-${addOn.name}`}
+                        className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-dashed border-outline-variant/40 bg-surface-container-low/50 px-3 py-2"
+                      >
+                        <span className="min-w-0 truncate text-xs font-medium text-on-surface">{addOn.name}</span>
+                        <span className="shrink-0 text-xs font-bold tabular-nums text-secondary">
+                          ×{addOn.quantity}
+                        </span>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+            )
+          })}
+        </div>
       ) : (
         <p className="px-4 py-8 text-center text-sm text-outline lg:px-5">
           {hasFilters ? 'Không có sản phẩm khớp bộ lọc.' : 'Không còn sản phẩm cần làm.'}
@@ -219,8 +446,16 @@ function KpiCard({ icon, label, value, hint, accent = 'primary' }) {
 function DashboardPage() {
   const { data, isLoading, error } = useStatsOverview({ refreshInterval: 5 * 60_000 })
   const errorMessage = error?.message || ''
-  const todayShip = data?.todayShip || []
   const pendingWork = data?.pendingWork || EMPTY_PENDING_WORK
+  const shipQueue = data?.shipQueue || {
+    ...EMPTY_SHIP_QUEUE,
+    today: data?.todayShip || [],
+    counts: {
+      today: data?.todayShip?.length || 0,
+      tomorrow: 0,
+      late: 0,
+    },
+  }
 
   const maxRevenue = Math.max(...(data?.chartMonths?.map((m) => m.revenue) || [1]), 1)
 
@@ -259,41 +494,17 @@ function DashboardPage() {
         ) : (
           <>
             <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-start lg:gap-6">
-              <PendingWorkSection pendingWork={pendingWork} todayIso={data.todayShipDate} />
+              <PendingWorkSection
+                pendingWork={pendingWork}
+                todayIso={data.todayShipDate}
+                tomorrowIso={data.tomorrowShipDate}
+              />
 
-              <motion.section className="glass-card min-w-0 overflow-hidden lg:sticky lg:top-4" initial="hidden" animate="show" variants={fadeUp}>
-                <div className="bg-primary px-4 py-3 text-on-primary">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display min-w-0 text-base leading-tight lg:text-lg">Đơn cần giao hôm nay</h3>
-                    <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-on-primary/20 px-1.5 text-xs font-bold">{todayShip.length}</span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-                    <span className="text-on-primary/85">{isoToDmY(data.todayShipDate)}</span>
-                    <Link to="/admin/manage" className="font-semibold text-on-primary underline underline-offset-4 hover:text-on-primary/75">Xem tất cả →</Link>
-                  </div>
-                </div>
-                {todayShip.length ? (
-                  <ul className="max-h-[32rem] divide-y divide-outline-variant/30 overflow-y-auto">
-                    {todayShip.map((order) => {
-                      const status = SHIPPING_STATUS_META[order.shippingStatus] ?? SHIPPING_STATUS_META.pending
-                      const products = (order.items || []).map((item) => `${item.productName} ×${item.quantity || 1}`).join(', ')
-                      return (
-                        <li key={order.id} className="min-w-0">
-                          <Link to={`/admin/orders/${order.id}`} className="block px-4 py-2.5 transition hover:bg-primary/5 focus-visible:bg-primary/5">
-                            <div className="flex min-w-0 items-center justify-between gap-2">
-                              <span className="min-w-0 truncate font-mono text-xs font-bold text-secondary">#{getInvoiceCode(order)}</span>
-                              <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${status.className}`}>{status.label}</span>
-                            </div>
-                            <p className="mt-0.5 truncate text-sm font-bold text-primary">{order.customerName || 'Khách hàng'}</p>
-                            <p className="truncate text-xs font-medium text-on-surface">{products || 'Chưa có sản phẩm'}</p>
-                            {order.deliveryAddress ? <p className="truncate text-[11px] text-on-surface-variant">{order.deliveryAddress}</p> : null}
-                          </Link>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                ) : <p className="px-4 py-6 text-center text-sm font-medium text-primary">Hôm nay không có đơn cần giao.</p>}
-              </motion.section>
+              <ShipQueueSection
+                shipQueue={shipQueue}
+                todayIso={data.todayShipDate}
+                tomorrowIso={data.tomorrowShipDate}
+              />
             </div>
 
             <motion.section

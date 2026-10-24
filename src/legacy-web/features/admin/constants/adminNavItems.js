@@ -56,6 +56,11 @@ export const ADMIN_SIDEBAR_SECTIONS = [
         icon: 'receipt_long',
       },
       {
+        to: '/admin/orders/trash',
+        label: 'Đơn đã xóa',
+        icon: 'delete',
+      },
+      {
         to: '/admin/calendar',
         label: 'Lịch giao hàng',
         icon: 'calendar_month',
@@ -144,7 +149,7 @@ export const ADMIN_MOBILE_TABS = [
     icon: 'storefront',
     to: '/admin/manage',
     defaultTo: '/admin/manage',
-    matchPrefixes: ['/admin/manage', '/admin/orders', '/admin/calendar'],
+    matchPrefixes: ['/admin/manage', '/admin/orders', '/admin/calendar', '/admin/orders/trash'],
   },
   {
     id: 'catalog',

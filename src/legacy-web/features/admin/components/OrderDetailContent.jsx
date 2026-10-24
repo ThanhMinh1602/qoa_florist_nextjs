@@ -5,7 +5,7 @@ import { SHIPPING_PROVIDERS, SHIPPING_STATUS_META } from '../../../constants/cus
 import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
 import { fetchProductsApi } from '../../../api/productsApi'
 import { updateCustomRequestApi, recordOrderPaymentApi } from '../../../api/notificationsApi'
-import { toIsoDateInput, formatViDate } from '../../../utils/dateFormat'
+import { toIsoDateInput, formatViDate, deliveryTimeSlotOnSave } from '../../../utils/dateFormat'
 import { formatMoney, normalizeOrderItems, toDateInputValue } from '../../../utils/money'
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { editableAddOnItems, normalizeAddOnItems, sumAddOnItems } from '../../../../lib/order-add-ons'
@@ -192,7 +192,6 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   }
 
   function changeScheduleDate(field, value) {
-    if (shipDate === suggestOrderShipDate(orderDate, neededDate)) setShipDate('')
     if (field === 'orderDate') setOrderDate(value)
     else setNeededDate(value)
   }
@@ -232,7 +231,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
         orderDate: orderDate || null,
         shipDate: effectiveShipDate || null,
         deliveryDate: neededDate || '',
-        deliveryTimeSlot: effectiveShipDate || request.deliveryTimeSlot || '',
+        deliveryTimeSlot: deliveryTimeSlotOnSave(request.deliveryTimeSlot, effectiveShipDate),
         shippingProvider,
         shippingTrackingCode: normalizeTrackingCode(trackingCode),
         monthEndChecked,

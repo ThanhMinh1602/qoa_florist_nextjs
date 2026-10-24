@@ -7,6 +7,7 @@ import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import {
   DEFAULT_DELIVERY_STEP,
+  DEFAULT_SHIPPING_PROVIDER,
   EMPTY_ORDER_MONEY,
 } from '../../../constants/customRequestDefaults'
 import { useIsLgUp } from '../../../hooks/useMediaQuery'
@@ -29,7 +30,11 @@ import CreateOrderMobileView from '../mobile/CreateOrderMobileView'
 
 function CreateOrderPage() {
   const { confirm } = useDialog()
-  const [deliveryData, setDeliveryData] = useState(DEFAULT_DELIVERY_STEP)
+  const [deliveryData, setDeliveryData] = useState(() => ({
+    ...DEFAULT_DELIVERY_STEP,
+    orderDate: DEFAULT_DELIVERY_STEP.orderDate || '',
+    shippingProvider: DEFAULT_SHIPPING_PROVIDER,
+  }))
   const [products, setProducts] = useState([])
   const [items, setItems] = useState([])
   const [money, setMoney] = useState(EMPTY_ORDER_MONEY)
@@ -115,7 +120,7 @@ function CreateOrderPage() {
         note: deliveryData.note || '',
         orderDate: deliveryData.orderDate || undefined,
         shipDate: effectiveShipDate || undefined,
-        shippingProvider: deliveryData.shippingProvider || '',
+        shippingProvider: deliveryData.shippingProvider || DEFAULT_SHIPPING_PROVIDER,
         shippingTrackingCode: normalizeTrackingCode(deliveryData.shippingTrackingCode),
         items,
         addOnItems,
@@ -155,7 +160,10 @@ function CreateOrderPage() {
   }
 
   function handleCreateAnother() {
-    setDeliveryData({ ...DEFAULT_DELIVERY_STEP })
+    setDeliveryData({
+      ...DEFAULT_DELIVERY_STEP,
+      shippingProvider: DEFAULT_SHIPPING_PROVIDER,
+    })
     setItems([])
     setMoney({ ...EMPTY_ORDER_MONEY })
     setSavedRequest(null)

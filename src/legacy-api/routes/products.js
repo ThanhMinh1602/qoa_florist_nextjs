@@ -124,7 +124,16 @@ function flattenColorImages(colors = []) {
   return images
 }
 
-function colorsFromLegacyImages(images = []) {
+function normalizeColorStock(value, fallback = 0) {
+  const number = Number(value)
+  return Number.isFinite(number) ? Math.trunc(number) : fallback
+}
+
+function sumColorStocks(colors = []) {
+  return (colors || []).reduce((sum, color) => sum + normalizeColorStock(color?.stock, 0), 0)
+}
+
+function colorsFromLegacyImages(images = [], productStock = 0) {
   if (!images.length) return []
   const colors = []
   for (let index = 0; index < images.length; index += MAX_IMAGES_PER_COLOR) {
@@ -133,6 +142,7 @@ function colorsFromLegacyImages(images = []) {
       id: randomUUID(),
       name: colors.length === 0 ? 'Mặc định' : `Màu ${colors.length + 1}`,
       hex: '#C4A484',
+      stock: colors.length === 0 ? normalizeColorStock(productStock, 0) : 0,
       images: chunk.map((image, imageIndex) => ({
         ...image,
         isMain: imageIndex === 0,
@@ -142,13 +152,30 @@ function colorsFromLegacyImages(images = []) {
   return colors
 }
 
-function normalizeColors(colors, fallbackImages = []) {
+function withMigratedColorStocks(colors, productStock = 0) {
+  const list = Array.isArray(colors) ? colors : []
+  if (!list.length) return list
+  const anyExplicit = list.some((color) => color.stock !== undefined && color.stock !== null && color.stock !== '')
+  if (anyExplicit) {
+    return list.map((color) => ({
+      ...color,
+      stock: normalizeColorStock(color.stock, 0),
+    }))
+  }
+  const legacyStock = normalizeColorStock(productStock, 0)
+  return list.map((color, index) => ({
+    ...color,
+    stock: index === 0 ? legacyStock : 0,
+  }))
+}
+
+function normalizeColors(colors, fallbackImages = [], productStock = 0) {
   let source = Array.isArray(colors) ? colors : []
   if (source.length === 0) {
-    source = colorsFromLegacyImages(fallbackImages)
+    source = colorsFromLegacyImages(fallbackImages, productStock)
   }
 
-  return source
+  const normalized = source
     .map((color, colorIndex) => {
       const images = normalizeImages(color?.images, { enforceMain: false })
         .slice(0, MAX_IMAGES_PER_COLOR)
@@ -162,10 +189,13 @@ function normalizeColors(colors, fallbackImages = []) {
           String(color?.name || '').trim() ||
           (colorIndex === 0 ? 'Mặc định' : `Màu ${colorIndex + 1}`),
         hex: normalizeHexColor(color?.hex),
+        stock: color?.stock,
         images,
       }
     })
     .filter((color) => color.images.length > 0 || color.name || color.hex)
+
+  return withMigratedColorStocks(normalized, productStock)
 }
 
 function suggestedListPrice(costPrice) {
@@ -198,8 +228,10 @@ function normalizeProductBody(body = {}) {
       : suggestedListPrice(costPrice)
 
   const legacyImages = normalizeImages(body.images)
-  const colors = normalizeColors(body.colors, legacyImages)
+  const legacyStock = Number.isFinite(Number(body.stock)) ? Math.trunc(Number(body.stock)) : 0
+  const colors = normalizeColors(body.colors, legacyImages, legacyStock)
   const images = colors.length ? flattenColorImages(colors) : legacyImages
+  const stock = colors.length ? sumColorStocks(colors) : legacyStock
 
   const payload = {
     code: normalizeProductCode(body.code),
@@ -214,7 +246,7 @@ function normalizeProductBody(body = {}) {
     sellPrice: sellPrice || listPrice,
     otherCost,
     soldCount: Math.max(0, Math.floor(Number(body.soldCount) || 0)),
-    stock: Number.isFinite(Number(body.stock)) ? Math.trunc(Number(body.stock)) : 0,
+    stock,
     active: body.active !== false && body.active !== 'false',
   }
 
@@ -247,23 +279,25 @@ function attachCategories(product, categoryMap) {
 
 function resolveProductColors(product) {
   const images = product.images || []
-  const colors =
+  const rawColors =
     Array.isArray(product.colors) && product.colors.length
       ? product.colors
-      : colorsFromLegacyImages(images)
+      : colorsFromLegacyImages(images, product.stock)
+  const colors = withMigratedColorStocks(rawColors, product.stock)
   return { images, colors }
 }
 
 function serializeProduct(product, categoryMap = new Map()) {
   const { images, colors } = resolveProductColors(product)
   const { categoryIds, categories } = attachCategories(product, categoryMap)
+  const stock = colors.length ? sumColorStocks(colors) : (product.stock ?? 0)
   return {
     ...product,
     images,
     colors,
     materials: product.materials || '',
     description: product.description || '',
-    stock: product.stock ?? 0,
+    stock,
     categoryIds,
     categories,
     mainImage: images.find((image) => image.isMain)?.url || images[0]?.url || '',
@@ -415,8 +449,11 @@ router.get('/', async (req, res, next) => {
     const { active, q } = req.query
     const filter = { ...NOT_DELETED }
     if (req.query.stock === 'low') {
-      filter.stock = { $lte: 5 }
       filter.active = true
+      filter.$and = [
+        ...(filter.$and || []),
+        { $or: [{ stock: { $lte: 5 } }, { 'colors.stock': { $lte: 5 } }] },
+      ]
     }
     if (active === 'true') filter.active = true
     if (active === 'false') filter.active = false
