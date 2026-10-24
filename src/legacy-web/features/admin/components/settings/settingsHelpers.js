@@ -124,6 +124,12 @@ export function buildLandingPayload(settings = {}, patch = {}) {
 
 export const SETTINGS_MENU_ITEMS = [
   {
+    to: 'backup',
+    icon: 'backup',
+    title: 'Sao lưu dữ liệu',
+    description: 'Xuất Excel và xem bản sao MongoDB hằng ngày.',
+  },
+  {
     to: 'google-calendar',
     icon: 'calendar_month',
     title: 'Google Calendar',

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import ViDatePicker from '../../../components/common/ViDatePicker'
+import NotificationBell from '../components/NotificationBell'
 import { useStatsOverview } from '../../../hooks/swr'
 import { easeOut, fadeUp, staggerFast } from '../../../lib/motion'
 import { formatMoney } from '../../../utils/money'
@@ -60,21 +61,38 @@ function ShipQueueSection({ shipQueue, todayIso, tomorrowIso }) {
       : 'Hôm nay không có đơn cần giao.'
 
   return (
-    <motion.section className="glass-card min-w-0 overflow-hidden lg:sticky lg:top-4" initial="hidden" animate="show" variants={fadeUp}>
-      <div className="bg-primary px-4 py-3 text-on-primary">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display min-w-0 text-base leading-tight lg:text-lg">Đơn cần giao</h3>
-          <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-on-primary/20 px-1.5 text-xs font-bold">
-            {orders.length}
-          </span>
+    <motion.section
+      className="glass-card min-w-0 overflow-hidden lg:sticky lg:top-4"
+      initial="hidden"
+      animate="show"
+      variants={fadeUp}
+    >
+      <div className="relative overflow-hidden bg-primary px-4 pb-3.5 pt-3.5 text-on-primary">
+        <div className="pointer-events-none absolute -right-6 -top-8 h-28 w-28 rounded-full bg-on-primary/10" />
+        <div className="pointer-events-none absolute -bottom-10 left-8 h-24 w-24 rounded-full bg-on-primary/5" />
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-on-primary/15">
+                <MaterialIcon name="local_shipping" className="text-lg" />
+              </span>
+              <h3 className="font-display min-w-0 text-base leading-tight lg:text-lg">Đơn cần giao</h3>
+            </div>
+            <p className="mt-1.5 text-xs text-on-primary/80">{dateLabel}</p>
+          </div>
+          <div className="flex flex-col items-end gap-1.5">
+            <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-on-primary px-2 text-sm font-bold text-primary">
+              {orders.length}
+            </span>
+            <Link
+              to="/admin/manage"
+              className="text-[11px] font-semibold text-on-primary/90 underline-offset-2 hover:underline"
+            >
+              Xem tất cả
+            </Link>
+          </div>
         </div>
-        <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-          <span className="text-on-primary/85">{dateLabel}</span>
-          <Link to="/admin/manage" className="font-semibold text-on-primary underline underline-offset-4 hover:text-on-primary/75">
-            Xem tất cả →
-          </Link>
-        </div>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className="relative mt-3 grid grid-cols-3 gap-1.5">
           {SHIP_FILTERS.map((item) => {
             const active = filter === item.id
             const count = counts[item.id] || 0
@@ -83,14 +101,14 @@ function ShipQueueSection({ shipQueue, todayIso, tomorrowIso }) {
                 key={item.id}
                 type="button"
                 onClick={() => setFilter(item.id)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-xl px-2 py-2 text-center transition ${
                   active
-                    ? 'bg-on-primary text-primary'
-                    : 'bg-on-primary/15 text-on-primary hover:bg-on-primary/25'
+                    ? 'bg-on-primary text-primary shadow-sm'
+                    : 'bg-on-primary/12 text-on-primary hover:bg-on-primary/20'
                 }`}
               >
-                {item.label}
-                <span className={`ml-1 tabular-nums ${active ? 'text-primary/70' : 'text-on-primary/75'}`}>
+                <span className="block text-[10px] font-semibold leading-tight">{item.label}</span>
+                <span className={`mt-0.5 block text-sm font-bold tabular-nums ${active ? 'text-primary' : 'text-on-primary'}`}>
                   {count}
                 </span>
               </button>
@@ -98,8 +116,9 @@ function ShipQueueSection({ shipQueue, todayIso, tomorrowIso }) {
           })}
         </div>
       </div>
+
       {orders.length ? (
-        <ul className="max-h-[32rem] divide-y divide-outline-variant/30 overflow-y-auto">
+        <ul className="max-h-[32rem] space-y-2 overflow-y-auto bg-surface-container-low/40 p-2.5">
           {orders.map((order) => {
             const status = SHIPPING_STATUS_META[order.shippingStatus] ?? SHIPPING_STATUS_META.pending
             const items = Array.isArray(order.items) ? order.items : []
@@ -118,48 +137,68 @@ function ShipQueueSection({ shipQueue, todayIso, tomorrowIso }) {
                   to={`/admin/orders/${order.id}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block px-4 py-2.5 transition hover:bg-primary/5 focus-visible:bg-primary/5"
+                  className="block rounded-2xl border border-outline-variant/20 bg-surface-container-lowest p-3 shadow-sm transition hover:border-primary/25 hover:shadow-md focus-visible:border-primary/40"
                 >
-                  <div className="flex min-w-0 items-center justify-between gap-2">
-                    <span className="min-w-0 truncate font-mono text-xs font-bold text-secondary">#{getInvoiceCode(order)}</span>
-                    <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${status.className}`}>{status.label}</span>
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-mono text-[11px] font-bold tracking-wide text-secondary">
+                        #{getInvoiceCode(order)}
+                      </span>
+                      <p className="mt-0.5 truncate text-sm font-bold text-primary">
+                        {order.customerName || 'Khách hàng'}
+                      </p>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${status.className}`}>
+                      {status.label}
+                    </span>
                   </div>
-                  <p className="mt-0.5 truncate text-sm font-bold text-primary">{order.customerName || 'Khách hàng'}</p>
+
                   {items.length ? (
-                    <ul className="mt-1 space-y-0.5">
+                    <div className="mt-2 flex flex-wrap gap-1">
                       {items.map((item, index) => (
-                        <li
+                        <span
                           key={`${order.id}-${item.productId || item.productName}-${index}`}
-                          className="truncate text-xs font-medium text-on-surface"
+                          className="inline-flex max-w-full items-center gap-1 rounded-lg bg-surface-container px-2 py-1 text-[11px] text-on-surface"
                         >
-                          <span>{item.productName || 'Sản phẩm'}</span>
-                          <span className="text-on-surface-variant">
-                            {' '}×{item.quantity || 1}
-                            {item.color ? ` · ${item.color}` : ''}
+                          <span className="truncate font-medium">{item.productName || 'Sản phẩm'}</span>
+                          <span className="shrink-0 tabular-nums text-on-surface-variant">
+                            ×{item.quantity || 1}
                           </span>
-                        </li>
+                          {item.color ? (
+                            <span className="shrink-0 text-outline">· {item.color}</span>
+                          ) : null}
+                        </span>
                       ))}
-                    </ul>
+                    </div>
                   ) : (
-                    <p className="truncate text-xs font-medium text-on-surface">Chưa có sản phẩm</p>
+                    <p className="mt-2 text-xs text-outline">Chưa có sản phẩm</p>
                   )}
+
                   {order.deliveryAddress ? (
-                    <p className="mt-1 truncate text-[11px] text-on-surface-variant">{order.deliveryAddress}</p>
-                  ) : null}
-                  {orderNote ? (
-                    <p className="mt-1 line-clamp-2 text-[11px] text-secondary" title={orderNote}>
-                      Ghi chú: {orderNote}
+                    <p className="mt-2 flex items-start gap-1 text-[11px] leading-snug text-on-surface-variant">
+                      <MaterialIcon name="location_on" className="mt-px shrink-0 text-sm text-outline" />
+                      <span className="line-clamp-2">{order.deliveryAddress}</span>
                     </p>
                   ) : null}
-                  {deliveryNote ? (
-                    <p className="mt-0.5 line-clamp-2 text-[11px] text-on-surface-variant" title={deliveryNote}>
-                      Giao hàng: {deliveryNote}
-                    </p>
-                  ) : null}
-                  {productNotes.length ? (
-                    <p className="mt-0.5 line-clamp-2 text-[11px] text-outline" title={productNotes.join('; ')}>
-                      SP: {productNotes.join('; ')}
-                    </p>
+
+                  {(orderNote || deliveryNote || productNotes.length) ? (
+                    <div className="mt-2 space-y-0.5 border-t border-outline-variant/20 pt-2">
+                      {orderNote ? (
+                        <p className="line-clamp-2 text-[11px] text-secondary" title={orderNote}>
+                          Ghi chú: {orderNote}
+                        </p>
+                      ) : null}
+                      {deliveryNote ? (
+                        <p className="line-clamp-2 text-[11px] text-on-surface-variant" title={deliveryNote}>
+                          Giao hàng: {deliveryNote}
+                        </p>
+                      ) : null}
+                      {productNotes.length ? (
+                        <p className="line-clamp-2 text-[11px] text-outline" title={productNotes.join('; ')}>
+                          SP: {productNotes.join('; ')}
+                        </p>
+                      ) : null}
+                    </div>
                   ) : null}
                 </Link>
               </li>
@@ -167,7 +206,12 @@ function ShipQueueSection({ shipQueue, todayIso, tomorrowIso }) {
           })}
         </ul>
       ) : (
-        <p className="px-4 py-6 text-center text-sm font-medium text-primary">{emptyLabel}</p>
+        <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <MaterialIcon name="inventory_2" className="text-xl" />
+          </span>
+          <p className="text-sm font-medium text-on-surface-variant">{emptyLabel}</p>
+        </div>
       )}
     </motion.section>
   )
@@ -199,33 +243,38 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
   }
 
   const controlClass =
-    'h-9 w-full rounded-lg border border-outline-variant/30 bg-white px-2.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20'
+    'h-9 w-full rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-2.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20'
 
   return (
     <motion.section className="glass-card overflow-hidden" initial="hidden" animate="show" variants={fadeUp}>
-      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-outline-variant/25 px-4 py-3 lg:px-5">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-outline-variant/20 bg-gradient-to-br from-primary/[0.06] via-transparent to-secondary/[0.05] px-4 py-3.5 lg:px-5">
         <div className="min-w-0">
-          <h3 className="font-display text-lg text-primary lg:text-xl">Sản phẩm cần làm</h3>
-          <p className="mt-0.5 text-xs text-on-surface-variant">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <MaterialIcon name="handyman" className="text-lg" />
+            </span>
+            <h3 className="font-display text-lg text-primary lg:text-xl">Sản phẩm cần làm</h3>
+          </div>
+          <p className="mt-1 pl-10 text-xs text-on-surface-variant">
             Chưa làm · chưa ship · theo ngày giao
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full bg-secondary-fixed/60 px-2.5 py-1 font-semibold text-secondary">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="rounded-full bg-secondary-fixed/70 px-2.5 py-1 font-semibold tabular-nums text-secondary">
             {filtered.totalQuantity} SP
           </span>
           {filtered.boxQuantity > 0 ? (
-            <span className="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">
+            <span className="rounded-full bg-primary/10 px-2.5 py-1 font-semibold tabular-nums text-primary">
               {filtered.boxQuantity} hộp
             </span>
           ) : null}
-          <span className="text-outline">
+          <span className="rounded-full bg-surface-container px-2.5 py-1 font-medium text-on-surface-variant">
             {hasFilters ? `${filtered.dayCount} ngày` : `${pendingWork.orderCount || 0} đơn`}
           </span>
         </div>
       </div>
 
-      <div className="space-y-3 border-b border-outline-variant/25 px-4 py-3 lg:px-5">
+      <div className="space-y-3 border-b border-outline-variant/20 bg-surface-container-low/30 px-4 py-3 lg:px-5">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'all', label: 'Tất cả ngày' },
@@ -246,10 +295,10 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
                 key={preset.id}
                 type="button"
                 onClick={() => applyPreset(preset.id)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
                   active
-                    ? 'bg-primary text-on-primary'
-                    : 'bg-surface-container text-on-surface-variant hover:bg-primary/10 hover:text-primary'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'bg-surface-container-lowest text-on-surface-variant ring-1 ring-outline-variant/25 hover:bg-primary/10 hover:text-primary'
                 }`}
               >
                 {preset.label}
@@ -260,7 +309,7 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
             <button
               type="button"
               onClick={() => setFilters(EMPTY_WORK_FILTERS)}
-              className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/10"
+              className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10"
             >
               <MaterialIcon name="filter_alt_off" className="text-sm" />
               Xóa lọc
@@ -313,37 +362,40 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
       </div>
 
       {filtered.byDate.length ? (
-        <div className="max-h-[28rem] space-y-4 overflow-y-auto px-4 py-3 lg:px-5">
+        <div className="max-h-[28rem] space-y-5 overflow-y-auto px-4 py-4 lg:px-5">
           {filtered.byDate.map((day) => {
             const typeSummary = summarizeProductsByTypeColor(day.products)
             return (
-            <section key={day.date || 'no-date'}>
-              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold text-on-surface">
-                  {day.date ? isoToDmY(day.date) : 'Chưa có ngày ship/giao'}
-                </p>
-                <p className="text-[11px] text-outline">
+            <section key={day.date || 'no-date'} className="min-w-0">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="h-5 w-1 shrink-0 rounded-full bg-primary" />
+                  <p className="text-sm font-bold text-on-surface">
+                    {day.date ? isoToDmY(day.date) : 'Chưa có ngày ship/giao'}
+                  </p>
+                </div>
+                <p className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-on-surface-variant">
                   {day.totalQuantity} SP
                   {day.boxQuantity > 0 ? ` · ${day.boxQuantity} hộp` : ''}
                 </p>
               </div>
 
               {typeSummary.length ? (
-                <div className="mb-2.5 rounded-lg border border-outline-variant/25 bg-surface-container-low/60 px-3 py-2">
-                  <p className="text-[11px] font-semibold text-on-surface">
+                <div className="mb-3 rounded-2xl border border-primary/10 bg-primary/[0.04] px-3 py-2.5">
+                  <p className="text-[11px] font-semibold text-primary">
                     Cần {typeSummary.length} loại sản phẩm
                   </p>
-                  <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                  <ul className="mt-2 flex flex-wrap gap-1.5">
                     {typeSummary.map((item) => (
                       <li
                         key={`${item.productName}||${item.color}`}
-                        className="text-[11px] text-on-surface-variant"
+                        className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-container-lowest px-2.5 py-1 text-[11px] ring-1 ring-outline-variant/20"
                       >
-                        <span className="font-medium text-on-surface">{item.productName}</span>
+                        <span className="truncate font-medium text-on-surface">{item.productName}</span>
                         {item.color ? (
-                          <span className="text-outline"> · {item.color}</span>
+                          <span className="shrink-0 text-outline">{item.color}</span>
                         ) : null}
-                        <span className="ml-1 font-bold tabular-nums text-primary">×{item.quantity}</span>
+                        <span className="shrink-0 font-bold tabular-nums text-primary">×{item.quantity}</span>
                       </li>
                     ))}
                   </ul>
@@ -354,53 +406,55 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
                 {day.products.map((product) => (
                   <article
                     key={`${day.date}-${product.productId || product.productName}-${product.color || ''}-${product.note || ''}`}
-                    className="flex min-h-[7rem] min-w-0 flex-col rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-3 shadow-sm"
+                    className="group flex min-h-[6.5rem] min-w-0 flex-col rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-3 shadow-sm transition hover:border-primary/20 hover:shadow-md"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="line-clamp-2 text-sm font-semibold text-on-surface">
-                          {product.productName}
-                        </p>
-                        {product.isBox ? (
-                          <span className="mt-1 inline-block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                            hộp
-                          </span>
-                        ) : null}
-                      </div>
-                      <span className="shrink-0 rounded-lg bg-primary/10 px-2 py-1 text-sm font-bold tabular-nums text-primary">
+                      <p className="line-clamp-2 min-w-0 text-[13px] font-semibold leading-snug text-on-surface">
+                        {product.productName}
+                      </p>
+                      <span className="shrink-0 rounded-xl bg-primary px-2 py-1 text-sm font-bold tabular-nums text-on-primary">
                         ×{product.quantity}
                       </span>
                     </div>
-                    {product.color ? (
-                      <p className="mt-2 truncate text-[11px] text-on-surface-variant">
-                        Màu: <span className="font-medium text-on-surface">{product.color}</span>
-                      </p>
-                    ) : null}
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                      {product.isBox ? (
+                        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                          hộp
+                        </span>
+                      ) : null}
+                      {product.color ? (
+                        <span className="truncate rounded-md bg-surface-container px-1.5 py-0.5 text-[10px] font-medium text-on-surface-variant">
+                          {product.color}
+                        </span>
+                      ) : null}
+                    </div>
                     {product.note ? (
-                      <p className="mt-auto pt-2 line-clamp-3 text-[11px] text-secondary" title={product.note}>
-                        Ghi chú: {product.note}
+                      <p className="mt-auto pt-2 line-clamp-2 text-[11px] leading-snug text-secondary" title={product.note}>
+                        {product.note}
                       </p>
-                    ) : null}
+                    ) : (
+                      <div className="mt-auto" />
+                    )}
                   </article>
                 ))}
               </div>
 
               {day.addOns?.length ? (
-                <div className="mt-3">
-                  <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-outline">
+                <div className="mt-3 rounded-2xl border border-dashed border-outline-variant/35 bg-surface-container-low/40 px-3 py-2.5">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-outline">
                     Phụ kiện thêm
                   </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="flex flex-wrap gap-1.5">
                     {day.addOns.map((addOn) => (
-                      <article
+                      <span
                         key={`${day.date}-addon-${addOn.name}`}
-                        className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-dashed border-outline-variant/40 bg-surface-container-low/50 px-3 py-2"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-container-lowest px-2.5 py-1 text-xs ring-1 ring-outline-variant/25"
                       >
-                        <span className="min-w-0 truncate text-xs font-medium text-on-surface">{addOn.name}</span>
-                        <span className="shrink-0 text-xs font-bold tabular-nums text-secondary">
+                        <span className="truncate font-medium text-on-surface">{addOn.name}</span>
+                        <span className="shrink-0 font-bold tabular-nums text-secondary">
                           ×{addOn.quantity}
                         </span>
-                      </article>
+                      </span>
                     ))}
                   </div>
                 </div>
@@ -410,9 +464,14 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
           })}
         </div>
       ) : (
-        <p className="px-4 py-8 text-center text-sm text-outline lg:px-5">
-          {hasFilters ? 'Không có sản phẩm khớp bộ lọc.' : 'Không còn sản phẩm cần làm.'}
-        </p>
+        <div className="flex flex-col items-center gap-2 px-4 py-12 text-center lg:px-5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-outline">
+            <MaterialIcon name="check_circle" className="text-xl" />
+          </span>
+          <p className="text-sm text-outline">
+            {hasFilters ? 'Không có sản phẩm khớp bộ lọc.' : 'Không còn sản phẩm cần làm.'}
+          </p>
+        </div>
       )}
     </motion.section>
   )
@@ -461,15 +520,18 @@ function DashboardPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="border-b border-outline-variant/20 bg-surface-container-lowest/70 px-4 py-3 backdrop-blur-xl lg:px-8 lg:py-5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 lg:items-start lg:gap-3">
+      <header className="sticky top-0 z-30 border-b border-outline-variant/20 bg-surface-container-lowest/95 px-4 py-2.5 backdrop-blur-xl lg:px-8 lg:py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-lg text-primary lg:text-4xl">Tổng quan Boutique</h2>
-            <p className="mt-0.5 hidden text-sm text-on-surface-variant lg:mt-1 lg:block">
+            <h2 className="font-display text-lg leading-tight text-primary lg:text-3xl">Tổng quan Boutique</h2>
+            <p className="mt-0.5 hidden text-sm text-on-surface-variant lg:block">
               Dưới đây là thông tin hoạt động kinh doanh hoa handmade ngày hôm nay.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5 lg:gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 lg:gap-2">
+            <div className="hidden lg:block">
+              <NotificationBell compact />
+            </div>
             <Link to="/admin/qr/new" className="btn-glass !px-3 !py-2 text-[10px] lg:!py-2.5 lg:text-xs">
               <MaterialIcon name="qr_code_2" className="text-lg" />
               <span className="hidden sm:inline">Tạo QR</span>

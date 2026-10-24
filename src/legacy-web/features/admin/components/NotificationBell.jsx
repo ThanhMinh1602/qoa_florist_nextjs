@@ -8,7 +8,7 @@ import { useScrollLock } from '../../../hooks/useScrollLock'
 import { popoverEnter } from '../../../lib/motion'
 import { formatTimeAgo } from '../../../utils/formatTimeAgo'
 
-function NotificationBell({ mobile = false }) {
+function NotificationBell({ mobile = false, compact = false }) {
   const navigate = useNavigate()
   const location = useLocation()
   const panelRef = useRef(null)
@@ -70,8 +70,8 @@ function NotificationBell({ mobile = false }) {
   }
 
   return (
-    <div ref={panelRef} className="relative flex items-center gap-2">
-      {isConnected ? (
+    <div ref={panelRef} className={`relative flex items-center ${compact ? '' : 'gap-2'}`}>
+      {!compact && isConnected ? (
         <span className="hidden text-[10px] font-medium text-emerald-600 sm:inline" title="Realtime đang bật">
           ● Live
         </span>
@@ -80,17 +80,26 @@ function NotificationBell({ mobile = false }) {
       <button
         type="button"
         onClick={handleToggle}
-        className="relative flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary"
+        className={
+          compact
+            ? 'relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/40 text-primary transition hover:bg-surface-container-low'
+            : 'relative flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary'
+        }
         aria-label="Thông báo"
         aria-expanded={isOpen}
+        title="Thông báo"
       >
-        <MaterialIcon name="notifications" className="text-[1.4rem]" />
+        <MaterialIcon name="notifications" className={compact ? 'text-lg' : 'text-[1.4rem]'} />
         {unreadCount > 0 ? (
           <motion.span
             key={unreadCount}
             initial={{ scale: 0.7 }}
             animate={{ scale: 1 }}
-            className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white"
+            className={`absolute flex items-center justify-center rounded-full bg-primary font-bold text-white ${
+              compact
+                ? '-right-1.5 -top-1.5 h-4 min-w-4 px-0.5 text-[9px]'
+                : '-right-0.5 -top-0.5 h-5 min-w-5 px-1 text-[10px]'
+            }`}
           >
             {unreadCount > 99 ? '99+' : unreadCount}
           </motion.span>

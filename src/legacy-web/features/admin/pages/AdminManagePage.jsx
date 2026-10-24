@@ -24,6 +24,7 @@ import { printTransferStamps } from '../../../utils/printTransferStamps'
 import ManageUnifiedTable, { ManageUnifiedTableHeader, ManageUnifiedTableSkeleton } from '../components/ManageUnifiedTable'
 import ManageUnifiedGrid, { ManageUnifiedGridSkeleton } from '../components/ManageUnifiedGrid'
 import ExportOrdersExcelModal from '../components/ExportOrdersExcelModal'
+import NotificationBell from '../components/NotificationBell'
 import OrderFilters from '../components/OrderFilters'
 import ManageUnifiedListMobile, {
   ManageUnifiedListMobileSkeleton,
@@ -511,7 +512,8 @@ function AdminManagePage() {
               Đơn hàng
             </h2>
             {isLgUp ? (
-              <>
+              <div className="flex shrink-0 items-center gap-2">
+                <NotificationBell compact />
                 <Link to="/admin/orders/trash" className={iconBtn} title="Đơn đã xóa">
                   <MaterialIcon name="delete" className="text-lg" />
                 </Link>
@@ -528,7 +530,7 @@ function AdminManagePage() {
                   <MaterialIcon name="add" className="text-base" />
                   Lên đơn
                 </Link>
-              </>
+              </div>
             ) : (
               <>
                 <Link to="/admin/orders/trash" className={iconBtn} title="Đơn đã xóa" aria-label="Đơn đã xóa">

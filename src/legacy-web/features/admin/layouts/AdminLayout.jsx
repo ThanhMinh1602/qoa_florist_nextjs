@@ -3,7 +3,6 @@ import { NotificationsProvider } from '../../../context/NotificationsContext'
 import AnimatedOutlet from '../../../components/motion/AnimatedOutlet'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { DEFAULT_THEME_COLOR, setThemeColor } from '../../../utils/themeColor'
-import AdminHeader from '../components/AdminHeader'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminMobileBottomNav from '../mobile/AdminMobileBottomNav'
 import AdminMobileDrawer from '../mobile/AdminMobileDrawer'
@@ -74,10 +73,6 @@ function AdminLayout() {
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <AdminMobileTopBar onOpenMenu={() => setIsDrawerOpen(true)} />
-
-          <div className="hidden lg:block">
-            <AdminHeader />
-          </div>
 
           <main
             data-scroll-root

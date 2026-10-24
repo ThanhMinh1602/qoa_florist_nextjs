@@ -19,6 +19,7 @@ import { useIsLgUp } from '../../../hooks/useMediaQuery'
 import ProductColorSwatches from '../components/ProductColorSwatches'
 import AdminTablePagination from '../components/AdminTablePagination'
 import AdminFloatingMenu from '../components/AdminFloatingMenu'
+import NotificationBell from '../components/NotificationBell'
 import ProductsListMobile, { ProductsListMobileSkeleton } from '../mobile/ProductsListMobile'
 
 const PAGE_SIZE = 10
@@ -658,6 +659,7 @@ function ProductsPage() {
             Sắp hết hàng
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <NotificationBell compact />
             <Link
               to="/admin/categories"
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 px-3 text-xs font-semibold text-primary hover:bg-surface-container-low"

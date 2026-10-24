@@ -7,7 +7,8 @@
     "dev": "next dev -p 3002",
     "build": "next build",
     "start": "next start",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "backup": "node scripts/backup.mjs"
   },
   "dependencies": {
     "@next/env": "^16.4.0",

@@ -1,7 +1,9 @@
+import NotificationBell from './NotificationBell'
+
 /**
  * Page header dùng chung admin — compact trên mobile, giữ desktop.
  */
-function AdminPageHeader({ title, subtitle, actions, bordered = false, className = '' }) {
+function AdminPageHeader({ title, subtitle, actions, bordered = false, className = '', showNotifications = true }) {
   return (
     <header
       className={[
@@ -21,9 +23,14 @@ function AdminPageHeader({ title, subtitle, actions, bordered = false, className
             <p className="mt-0.5 text-xs text-on-surface-variant lg:mt-1 lg:text-sm">{subtitle}</p>
           ) : null}
         </div>
-        {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>
-        ) : null}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {showNotifications ? (
+            <div className="hidden lg:block">
+              <NotificationBell compact />
+            </div>
+          ) : null}
+          {actions}
+        </div>
       </div>
     </header>
   )
