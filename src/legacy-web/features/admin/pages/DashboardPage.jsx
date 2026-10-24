@@ -22,14 +22,95 @@ function summarizeProductsByTypeColor(products = []) {
     const name = String(product.productName || 'Sản phẩm').trim() || 'Sản phẩm'
     const color = String(product.color || '').trim()
     const key = `${name}||${color}`
-    const prev = map.get(key) || { productName: name, color, quantity: 0 }
+    const prev = map.get(key) || { productName: name, color, quantity: 0, isBox: false }
     prev.quantity += Math.max(0, Number(product.quantity) || 0)
+    prev.isBox = prev.isBox || Boolean(product.isBox)
     map.set(key, prev)
   }
   return [...map.values()].sort(
-    (left, right) => right.quantity - left.quantity
+    (left, right) => Number(right.isBox) - Number(left.isBox)
+      || right.quantity - left.quantity
       || left.productName.localeCompare(right.productName, 'vi')
       || left.color.localeCompare(right.color, 'vi'),
+  )
+}
+
+function flattenPendingProducts(byDate = []) {
+  return byDate.flatMap((day) => day.products || [])
+}
+
+function TypeColorSummary({ products, title, emphasizeBoxes = false }) {
+  const typeSummary = summarizeProductsByTypeColor(products)
+  if (!typeSummary.length) return null
+  const boxLines = typeSummary.filter((item) => item.isBox)
+  const otherLines = typeSummary.filter((item) => !item.isBox)
+
+  return (
+    <div className="rounded-2xl border border-primary/10 bg-primary/[0.04] px-3 py-2.5">
+      <p className="text-[11px] font-semibold text-primary">
+        {title || `Cần ${typeSummary.length} loại sản phẩm`}
+        {emphasizeBoxes && boxLines.length ? ` · ${boxLines.length} loại hộp` : ''}
+      </p>
+      {emphasizeBoxes && boxLines.length ? (
+        <div className="mt-2 space-y-2">
+          <div>
+            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-primary/80">Hộp</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {boxLines.map((item) => (
+                <li
+                  key={`box||${item.productName}||${item.color}`}
+                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] ring-1 ring-primary/20"
+                >
+                  <span className="truncate font-medium text-on-surface">{item.productName}</span>
+                  {item.color ? (
+                    <span className="shrink-0 font-medium text-primary">{item.color}</span>
+                  ) : (
+                    <span className="shrink-0 text-outline">chưa màu</span>
+                  )}
+                  <span className="shrink-0 font-bold tabular-nums text-primary">×{item.quantity}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {otherLines.length ? (
+            <div>
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant">
+                SP khác · màu
+              </p>
+              <ul className="flex flex-wrap gap-1.5">
+                {otherLines.map((item) => (
+                  <li
+                    key={`other||${item.productName}||${item.color}`}
+                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-container-lowest px-2.5 py-1 text-[11px] ring-1 ring-outline-variant/20"
+                  >
+                    <span className="truncate font-medium text-on-surface">{item.productName}</span>
+                    {item.color ? (
+                      <span className="shrink-0 text-outline">{item.color}</span>
+                    ) : null}
+                    <span className="shrink-0 font-bold tabular-nums text-primary">×{item.quantity}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <ul className="mt-2 flex flex-wrap gap-1.5">
+          {typeSummary.map((item) => (
+            <li
+              key={`${item.productName}||${item.color}`}
+              className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-container-lowest px-2.5 py-1 text-[11px] ring-1 ring-outline-variant/20"
+            >
+              <span className="truncate font-medium text-on-surface">{item.productName}</span>
+              {item.color ? (
+                <span className="shrink-0 text-outline">{item.color}</span>
+              ) : null}
+              <span className="shrink-0 font-bold tabular-nums text-primary">×{item.quantity}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 const EMPTY_SHIP_QUEUE = {
@@ -221,6 +302,12 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
   const [filters, setFilters] = useState(EMPTY_WORK_FILTERS)
   const filtered = useMemo(() => filterPendingWorkProducts(pendingWork, filters), [pendingWork, filters])
   const hasFilters = Boolean(filters.from || filters.to || filters.kind !== 'all' || filters.q.trim())
+  const isUpcomingPreset = Boolean(tomorrowIso && filters.from === tomorrowIso && !filters.to)
+  const showOverallSummary = isUpcomingPreset || filtered.dayCount > 1
+  const overallProducts = useMemo(
+    () => flattenPendingProducts(filtered.byDate),
+    [filtered.byDate],
+  )
 
   function patch(next) {
     setFilters((prev) => ({ ...prev, ...next }))
@@ -363,9 +450,19 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
 
       {filtered.byDate.length ? (
         <div className="max-h-[28rem] space-y-5 overflow-y-auto px-4 py-4 lg:px-5">
-          {filtered.byDate.map((day) => {
-            const typeSummary = summarizeProductsByTypeColor(day.products)
-            return (
+          {showOverallSummary ? (
+            <TypeColorSummary
+              products={overallProducts}
+              emphasizeBoxes
+              title={
+                isUpcomingPreset
+                  ? `Tổng từ ngày mai · còn ${filtered.totalQuantity} SP chưa làm${filtered.boxQuantity ? ` · ${filtered.boxQuantity} hộp` : ''}`
+                  : `Tổng ${filtered.dayCount} ngày · còn ${filtered.totalQuantity} SP chưa làm${filtered.boxQuantity ? ` · ${filtered.boxQuantity} hộp` : ''}`
+              }
+            />
+          ) : null}
+
+          {filtered.byDate.map((day) => (
             <section key={day.date || 'no-date'} className="min-w-0">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -380,25 +477,9 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
                 </p>
               </div>
 
-              {typeSummary.length ? (
-                <div className="mb-3 rounded-2xl border border-primary/10 bg-primary/[0.04] px-3 py-2.5">
-                  <p className="text-[11px] font-semibold text-primary">
-                    Cần {typeSummary.length} loại sản phẩm
-                  </p>
-                  <ul className="mt-2 flex flex-wrap gap-1.5">
-                    {typeSummary.map((item) => (
-                      <li
-                        key={`${item.productName}||${item.color}`}
-                        className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-container-lowest px-2.5 py-1 text-[11px] ring-1 ring-outline-variant/20"
-                      >
-                        <span className="truncate font-medium text-on-surface">{item.productName}</span>
-                        {item.color ? (
-                          <span className="shrink-0 text-outline">{item.color}</span>
-                        ) : null}
-                        <span className="shrink-0 font-bold tabular-nums text-primary">×{item.quantity}</span>
-                      </li>
-                    ))}
-                  </ul>
+              {!showOverallSummary ? (
+                <div className="mb-3">
+                  <TypeColorSummary products={day.products} />
                 </div>
               ) : null}
 
@@ -460,8 +541,7 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
                 </div>
               ) : null}
             </section>
-            )
-          })}
+          ))}
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2 px-4 py-12 text-center lg:px-5">
