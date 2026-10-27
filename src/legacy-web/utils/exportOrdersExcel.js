@@ -1,5 +1,6 @@
-import * as XLSX from 'xlsx'
+import ExcelJS from 'exceljs'
 import { SHIPPING_STATUS_LABELS } from '../constants/customRequestDefaults'
+import { ORDER_STATUS_LABELS } from '../constants/orderStatus'
 import { getInvoiceCode } from './invoiceCode'
 import { calcOrderMoney } from './orderMoney'
 import { normalizeTrackingCode } from './trackingCode'
@@ -30,8 +31,41 @@ const HEADERS = [
   'Check cuối tháng',
   'Đơn vị vận chuyển',
   'Trạng thái giao hàng',
+  'Trạng thái đơn',
   'Mã hóa đơn',
 ]
+
+/** Cột theo dòng SP — không gộp. */
+const ITEM_COL_INDEXES = new Set([
+  HEADERS.indexOf('Sản phẩm'),
+  HEADERS.indexOf('Số lượng'),
+  HEADERS.indexOf('Màu'),
+  HEADERS.indexOf('Note sản phẩm'),
+  HEADERS.indexOf('Tổng giá sản phẩm'),
+])
+
+const MERGE_COL_INDEXES = HEADERS.map((_, index) => index).filter((index) => !ITEM_COL_INDEXES.has(index))
+
+/** Màu nền theo trạng thái giao (ARGB không #). */
+const SHIPPING_STATUS_FILL = {
+  pending: 'FFF1F5F9',
+  booking: 'FFCFFAFE',
+  booked: 'FFE0F2FE',
+  shipping: 'FFFEF3C7',
+  delivered: 'FFBBF7D0',
+  delivery_failed: 'FFFECDD3',
+  returned: 'FFE2E8F0',
+  redelivery: 'FFEDE9FE',
+  cancelled: 'FFE4E4E7',
+}
+
+const HEADER_FILL = 'FF4A3020'
+const BORDER = {
+  top: { style: 'thin', color: { argb: 'FFD6D3D1' } },
+  left: { style: 'thin', color: { argb: 'FFD6D3D1' } },
+  bottom: { style: 'thin', color: { argb: 'FFD6D3D1' } },
+  right: { style: 'thin', color: { argb: 'FFD6D3D1' } },
+}
 
 function toDate(value) {
   if (!value) return null
@@ -125,8 +159,14 @@ function statusLabel(map, value) {
   return (typeof map[value] === 'string' ? map[value] : map[value]?.label) || value || ''
 }
 
+function orderStatusLabel(value) {
+  const key = value === 'reviewed' ? 'arranging' : value
+  return statusLabel(ORDER_STATUS_LABELS, key || 'pending')
+}
+
 /**
- * Build AOA rows for one month of orders (multi-line SP like Sheet QOA).
+ * Build AOA rows (không merge) — dùng cho test / preview.
+ * Dòng SP nối tiếp để trống cột đơn; tổng đơn chỉ ở dòng đầu.
  */
 export function buildOrdersExportRows(orders = []) {
   const sorted = [...orders].sort((a, b) => {
@@ -192,43 +232,13 @@ export function buildOrdersExportRows(orders = []) {
         isPrimary
           ? statusLabel(SHIPPING_STATUS_LABELS, order.shippingStatus || 'pending')
           : '',
+        isPrimary ? orderStatusLabel(order.status) : '',
         isPrimary ? getInvoiceCode(order) : '',
       ])
     })
   })
 
   return rows
-}
-
-const TRACKING_COL_INDEX = HEADERS.indexOf('Mã vận đơn')
-const INVOICE_COL_INDEX = HEADERS.indexOf('Mã hóa đơn')
-
-function forceTextColumn(worksheet, rowCount, colIndex) {
-  if (colIndex < 0) return
-  for (let r = 1; r < rowCount; r += 1) {
-    const addr = XLSX.utils.encode_cell({ r, c: colIndex })
-    const cell = worksheet[addr]
-    if (!cell) continue
-    const text = colIndex === TRACKING_COL_INDEX
-      ? normalizeTrackingCode(cell.v)
-      : String(cell.v || '').trim()
-    if (!text) {
-      delete worksheet[addr]
-      continue
-    }
-    worksheet[addr] = { t: 's', v: text, z: '@' }
-  }
-}
-
-function buildWorksheet(orders) {
-  const rows = buildOrdersExportRows(orders)
-  const worksheet = XLSX.utils.aoa_to_sheet(rows)
-  forceTextColumn(worksheet, rows.length, TRACKING_COL_INDEX)
-  forceTextColumn(worksheet, rows.length, INVOICE_COL_INDEX)
-  worksheet['!cols'] = HEADERS.map((header) => ({
-    wch: Math.min(36, Math.max(12, String(header).length + 2)),
-  }))
-  return { worksheet, rows, count: orders.length }
 }
 
 function stampFilenameDate() {
@@ -239,7 +249,180 @@ function stampFilenameDate() {
   return `${y}${m}${d}`
 }
 
-export function downloadOrdersExcel({ orders, year, month, filename }) {
+function downloadBlob(buffer, filename) {
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
+function applyCellStyle(cell, { fillArgb, bold = false, align } = {}) {
+  cell.border = BORDER
+  cell.alignment = {
+    vertical: 'middle',
+    wrapText: true,
+    horizontal: align || cell.alignment?.horizontal || 'left',
+  }
+  if (bold) cell.font = { ...(cell.font || {}), bold: true }
+  if (fillArgb) {
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: fillArgb },
+    }
+  }
+}
+
+function fillSheet(worksheet, orders = []) {
+  const sorted = [...orders].sort((a, b) => {
+    const aTime = getOrderMonthDate(a)?.getTime() || 0
+    const bTime = getOrderMonthDate(b)?.getTime() || 0
+    return aTime - bTime
+  })
+
+  worksheet.columns = HEADERS.map((header) => ({
+    header,
+    width: Math.min(36, Math.max(12, String(header).length + 2)),
+  }))
+
+  const headerRow = worksheet.getRow(1)
+  headerRow.height = 22
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 }
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: HEADER_FILL },
+    }
+    cell.border = BORDER
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }
+  })
+
+  let excelRow = 2
+  let stt = 0
+
+  sorted.forEach((order) => {
+    stt += 1
+    const money = orderMoney(order)
+    const shippingStatus = order.shippingStatus || 'pending'
+    const orderStatus = order.status || 'pending'
+    const fillArgb = SHIPPING_STATUS_FILL[shippingStatus] || SHIPPING_STATUS_FILL.pending
+    const items = Array.isArray(order.items) && order.items.length
+      ? order.items
+      : [
+          {
+            productName: '—',
+            quantity: 1,
+            unitPrice: money.productsTotal,
+            color: '',
+            note: '',
+          },
+        ]
+
+    const startRow = excelRow
+    const endRow = excelRow + items.length - 1
+
+    items.forEach((item, itemIndex) => {
+      const qty = Math.max(1, Number(item.quantity) || 1)
+      const lineTotal = Math.round((Number(item.unitPrice) || 0) * qty)
+      const isPrimary = itemIndex === 0
+      const row = worksheet.getRow(excelRow)
+
+      const values = [
+        isPrimary ? stt : null,
+        isPrimary ? formatSheetDate(order.orderDate || order.createdAt) : null,
+        isPrimary
+          ? formatSheetDate(order.deliveryDate) || String(order.deliveryDate || '') || null
+          : null,
+        isPrimary
+          ? formatSheetDate(order.shipDate) ||
+            formatSheetDate(order.deliveryTimeSlot) ||
+            String(order.deliveryTimeSlot || '') ||
+            null
+          : null,
+        isPrimary ? order.customerName || null : null,
+        isPrimary ? order.customerPhone || null : null,
+        isPrimary ? order.deliveryAddress || null : null,
+        item.productName || '',
+        qty,
+        item.color || '',
+        item.note || '',
+        lineTotal || (isPrimary ? money.productsTotal : 0),
+        isPrimary ? moneyValue(order.addOnAmount) : null,
+        isPrimary ? money.orderTotal : null,
+        isPrimary ? order.note || null : null,
+        isPrimary ? money.deposit : null,
+        isPrimary ? order.paymentNote || null : null,
+        isPrimary ? money.shippingFee : null,
+        isPrimary ? money.actualShippingFee : null,
+        isPrimary ? moneyValue(order.incidentalAmount) : null,
+        isPrimary ? money.codAmount : null,
+        isPrimary ? normalizeTrackingCode(order.shippingTrackingCode) || null : null,
+        isPrimary ? (order.monthEndChecked ? 'Đã check' : null) : null,
+        isPrimary ? order.shippingProvider || null : null,
+        isPrimary ? statusLabel(SHIPPING_STATUS_LABELS, shippingStatus) : null,
+        isPrimary ? orderStatusLabel(orderStatus) : null,
+        isPrimary ? getInvoiceCode(order) || null : null,
+      ]
+
+      values.forEach((value, colIndex) => {
+        const cell = row.getCell(colIndex + 1)
+        if (value !== null && value !== undefined && value !== '') {
+          cell.value = value
+        }
+        const align =
+          colIndex === 0 || colIndex === 8 || (colIndex >= 11 && colIndex <= 20)
+            ? 'center'
+            : undefined
+        applyCellStyle(cell, { fillArgb, align })
+      })
+
+      // Mã vận đơn / hóa đơn luôn text
+      const trackingCell = row.getCell(HEADERS.indexOf('Mã vận đơn') + 1)
+      if (trackingCell.value != null) {
+        trackingCell.numFmt = '@'
+        trackingCell.value = String(trackingCell.value)
+      }
+      const invoiceCell = row.getCell(HEADERS.indexOf('Mã hóa đơn') + 1)
+      if (invoiceCell.value != null) {
+        invoiceCell.numFmt = '@'
+        invoiceCell.value = String(invoiceCell.value)
+      }
+
+      row.height = 18
+      excelRow += 1
+    })
+
+    if (endRow > startRow) {
+      MERGE_COL_INDEXES.forEach((colIndex) => {
+        worksheet.mergeCells(startRow, colIndex + 1, endRow, colIndex + 1)
+        const cell = worksheet.getCell(startRow, colIndex + 1)
+        cell.alignment = {
+          ...(cell.alignment || {}),
+          vertical: 'middle',
+          wrapText: true,
+        }
+      })
+    }
+  })
+
+  worksheet.views = [{ state: 'frozen', ySplit: 1 }]
+  return sorted.length
+}
+
+async function writeWorkbookFile(workbook, filename) {
+  const buffer = await workbook.xlsx.writeBuffer()
+  downloadBlob(buffer, filename)
+}
+
+export async function downloadOrdersExcel({ orders, year, month, filename }) {
   const y = Number(year)
   const m = Number(month)
   const sheetOrders = filterOrdersByMonth(orders, y, m)
@@ -247,15 +430,15 @@ export function downloadOrdersExcel({ orders, year, month, filename }) {
     throw new Error(`Không có đơn nào trong tháng ${m}/${y}.`)
   }
 
-  const { worksheet } = buildWorksheet(sheetOrders)
-  const workbook = XLSX.utils.book_new()
-  const sheetName = `Tháng ${m}`.slice(0, 31)
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'QOA Florist'
+  const worksheet = workbook.addWorksheet(`Tháng ${m}`.slice(0, 31))
+  fillSheet(worksheet, sheetOrders)
 
   const outName =
     filename ||
     `DON_HANG_QOA_Thang_${String(m).padStart(2, '0')}_${y}.xlsx`
-  XLSX.writeFile(workbook, outName)
+  await writeWorkbookFile(workbook, outName)
 
   return {
     count: sheetOrders.length,
@@ -267,14 +450,15 @@ export function downloadOrdersExcel({ orders, year, month, filename }) {
 }
 
 /** Xuất toàn bộ đơn: mỗi tháng 1 tab (+ tab Khác nếu thiếu ngày). */
-export function downloadAllOrdersExcel({ orders, filename } = {}) {
+export async function downloadAllOrdersExcel({ orders, filename } = {}) {
   const list = Array.isArray(orders) ? orders : []
   if (!list.length) {
     throw new Error('Không có đơn nào để xuất.')
   }
 
   const months = listOrderMonths(list)
-  const workbook = XLSX.utils.book_new()
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'QOA Florist'
   let totalCount = 0
   const usedNames = new Set()
 
@@ -292,14 +476,11 @@ export function downloadAllOrdersExcel({ orders, filename } = {}) {
   }
 
   if (months.length === 0) {
-    const { worksheet, count } = buildWorksheet(list)
-    totalCount = count
-    XLSX.utils.book_append_sheet(workbook, worksheet, uniqueSheetName('Tất cả'))
+    const worksheet = workbook.addWorksheet(uniqueSheetName('Tất cả'))
+    totalCount = fillSheet(worksheet, list)
   } else {
-    // Tab tổng hợp trước
-    const allBuilt = buildWorksheet(list)
-    totalCount = allBuilt.count
-    XLSX.utils.book_append_sheet(workbook, allBuilt.worksheet, uniqueSheetName('Tất cả'))
+    const allSheet = workbook.addWorksheet(uniqueSheetName('Tất cả'))
+    totalCount = fillSheet(allSheet, list)
 
     months
       .slice()
@@ -307,28 +488,26 @@ export function downloadAllOrdersExcel({ orders, filename } = {}) {
       .forEach((item) => {
         const monthOrders = filterOrdersByMonth(list, item.year, item.month)
         if (!monthOrders.length) return
-        const { worksheet } = buildWorksheet(monthOrders)
-        XLSX.utils.book_append_sheet(
-          workbook,
-          worksheet,
+        const worksheet = workbook.addWorksheet(
           uniqueSheetName(`Tháng ${item.month}-${item.year}`),
         )
+        fillSheet(worksheet, monthOrders)
       })
 
     const orphanOrders = list.filter((order) => !getOrderMonthKey(order))
     if (orphanOrders.length) {
-      const { worksheet } = buildWorksheet(orphanOrders)
-      XLSX.utils.book_append_sheet(workbook, worksheet, uniqueSheetName('Khác'))
+      const worksheet = workbook.addWorksheet(uniqueSheetName('Khác'))
+      fillSheet(worksheet, orphanOrders)
     }
   }
 
   const outName = filename || `DON_HANG_QOA_Tat_ca_${stampFilenameDate()}.xlsx`
-  XLSX.writeFile(workbook, outName)
+  await writeWorkbookFile(workbook, outName)
 
   return {
     count: totalCount,
     filename: outName,
-    sheets: workbook.SheetNames.length,
+    sheets: workbook.worksheets.length,
     mode: 'all',
   }
 }

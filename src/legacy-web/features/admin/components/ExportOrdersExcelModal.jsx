@@ -54,8 +54,8 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
     try {
       const result =
         mode === 'all'
-          ? downloadAllOrdersExcel({ orders })
-          : downloadOrdersExcel({ orders, year, month })
+          ? await downloadAllOrdersExcel({ orders })
+          : await downloadOrdersExcel({ orders, year, month })
       onClose?.(result)
     } catch (err) {
       setError(err.message || 'Không xuất được file.')

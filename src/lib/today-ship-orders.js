@@ -1,5 +1,8 @@
 import { suggestOrderShipDate, vietnamDateOnly } from './order-ship-date.js'
 
+/** Đã giao / kết thúc — không còn trong «Đơn cần giao». */
+const FINISHED_SHIPPING = new Set(['delivered', 'returned', 'delivery_failed', 'cancelled'])
+
 function addDaysIso(iso, days) {
   if (!iso) return ''
   const [year, month, day] = iso.split('-').map(Number)
@@ -14,6 +17,13 @@ export function resolveOrderShipDate(order) {
     : suggestOrderShipDate(order.orderDate || order.createdAt, order.deliveryDate)
 }
 
+function isStillNeedShip(order) {
+  if (!order) return false
+  if (order.status === 'cancelled') return false
+  if (FINISHED_SHIPPING.has(order.shippingStatus)) return false
+  return true
+}
+
 function sortByCreatedDesc(left, right) {
   return new Date(right.createdAt || 0) - new Date(left.createdAt || 0)
 }
@@ -23,8 +33,8 @@ export function selectTodayShipOrders(orders, now = new Date()) {
 }
 
 /**
- * Hàng đơn cần giao theo ngày ship — không lọc trạng thái đơn/giao.
- * - hôm nay / ngày mai / trễ: đều theo ngày ship
+ * Hàng đơn cần giao theo ngày ship.
+ * Bỏ đơn đã giao / trả / hủy — không tính trễ (và không hiện hôm nay / mai).
  */
 export function buildShipQueue(orders = [], now = new Date()) {
   const today = vietnamDateOnly(now)
@@ -32,7 +42,7 @@ export function buildShipQueue(orders = [], now = new Date()) {
   const buckets = { today: [], tomorrow: [], late: [] }
 
   for (const order of orders) {
-    if (!order) continue
+    if (!isStillNeedShip(order)) continue
     const shipDate = resolveOrderShipDate(order)
     if (!shipDate) continue
     if (shipDate === today) buckets.today.push(order)

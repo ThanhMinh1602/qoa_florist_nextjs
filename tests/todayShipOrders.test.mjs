@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildShipQueue, selectTodayShipOrders } from '../src/lib/today-ship-orders.js'
 
-test('Đơn cần giao chỉ theo ngày ship, không lọc trạng thái', () => {
+test('Đơn cần giao theo ngày ship, bỏ đã giao / hủy', () => {
   const now = new Date('2026-10-20T18:00:00.000Z') // 21/10 tại Việt Nam
   const orders = [
     { id: 'ship-today', shipDate: new Date('2026-10-20T17:00:00.000Z'), shippingStatus: 'pending' },
@@ -13,16 +13,18 @@ test('Đơn cần giao chỉ theo ngày ship, không lọc trạng thái', () =>
     { id: 'deadline', deliveryDate: '26/10/2026', shippingStatus: 'shipping' },
   ]
   assert.deepEqual(selectTodayShipOrders(orders, now).map((order) => order.id), [
-    'ship-today', 'delivered-today', 'cancelled-today', 'no-deadline', 'deadline',
+    'ship-today', 'no-deadline', 'deadline',
   ])
 })
 
-test('Hôm nay / ngày mai / trễ đều theo ngày ship', () => {
+test('Hôm nay / ngày mai / trễ theo ngày ship — đã giao không tính trễ', () => {
   const now = new Date('2026-10-20T18:00:00.000Z') // 21/10 VN
   const queue = buildShipQueue([
-    { id: 'today', shipDate: '2026-10-21', shippingStatus: 'delivered', createdAt: '2026-10-21T01:00:00.000Z' },
-    { id: 'tomorrow', shipDate: '2026-10-22', status: 'cancelled', createdAt: '2026-10-21T02:00:00.000Z' },
+    { id: 'today', shipDate: '2026-10-21', shippingStatus: 'pending', createdAt: '2026-10-21T01:00:00.000Z' },
+    { id: 'tomorrow', shipDate: '2026-10-22', shippingStatus: 'booked', createdAt: '2026-10-21T02:00:00.000Z' },
     { id: 'late', shipDate: '2026-10-19', shippingStatus: 'pending', createdAt: '2026-10-18T01:00:00.000Z' },
+    { id: 'late-delivered', shipDate: '2026-10-18', shippingStatus: 'delivered', createdAt: '2026-10-17T01:00:00.000Z' },
+    { id: 'late-cancelled', shipDate: '2026-10-17', status: 'cancelled', shippingStatus: 'pending' },
     { id: 'future', shipDate: '2026-10-28', shippingStatus: 'pending' },
   ], now)
 
