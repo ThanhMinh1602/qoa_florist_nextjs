@@ -99,6 +99,7 @@ export function serializeOrder(doc) {
       ? doc.addOnItems.map((item) => ({
         name: String(item.name || '').trim(),
         amount: Number(item.amount) || 0,
+        quantity: Math.max(1, Math.trunc(Number(item.quantity) || 1)),
         ...(item.accessoryId ? { accessoryId: String(item.accessoryId) } : {}),
       }))
       : [],

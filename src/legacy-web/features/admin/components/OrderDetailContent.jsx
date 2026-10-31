@@ -5,12 +5,14 @@ import { SHIPPING_PROVIDERS, SHIPPING_STATUS_META } from '../../../constants/cus
 import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
 import { fetchProductsApi } from '../../../api/productsApi'
 import { updateCustomRequestApi, recordOrderPaymentApi } from '../../../api/notificationsApi'
+import { useDialog } from '../../../context/DialogContext'
 import { toIsoDateInput, formatViDate, deliveryTimeSlotOnSave } from '../../../utils/dateFormat'
 import { formatMoney, normalizeOrderItems, toDateInputValue } from '../../../utils/money'
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { editableAddOnItems, normalizeAddOnItems, sumAddOnItems } from '../../../../lib/order-add-ons'
 import { normalizeTrackingCode } from '../../../utils/trackingCode'
 import { getInvoiceCode } from '../../../utils/invoiceCode'
+import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import OrderItemsEditor, { calcItemsSubtotal } from './OrderItemsEditor'
 import OrderMoneyFields from './OrderMoneyFields'
@@ -113,6 +115,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   },
   ref,
 ) {
+  const { confirm } = useDialog()
   const [products, setProducts] = useState([])
   const [items, setItems] = useState(() => normalizeOrderItems(request.items))
   const [money, setMoney] = useState(() => moneyStateFromRequest(request))
@@ -215,7 +218,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     setError('')
     try {
       const addOnItems = normalizeAddOnItems(money.addOnItems)
-      const result = await updateCustomRequestApi(request.id, {
+      const payload = {
         items,
         addOnItems,
         addOnAmount: totals.addOnAmount,
@@ -238,7 +241,23 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
         shippingProvider,
         shippingTrackingCode: normalizeTrackingCode(trackingCode),
         monthEndChecked,
-      })
+      }
+      let result
+      try {
+        result = await updateCustomRequestApi(request.id, payload)
+      } catch (stockError) {
+        if (stockError.code !== 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED') throw stockError
+        setIsSaving(false)
+        const approved = await confirm({
+          title: 'Xác nhận trừ kho âm',
+          message: stockConfirmationMessage(stockError.shortages, 'lưu đơn'),
+          confirmLabel: 'Vẫn lưu',
+          cancelLabel: 'Kiểm tra lại',
+        })
+        if (!approved) return null
+        setIsSaving(true)
+        result = await updateCustomRequestApi(request.id, { ...payload, confirmNegativeStock: true })
+      }
       applyFormState(formStateFromRequest(result.data))
       onUpdated?.(result.data)
       return result.data
@@ -495,11 +514,15 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 </ViewField>
                 <ViewField label="Yêu cầu thêm">
                   <span>{formatMoney(totals.addOnAmount)}</span>
-                  {editableAddOnItems(request).map((extra, index) => (
-                    <p key={`${extra.name}-${index}`} className="mt-0.5 text-[10px] font-medium text-outline">
-                      {extra.name}: {formatMoney(extra.amount)}
-                    </p>
-                  ))}
+                  {editableAddOnItems(request).map((extra, index) => {
+                    const qty = Math.max(1, Number(extra.quantity) || 1)
+                    const lineTotal = (Number(extra.amount) || 0) * qty
+                    return (
+                      <p key={`${extra.name}-${index}`} className="mt-0.5 text-[10px] font-medium text-outline">
+                        {extra.name}{qty > 1 ? ` ×${qty}` : ''}: {formatMoney(lineTotal)}
+                      </p>
+                    )
+                  })}
                 </ViewField>
                 <ViewField label="Cọc / CK">{formatMoney(totals.deposit)}</ViewField>
                 <ViewField label="Ship báo KH">{formatMoney(totals.shippingFee)}</ViewField>

@@ -97,7 +97,12 @@ function ManageUnifiedGrid({
         {items.map((item) => {
           const tone = getOrderDeliveryTone(item)
           const shippingStatus = SHIPPING_STATUS_META[item.shippingStatus] ?? SHIPPING_STATUS_META.pending
-          const extras = item.addOnItems?.map((extra) => extra.name).filter(Boolean).join(', ')
+          const extras = item.addOnItems?.map((extra) => {
+            const name = String(extra.name || '').trim()
+            if (!name) return ''
+            const qty = Math.max(1, Number(extra.quantity) || 1)
+            return qty > 1 ? `${name} ×${qty}` : name
+          }).filter(Boolean).join(', ')
           const isSelected = selectedIds.includes(item.id)
           const itemActionLabel = selectionMode ? (isSelected ? 'Bỏ chọn' : 'Chọn') : 'Xem chi tiết'
           return (

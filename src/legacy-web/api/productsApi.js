@@ -26,6 +26,10 @@ export function fetchProductsApi(params) {
   return apiRequest(`/products${query ? `?${query}` : ''}`)
 }
 
+export function fetchInventoryOverviewApi() {
+  return apiRequest('/products/inventory-overview')
+}
+
 export function createProductApi(data) {
   return apiRequest('/products', {
     method: 'POST',
@@ -36,6 +40,14 @@ export function createProductApi(data) {
 export function updateProductApi(id, data) {
   return apiRequest(`/products/${id}`, {
     method: 'PATCH',
+    body: JSON.stringify(data),
+  })
+}
+
+/** Cộng tồn nhanh: `{ colors: [{ id, qty }] }` hoặc `{ qty }` nếu SP không có màu. */
+export function restockProductApi(id, data) {
+  return apiRequest(`/products/${id}/restock`, {
+    method: 'POST',
     body: JSON.stringify(data),
   })
 }

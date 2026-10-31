@@ -31,8 +31,10 @@ export function buildCustomerOrderSummary(order) {
   if (order.addOnItems?.length) {
     lines.push('', 'YÊU CẦU THÊM')
     order.addOnItems.forEach((item) => {
-      const amount = Number(item.amount) > 0 ? ` — ${formatMoney(item.amount)}` : ''
-      lines.push(`• ${item.name || 'Yêu cầu thêm'}${amount}`)
+      const quantity = Math.max(1, Number(item.quantity) || 1)
+      const lineTotal = (Number(item.amount) || 0) * quantity
+      const amount = lineTotal > 0 ? ` — ${formatMoney(lineTotal)}` : ''
+      lines.push(`• ${item.name || 'Yêu cầu thêm'}${quantity > 1 ? ` ×${quantity}` : ''}${amount}`)
     })
   }
 

@@ -10,6 +10,7 @@ import {
 import LoadingOverlay from '../../../components/common/LoadingOverlay'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { useDialog } from '../../../context/DialogContext'
+import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
 import { useIsLgUp } from '../../../hooks/useMediaQuery'
 import { buildUnifiedManageItems } from '../../../utils/buildUnifiedManageItems'
 import {
@@ -241,7 +242,22 @@ function AdminManagePage() {
   async function handleShippingStatusChange(id, shippingStatus) {
     setUpdatingId(id)
     try {
-      const result = await updateCustomRequestApi(id, { shippingStatus })
+      let result
+      try {
+        result = await updateCustomRequestApi(id, { shippingStatus })
+      } catch (stockError) {
+        if (stockError.code !== 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED') throw stockError
+        setUpdatingId(null)
+        const approved = await confirm({
+          title: 'Xác nhận trừ kho âm',
+          message: stockConfirmationMessage(stockError.shortages, 'chuyển trạng thái giao'),
+          confirmLabel: 'Vẫn cập nhật',
+          cancelLabel: 'Hủy',
+        })
+        if (!approved) return
+        setUpdatingId(id)
+        result = await updateCustomRequestApi(id, { shippingStatus, confirmNegativeStock: true })
+      }
       setOrders((items) => items.map((item) => (item.id === id ? result.data : item)))
     } catch (err) {
       await alert({
@@ -499,7 +515,8 @@ function AdminManagePage() {
     filters.paymentStatus ||
     filters.duplicates ||
     filters.from ||
-    filters.to
+    filters.to ||
+    filters.ids
       ? 'Không có đơn khớp bộ lọc'
       : 'Chưa có đơn'
 

@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import MaterialIcon from '../../../../components/common/MaterialIcon'
 
 /**
- * Khung màn settings: panel trắng bo góc chiếm gần hết ngang + dọc.
+ * Khung màn settings: panel trắng bo góc.
+ * Cuộn theo main admin (không nested overflow) để trang dài như Hướng dẫn vẫn vuốt được.
  */
 function SettingsSubpageShell({
   title,
@@ -12,10 +13,14 @@ function SettingsSubpageShell({
   backTo = '/admin/settings',
   backLabel = 'Cài đặt web',
 }) {
+  const bottomPad = actions
+    ? 'pb-[calc(var(--admin-bottom-nav-offset)+4.75rem)]'
+    : 'pb-[calc(var(--admin-bottom-nav-offset)+1rem)]'
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col p-2 pb-[calc(var(--admin-bottom-nav-offset)+4.75rem)] sm:p-3 lg:p-4 lg:pb-4">
-        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-outline-variant/15 bg-white shadow-[0_8px_30px_rgba(74,48,32,0.06)]">
+    <div className="flex min-h-full flex-1 flex-col">
+      <div className={`flex flex-1 flex-col p-2 sm:p-3 lg:p-4 lg:pb-4 ${bottomPad}`}>
+        <section className="flex flex-1 flex-col rounded-2xl border border-outline-variant/15 bg-white shadow-[0_8px_30px_rgba(74,48,32,0.06)]">
           <header className="shrink-0 border-b border-outline-variant/15 px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4">
             <Link
               to={backTo}
@@ -39,7 +44,7 @@ function SettingsSubpageShell({
             </div>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 lg:p-6">
+          <div className="flex-1 p-4 sm:p-5 lg:p-6">
             {children}
           </div>
         </section>

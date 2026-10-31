@@ -1,5 +1,13 @@
 import { nameKey } from './name-key.js'
 
+export function addOnQuantity(item) {
+  return Math.max(1, Math.trunc(Number(item?.quantity) || 1))
+}
+
+export function addOnLineTotal(item) {
+  return Math.max(0, Number(item?.amount) || 0) * addOnQuantity(item)
+}
+
 export function normalizeAddOnItems(value) {
   if (!Array.isArray(value)) throw new Error('Danh sách yêu cầu thêm không hợp lệ.')
   const normalized = value.map((item) => {
@@ -9,7 +17,12 @@ export function normalizeAddOnItems(value) {
       throw new Error('Mỗi yêu cầu thêm cần tên và số tiền hợp lệ.')
     }
     const accessoryId = String(item?.accessoryId || '').trim()
-    return { name, amount: Math.round(amount), ...(accessoryId ? { accessoryId } : {}) }
+    return {
+      name,
+      amount: Math.round(amount),
+      quantity: addOnQuantity(item),
+      ...(accessoryId ? { accessoryId } : {}),
+    }
   })
   normalized.forEach((item, index) => {
     if (item.accessoryId) return
@@ -22,7 +35,7 @@ export function normalizeAddOnItems(value) {
 
 export function sumAddOnItems(items = []) {
   return (Array.isArray(items) ? items : []).reduce(
-    (sum, item) => sum + Math.max(0, Number(item?.amount) || 0),
+    (sum, item) => sum + addOnLineTotal(item),
     0,
   )
 }
@@ -32,9 +45,10 @@ export function editableAddOnItems(order) {
     return order.addOnItems.map((item) => ({
       name: item.name || '',
       amount: item.amount || 0,
+      quantity: addOnQuantity(item),
       ...(item.accessoryId ? { accessoryId: item.accessoryId } : {}),
     }))
   }
   const oldAmount = Number(order?.addOnAmount) || 0
-  return oldAmount > 0 ? [{ name: 'Yêu cầu khác', amount: oldAmount }] : []
+  return oldAmount > 0 ? [{ name: 'Yêu cầu khác', amount: oldAmount, quantity: 1 }] : []
 }

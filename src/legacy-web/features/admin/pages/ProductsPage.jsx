@@ -9,6 +9,7 @@ import {
   deactivateProductApi,
   deleteProductApi,
   fetchProductsApi,
+  restockProductApi,
 } from '../../../api/productsApi'
 import { useDialog } from '../../../context/DialogContext'
 import { useProducts } from '../../../hooks/swr'
@@ -20,6 +21,7 @@ import ProductColorSwatches from '../components/ProductColorSwatches'
 import AdminTablePagination from '../components/AdminTablePagination'
 import AdminFloatingMenu from '../components/AdminFloatingMenu'
 import NotificationBell from '../components/NotificationBell'
+import QuickRestockDialog from '../components/QuickRestockDialog'
 import ProductsListMobile, { ProductsListMobileSkeleton } from '../mobile/ProductsListMobile'
 
 const PAGE_SIZE = 10
@@ -43,7 +45,7 @@ const actionBtnClass =
   'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/55 bg-white/40 text-xs font-semibold backdrop-blur-md transition hover:bg-white/70 hover:shadow-sm disabled:opacity-50'
 
 
-function ProductMoreMenu({ product, disabled, onHide, onShow, onDelete }) {
+function ProductMoreMenu({ product, disabled, onRestock, onHide, onShow, onDelete }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
 
@@ -62,6 +64,19 @@ function ProductMoreMenu({ product, disabled, onHide, onShow, onDelete }) {
         <MaterialIcon name="more_vert" className="text-base" />
       </button>
       <AdminFloatingMenu open={open} anchorRef={rootRef} onClose={() => setOpen(false)} className="min-w-[10rem]">
+          <button
+            type="button"
+            role="menuitem"
+            disabled={disabled}
+            onClick={() => {
+              setOpen(false)
+              onRestock?.(product)
+            }}
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
+          >
+            <MaterialIcon name="add_box" className="text-base text-primary" />
+            Nhập kho
+          </button>
           {product.active ? (
             <button
               type="button"
@@ -109,12 +124,23 @@ function ProductMoreMenu({ product, disabled, onHide, onShow, onDelete }) {
   )
 }
 
-function ProductActionButtons({ product, disabled, onToggleActive, onDelete }) {
+function ProductActionButtons({ product, disabled, onRestock, onToggleActive, onDelete }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onRestock?.(product)}
+        className={`${actionBtnClass} text-primary`}
+        title="Nhập kho"
+        aria-label={`Nhập kho ${product.name}`}
+      >
+        <MaterialIcon name="add_box" className="text-base" />
+      </button>
       <ProductMoreMenu
         product={product}
         disabled={disabled}
+        onRestock={onRestock}
         onHide={(item) => onToggleActive(item, false)}
         onShow={(item) => onToggleActive(item, true)}
         onDelete={onDelete}
@@ -156,6 +182,9 @@ function ProductsPage() {
   } = useProducts()
   const [isBusy, setIsBusy] = useState(false)
   const [busyMessage, setBusyMessage] = useState('Đang xử lý...')
+  const [restockProduct, setRestockProduct] = useState(null)
+  const [restockBusy, setRestockBusy] = useState(false)
+  const [restockError, setRestockError] = useState('')
   const [search, setSearch] = useState('')
   const [desktopPage, setDesktopPage] = useState(1)
   const [selectedIds, setSelectedIds] = useState([])
@@ -353,8 +382,37 @@ function ProductsPage() {
     navigate(`/admin/products/${product.id}`)
   }
 
+  function openRestock(product) {
+    if (isBusy || restockBusy) return
+    setRestockError('')
+    setRestockProduct(product)
+  }
 
+  function closeRestock() {
+    if (restockBusy) return
+    setRestockProduct(null)
+    setRestockError('')
+  }
 
+  async function handleRestock(payload) {
+    if (!restockProduct || restockBusy) return
+    setRestockBusy(true)
+    setRestockError('')
+    try {
+      await restockProductApi(restockProduct.id, payload)
+      setRestockProduct(null)
+      await load()
+      await alert({
+        title: 'Đã nhập kho',
+        message: `Đã cộng tồn cho “${restockProduct.name}”.`,
+        variant: 'success',
+      })
+    } catch (err) {
+      setRestockError(err.message || 'Không thể nhập kho.')
+    } finally {
+      setRestockBusy(false)
+    }
+  }
 
   async function handleDeactivate(product) {
     if (isBusy) return
@@ -576,10 +634,11 @@ function ProductsPage() {
                 selectedIds={selectedIds}
                 onToggleSelect={toggleSelect}
                 onSelect={openEdit}
+                onRestock={openRestock}
                 onHide={handleDeactivate}
                 onShow={handleActivate}
                 onDelete={handleDelete}
-                busy={isBusy}
+                busy={isBusy || restockBusy}
               />
             )}
           </div>
@@ -635,6 +694,14 @@ function ProductsPage() {
           ) : null}
         </div>
 
+        <QuickRestockDialog
+          open={Boolean(restockProduct)}
+          product={restockProduct}
+          busy={restockBusy}
+          error={restockError}
+          onClose={closeRestock}
+          onSubmit={handleRestock}
+        />
         <LoadingOverlay open={isBusy} message={busyMessage} />
       </>
     )
@@ -657,6 +724,12 @@ function ProductsPage() {
           />
           <Link to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${lowStockOnly ? 'bg-primary text-white' : 'border border-outline-variant/30 bg-white text-primary'}`}>
             Sắp hết hàng
+          </Link>
+          <Link
+            to="/admin/products/inventory"
+            className="rounded-xl border border-outline-variant/30 bg-white px-3 py-2.5 text-xs font-semibold text-primary"
+          >
+            Tồn &amp; ưu tiên
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <NotificationBell compact />
@@ -832,7 +905,8 @@ function ProductsPage() {
                         >
                           <ProductActionButtons
                             product={product}
-                            disabled={isBusy}
+                            disabled={isBusy || restockBusy}
+                            onRestock={openRestock}
                             onToggleActive={(item, active) =>
                               active ? handleActivate(item) : handleDeactivate(item)
                             }
@@ -913,7 +987,8 @@ function ProductsPage() {
                     </button>
                     <ProductMoreMenu
                       product={product}
-                      disabled={isBusy}
+                      disabled={isBusy || restockBusy}
+                      onRestock={openRestock}
                       onHide={handleDeactivate}
                       onShow={handleActivate}
                       onDelete={handleDelete}
@@ -932,7 +1007,14 @@ function ProductsPage() {
         </div>
       ) : null}
 
-
+      <QuickRestockDialog
+        open={Boolean(restockProduct)}
+        product={restockProduct}
+        busy={restockBusy}
+        error={restockError}
+        onClose={closeRestock}
+        onSubmit={handleRestock}
+      />
       <LoadingOverlay open={isBusy} message={busyMessage} />
     </div>
   )

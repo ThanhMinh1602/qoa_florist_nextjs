@@ -6,6 +6,7 @@ export const swrKeys = {
   card: (id) => (id ? ['cards', id] : null),
   cards: (filters = {}) => ['cards', 'list', filters],
   products: (active) => ['products', active ?? 'all'],
+  inventoryOverview: ['products', 'inventory-overview'],
   publicCategories: ['categories', 'public'],
   adminCategories: ['categories', 'admin'],
   accessories: (activeOnly = false) => ['accessories', activeOnly ? 'active' : 'all'],

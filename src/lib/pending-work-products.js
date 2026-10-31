@@ -1,9 +1,16 @@
 import { suggestOrderShipDate, vietnamDateOnly } from './order-ship-date.js'
 
-/** Đã làm xong (không còn trong hàng chờ làm) */
-const FINISHED_PRODUCTION = new Set(['ready', 'done'])
-/** Đã ship / kết thúc giao */
-const FINISHED_SHIPPING = new Set(['delivered', 'returned', 'delivery_failed', 'cancelled'])
+/**
+ * Quy tắc chuẩn «Sản phẩm cần làm»:
+ * - Chỉ đơn Chưa giao / Đang lên đơn (chưa trừ khỏi danh sách).
+ * - Đã lên đơn · Đang giao · Đã giao · Trả hàng · Giao thất bại · Hủy → trừ ra.
+ * - Kho: Chưa giao / Đang lên đơn chưa động tới kho; từ Đã lên đơn mới trừ tồn.
+ * - Số SP = tổng quantity — không phải 1 đơn = 1 SP.
+ * - Phụ kiện thêm hiển thị riêng, không cộng vào «X SP».
+ */
+
+/** Còn trong hàng «cần làm» — chưa trừ. */
+const PENDING_WORK_SHIPPING = new Set(['pending', 'booking'])
 
 function normalizeName(value) {
   return String(value || '')
@@ -20,12 +27,12 @@ export function isBoxProductName(name) {
   return /(^|\s)(hop|box)(\s|$)/.test(text) || text.includes('hop hoa') || text.startsWith('hop')
 }
 
-function isPendingWorkOrder(order) {
+export function isPendingWorkOrder(order) {
   if (!order) return false
-  if (order.status === 'cancelled' || order.shippingStatus === 'cancelled') return false
-  if (FINISHED_PRODUCTION.has(order.status)) return false
-  if (FINISHED_SHIPPING.has(order.shippingStatus)) return false
-  return true
+  if (order.status === 'cancelled') return false
+  const shipping = String(order.shippingStatus || 'pending').trim() || 'pending'
+  if (shipping === 'cancelled') return false
+  return PENDING_WORK_SHIPPING.has(shipping)
 }
 
 function workDate(order) {
@@ -45,22 +52,35 @@ function addOnLineKey(name) {
   return normalizeName(name) || name
 }
 
+function uniqueIds(lists = []) {
+  const set = new Set()
+  for (const list of lists) {
+    for (const id of list || []) {
+      if (id) set.add(String(id))
+    }
+  }
+  return [...set]
+}
+
 /**
- * Sản phẩm còn cần làm (chưa ready/done) và chưa ship.
- * Gom theo ngày; tách theo màu + ghi chú SP; kèm phụ kiện thêm.
+ * Sản phẩm trong đơn chưa tới «đã giao trở lên».
+ * Gom theo ngày giao; tách theo màu + ghi chú SP; kèm phụ kiện thêm.
  */
 export function buildPendingWorkProducts(orders = []) {
   const pendingOrders = orders.filter(isPendingWorkOrder)
   let totalQuantity = 0
   let boxQuantity = 0
+  let addOnQuantity = 0
   const byDateMap = new Map()
 
   for (const order of pendingOrders) {
+    const orderId = String(order.id || order._id || '')
     const dateKey = workDate(order) || ''
     if (!byDateMap.has(dateKey)) {
-      byDateMap.set(dateKey, { products: new Map(), addOns: new Map() })
+      byDateMap.set(dateKey, { products: new Map(), addOns: new Map(), orderIds: new Set() })
     }
     const dayBucket = byDateMap.get(dateKey)
+    if (orderId) dayBucket.orderIds.add(orderId)
 
     for (const item of order.items || []) {
       const quantity = Math.max(1, Number(item.quantity) || 1)
@@ -81,9 +101,11 @@ export function buildPendingWorkProducts(orders = []) {
         note,
         quantity: 0,
         isBox,
+        orderIds: new Set(),
       }
       prev.quantity += quantity
       prev.isBox = prev.isBox || isBox
+      if (orderId) prev.orderIds.add(orderId)
       dayBucket.products.set(key, prev)
     }
 
@@ -91,31 +113,57 @@ export function buildPendingWorkProducts(orders = []) {
       const name = String(addOn?.name || '').trim()
       if (!name) continue
       const key = addOnLineKey(name)
+      const quantity = Math.max(1, Math.trunc(Number(addOn?.quantity) || 1))
+      const unitAmount = Number(addOn?.amount) || 0
+      addOnQuantity += quantity
       const prev = dayBucket.addOns.get(key) || {
         name,
         quantity: 0,
         amount: 0,
+        orderIds: new Set(),
       }
-      prev.quantity += 1
-      prev.amount += Number(addOn?.amount) || 0
+      prev.quantity += quantity
+      prev.amount += unitAmount * quantity
+      if (orderId) prev.orderIds.add(orderId)
       dayBucket.addOns.set(key, prev)
     }
   }
 
   const byDate = [...byDateMap.entries()]
     .map(([date, dayBucket]) => {
-      const products = [...dayBucket.products.values()].sort(
-        (left, right) => right.quantity - left.quantity
-          || left.productName.localeCompare(right.productName, 'vi')
-          || left.color.localeCompare(right.color, 'vi'),
-      )
-      const addOns = [...dayBucket.addOns.values()].sort(
-        (left, right) => right.quantity - left.quantity || left.name.localeCompare(right.name, 'vi'),
-      )
+      const products = [...dayBucket.products.values()]
+        .map((product) => ({
+          productId: product.productId,
+          productName: product.productName,
+          color: product.color,
+          note: product.note,
+          quantity: product.quantity,
+          isBox: product.isBox,
+          orderIds: [...product.orderIds],
+          orderCount: product.orderIds.size,
+        }))
+        .sort(
+          (left, right) => right.quantity - left.quantity
+            || left.productName.localeCompare(right.productName, 'vi')
+            || left.color.localeCompare(right.color, 'vi'),
+        )
+      const addOns = [...dayBucket.addOns.values()]
+        .map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          amount: item.amount,
+          orderIds: [...item.orderIds],
+          orderCount: item.orderIds.size,
+        }))
+        .sort((left, right) => right.quantity - left.quantity || left.name.localeCompare(right.name, 'vi'))
+
       return {
         date,
+        orderIds: [...dayBucket.orderIds],
+        orderCount: dayBucket.orderIds.size,
         totalQuantity: products.reduce((sum, item) => sum + item.quantity, 0),
         boxQuantity: products.filter((item) => item.isBox).reduce((sum, item) => sum + item.quantity, 0),
+        addOnQuantity: addOns.reduce((sum, item) => sum + item.quantity, 0),
         products,
         addOns,
       }
@@ -130,15 +178,24 @@ export function buildPendingWorkProducts(orders = []) {
   return {
     totalQuantity,
     boxQuantity,
+    addOnQuantity,
     orderCount: pendingOrders.length,
     byDate,
   }
 }
 
 function summarizeByDate(byDate) {
+  const orderIds = uniqueIds(byDate.map((day) => {
+    const fromProducts = (day.products || []).flatMap((item) => item.orderIds || [])
+    const fromAddOns = (day.addOns || []).flatMap((item) => item.orderIds || [])
+    return day.orderIds?.length ? day.orderIds : [...fromProducts, ...fromAddOns]
+  }))
+
   return {
     totalQuantity: byDate.reduce((sum, day) => sum + day.totalQuantity, 0),
     boxQuantity: byDate.reduce((sum, day) => sum + day.boxQuantity, 0),
+    addOnQuantity: byDate.reduce((sum, day) => sum + (day.addOnQuantity || 0), 0),
+    orderCount: orderIds.length,
     dayCount: byDate.length,
     byDate,
   }
@@ -146,6 +203,7 @@ function summarizeByDate(byDate) {
 
 /**
  * Lọc bảng tồn cần làm: theo khoảng ngày, loại (hộp), và tên sản phẩm / phụ kiện.
+ * Số đơn sau lọc = unique orderIds còn lại trên các dòng khớp.
  */
 export function filterPendingWorkProducts(pendingWork, filters = {}) {
   const from = String(filters.from || '').trim()
@@ -176,12 +234,20 @@ export function filterPendingWorkProducts(pendingWork, filters = {}) {
 
       if (!products.length && !addOns.length) return null
 
+      const orderIds = uniqueIds([
+        ...products.map((item) => item.orderIds || []),
+        ...addOns.map((item) => item.orderIds || []),
+      ])
+
       return {
         date,
         products,
         addOns,
+        orderIds,
+        orderCount: orderIds.length,
         totalQuantity: products.reduce((sum, item) => sum + item.quantity, 0),
         boxQuantity: products.filter((item) => item.isBox).reduce((sum, item) => sum + item.quantity, 0),
+        addOnQuantity: addOns.reduce((sum, item) => sum + item.quantity, 0),
       }
     })
     .filter(Boolean)

@@ -74,9 +74,15 @@ export const ADMIN_SIDEBAR_SECTIONS = [
     icon: 'local_florist',
     children: [
       {
+        to: '/admin/products/inventory',
+        label: 'Tồn kho & ưu tiên',
+        icon: 'warehouse',
+      },
+      {
         to: '/admin/products',
         label: 'Sản phẩm',
         icon: 'inventory_2',
+        end: true,
       },
       {
         to: '/admin/categories',
@@ -110,6 +116,11 @@ export const ADMIN_SIDEBAR_SECTIONS = [
         to: '/admin/settings',
         label: 'Cài đặt web',
         icon: 'tune',
+      },
+      {
+        to: '/admin/settings/guide',
+        label: 'Hướng dẫn',
+        icon: 'menu_book',
       },
       {
         to: '/admin/change-password',

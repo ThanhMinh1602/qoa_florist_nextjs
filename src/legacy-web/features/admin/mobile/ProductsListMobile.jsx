@@ -28,9 +28,9 @@ function ProductThumb({ product }) {
 }
 
 const MENU_WIDTH = 152
-const MENU_EST_HEIGHT = 96
+const MENU_EST_HEIGHT = 132
 
-function ProductMoreMenu({ product, disabled, onHide, onShow, onDelete }) {
+function ProductMoreMenu({ product, disabled, onRestock, onHide, onShow, onDelete }) {
   const [open, setOpen] = useState(false)
   const [coords, setCoords] = useState({ top: 0, left: 0, openUp: false })
   const buttonRef = useRef(null)
@@ -119,6 +119,16 @@ function ProductMoreMenu({ product, disabled, onHide, onShow, onDelete }) {
               }}
               className="overflow-hidden rounded-lg border border-outline-variant/25 bg-surface-container-lowest py-1 shadow-xl shadow-primary/15"
             >
+              <button
+                type="button"
+                role="menuitem"
+                disabled={disabled}
+                onClick={() => runAction(onRestock)}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-on-surface hover:bg-surface-container-low disabled:opacity-50"
+              >
+                <MaterialIcon name="add_box" className="text-sm text-primary" />
+                Nhập kho
+              </button>
               {product.active ? (
                 <button
                   type="button"
@@ -165,6 +175,7 @@ function ProductsListMobile({
   selectedIds = [],
   onToggleSelect,
   onSelect,
+  onRestock,
   onHide,
   onShow,
   onDelete,
@@ -218,6 +229,7 @@ function ProductsListMobile({
               <ProductMoreMenu
                 product={product}
                 disabled={busy}
+                onRestock={onRestock}
                 onHide={onHide}
                 onShow={onShow}
                 onDelete={onDelete}

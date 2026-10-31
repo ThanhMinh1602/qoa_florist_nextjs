@@ -3,7 +3,9 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { Product } from '../models/Product.js'
 import { Category } from '../models/Category.js'
+import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../models/CustomerRequest.js'
 import { findDuplicateName, nameKey, normalizeDisplayName } from '../../lib/name-key.js'
+import { buildInventoryOverview } from '../../lib/inventory-overview.js'
 
 const router = Router()
 
@@ -444,6 +446,41 @@ router.get('/catalog/:id', async (req, res, next) => {
 
 router.use(requireAuth)
 
+/** Tồn kho vs nhu cầu đơn Chưa giao / Đang lên đơn — ưu tiên làm hàng. */
+router.get('/inventory-overview', async (req, res, next) => {
+  try {
+    const [products, orders] = await Promise.all([
+      Product.find({ ...NOT_DELETED }).sort({ name: 1 }).lean(),
+      CustomerRequest.find({
+        ...ACTIVE_ORDER_FILTER,
+        status: { $ne: 'cancelled' },
+        shippingStatus: { $in: ['pending', 'booking'] },
+      })
+        .select('id status shippingStatus shipDate orderDate deliveryDate createdAt items')
+        .lean(),
+    ])
+
+    const serializedProducts = products.map((product) => {
+      const { images, colors } = resolveProductColors(product)
+      return {
+        id: product.id,
+        code: product.code,
+        name: product.name,
+        active: product.active !== false,
+        stock: colors.length ? sumColorStocks(colors) : (product.stock ?? 0),
+        colors,
+        images,
+        mainImage: images.find((image) => image.isMain)?.url || images[0]?.url || '',
+      }
+    })
+
+    const data = buildInventoryOverview(serializedProducts, orders)
+    res.json({ success: true, data })
+  } catch (error) {
+    next(error)
+  }
+})
+
 router.get('/', async (req, res, next) => {
   try {
     const { active, q } = req.query
@@ -602,6 +639,59 @@ router.patch('/:id', async (req, res, next) => {
     res.json({ success: true, data: serializeProduct(lean, categoryMap) })
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ success: false, message: error.keyPattern?.nameKey ? 'Tên sản phẩm đã tồn tại.' : 'Mã sản phẩm đã tồn tại.' })
+    next(error)
+  }
+})
+
+/** Cộng tồn nhanh khi hàng về — không mở form sửa đầy đủ. */
+router.post('/:id/restock', async (req, res, next) => {
+  try {
+    const existing = await Product.findOne({ id: req.params.id, ...NOT_DELETED })
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm.' })
+    }
+
+    const { colors: resolvedColors } = resolveProductColors(existing.toObject())
+    const increments = Array.isArray(req.body?.colors) ? req.body.colors : []
+    const fallbackQty = Math.max(0, Math.trunc(Number(req.body?.qty) || 0))
+
+    if (resolvedColors.length) {
+      const byId = new Map(
+        increments
+          .map((item) => [String(item?.id || '').trim(), Math.max(0, Math.trunc(Number(item?.qty) || 0))])
+          .filter(([id, qty]) => id && qty > 0),
+      )
+      if (!byId.size) {
+        return res.status(400).json({ success: false, message: 'Nhập số lượng nhập kho cho ít nhất một màu.' })
+      }
+
+      const nextColors = resolvedColors.map((color) => {
+        const add = byId.get(String(color.id || '')) || 0
+        return {
+          ...color,
+          stock: normalizeColorStock(color.stock, 0) + add,
+        }
+      })
+      const unknown = [...byId.keys()].filter((id) => !resolvedColors.some((color) => String(color.id) === id))
+      if (unknown.length) {
+        return res.status(400).json({ success: false, message: 'Có màu không thuộc sản phẩm này.' })
+      }
+
+      existing.colors = nextColors
+      existing.images = flattenColorImages(nextColors)
+      existing.stock = sumColorStocks(nextColors)
+    } else {
+      if (fallbackQty <= 0) {
+        return res.status(400).json({ success: false, message: 'Nhập số lượng nhập kho lớn hơn 0.' })
+      }
+      existing.stock = normalizeColorStock(existing.stock, 0) + fallbackQty
+    }
+
+    await existing.save()
+    const lean = existing.toObject()
+    const categoryMap = await loadCategoryMap(lean.categoryIds || [])
+    res.json({ success: true, data: serializeProduct(lean, categoryMap) })
+  } catch (error) {
     next(error)
   }
 })

@@ -149,6 +149,7 @@ const customerRequestSchema = new mongoose.Schema(
       type: [{
         name: { type: String, required: true, trim: true },
         amount: { type: Number, required: true, min: 0 },
+        quantity: { type: Number, default: 1, min: 1 },
         accessoryId: { type: String, default: '' },
         _id: false,
       }],

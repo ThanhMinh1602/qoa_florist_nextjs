@@ -25,7 +25,12 @@ export function buildProductionOrdersRows(orders = []) {
         String(source.customerName || order.primaryName || '').trim(),
         String(source.customerPhone || order.secondaryPhone || '').trim(),
         items.map(productLabel).join('\n'),
-        addOnItems.map((item) => String(item.name || '').trim()).filter(Boolean).join('\n'),
+        addOnItems.map((item) => {
+          const name = String(item.name || '').trim()
+          if (!name) return ''
+          const quantity = Math.max(1, Number(item.quantity) || 1)
+          return quantity > 1 ? `${quantity}× ${name}` : name
+        }).filter(Boolean).join('\n'),
         items.filter((item) => item.note).map((item) => `${productLabel(item)}: ${item.note}`).join('\n'),
         String(source.note || order.note || '').trim(),
       ]
@@ -61,7 +66,10 @@ function countNeededProducts(orders = []) {
       productLines += 1
       productQuantity += Math.max(1, Number(item.quantity) || 1)
     }
-    addOnCount += addOnItems.filter((item) => String(item?.name || '').trim()).length
+    addOnCount += addOnItems.reduce((sum, item) => {
+      if (!String(item?.name || '').trim()) return sum
+      return sum + Math.max(1, Number(item.quantity) || 1)
+    }, 0)
   }
 
   return { productQuantity, productLines, addOnCount, orderCount: Array.isArray(orders) ? orders.length : 0 }

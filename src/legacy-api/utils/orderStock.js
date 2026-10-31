@@ -1,5 +1,16 @@
 import { Product } from '../models/Product.js'
 
+/**
+ * Kho chỉ bị trừ khi đơn đã «chốt» giao từ Đã lên đơn trở đi.
+ * Chưa giao / Đang lên đơn: chưa động tới kho.
+ * Hủy / trả / giao thất bại: trả kho nếu trước đó đã trừ.
+ */
+const STOCK_HELD_SHIPPING = new Set(['booked', 'shipping', 'delivered', 'redelivery'])
+
+export function orderHoldsStock(shippingStatus) {
+  return STOCK_HELD_SHIPPING.has(String(shippingStatus || '').trim())
+}
+
 function normalizeColorKey(value) {
   return String(value || '')
     .trim()
@@ -10,7 +21,7 @@ function normalizeColorKey(value) {
 }
 
 function colorStock(color) {
-  return Number.isFinite(Number(color?.stock)) ? Math.trunc(Number(color.stock)) : 0
+  return Number.isFinite(Number(color?.stock)) ? Math.trunc(color.stock) : 0
 }
 
 function resolveColorIndex(colors = [], colorName = '') {
@@ -47,9 +58,14 @@ export function quantitiesByProduct(items = []) {
   return quantities
 }
 
-export async function getStockShortages(items) {
+/**
+ * @param {object[]} items - SP sắp trừ
+ * @param {object[]} [creditItems] - SP sắp hoàn lại trước khi trừ (đơn đang giữ kho, đổi SL)
+ */
+export async function getStockShortages(items, creditItems = []) {
   const quantities = quantitiesByProductColor(items)
   if (!quantities.size) return []
+  const credits = quantitiesByProductColor(creditItems)
 
   const productIds = [...new Set([...quantities.keys()].map((key) => key.split('||')[0]))]
   const products = await Product.find({ id: { $in: productIds }, deletedAt: null })
@@ -62,36 +78,38 @@ export async function getStockShortages(items) {
     const [productId, colorKey] = mapKey.split('||')
     const product = byId.get(productId)
     if (!product) continue
+    const credit = credits.get(mapKey) || 0
 
     const colors = Array.isArray(product.colors) ? product.colors : []
     if (colors.length) {
       const colorIndex = resolveColorIndex(colors, colorKey)
       const color = colors[colorIndex]
-      const stock = colorStock(color)
+      const stock = colorStock(color) + credit
       const remaining = stock - requested
       if (remaining < 0) {
         shortages.push({
           productId: product.id,
           productName: product.name,
           color: color?.name || '',
-          stock,
+          stock: colorStock(color),
           requested,
-          remaining,
+          remaining: colorStock(color) - requested,
         })
       }
       continue
     }
 
-    const stock = product.stock ?? 0
+    const rawStock = product.stock ?? 0
+    const stock = rawStock + credit
     const remaining = stock - requested
     if (remaining < 0) {
       shortages.push({
         productId: product.id,
         productName: product.name,
         color: '',
-        stock,
+        stock: rawStock,
         requested,
-        remaining,
+        remaining: rawStock - requested,
       })
     }
   }
@@ -99,7 +117,9 @@ export async function getStockShortages(items) {
   return shortages
 }
 
-export async function deductOrderStock(items) {
+/** direction: -1 trừ kho, +1 hoàn kho */
+export async function adjustOrderStock(items, direction = -1) {
+  const sign = direction >= 0 ? 1 : -1
   const quantities = quantitiesByProductColor(items)
   if (!quantities.size) return
 
@@ -111,6 +131,7 @@ export async function deductOrderStock(items) {
 
   const ops = []
   for (const [mapKey, quantity] of quantities) {
+    const delta = sign * quantity
     const [productId, colorKey] = mapKey.split('||')
     const product = byId.get(productId)
     if (!product) continue
@@ -125,8 +146,8 @@ export async function deductOrderStock(items) {
             filter: { id: productId, deletedAt: null },
             update: {
               $inc: {
-                stock: -quantity,
-                'colors.$[color].stock': -quantity,
+                stock: delta,
+                'colors.$[color].stock': delta,
               },
             },
             arrayFilters: [{ 'color.id': colorId }],
@@ -139,10 +160,54 @@ export async function deductOrderStock(items) {
     ops.push({
       updateOne: {
         filter: { id: productId, deletedAt: null },
-        update: { $inc: { stock: -quantity } },
+        update: { $inc: { stock: delta } },
       },
     })
   }
 
   if (ops.length) await Product.bulkWrite(ops)
+}
+
+export async function deductOrderStock(items) {
+  return adjustOrderStock(items, -1)
+}
+
+export async function restoreOrderStock(items) {
+  return adjustOrderStock(items, 1)
+}
+
+/**
+ * Đồng bộ kho khi đổi trạng thái giao / dòng SP.
+ * Trả về { applied, shortages } — shortages chỉ khi sắp trừ kho.
+ */
+export async function syncOrderStockChange({
+  previousShippingStatus,
+  nextShippingStatus,
+  previousItems = [],
+  nextItems = [],
+  confirmNegativeStock = false,
+}) {
+  const wasHeld = orderHoldsStock(previousShippingStatus)
+  const willHold = orderHoldsStock(nextShippingStatus)
+
+  if (!wasHeld && !willHold) {
+    return { applied: false, shortages: [] }
+  }
+
+  let shortages = []
+  if (willHold) {
+    shortages = await getStockShortages(nextItems, wasHeld ? previousItems : [])
+    if (shortages.length && confirmNegativeStock !== true) {
+      const error = new Error('Đơn hàng sẽ làm tồn kho âm. Vui lòng xác nhận trước khi tiếp tục.')
+      error.status = 409
+      error.code = 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED'
+      error.shortages = shortages
+      throw error
+    }
+  }
+
+  if (wasHeld) await restoreOrderStock(previousItems)
+  if (willHold) await deductOrderStock(nextItems)
+
+  return { applied: wasHeld || willHold, shortages }
 }

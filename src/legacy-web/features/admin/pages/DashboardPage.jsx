@@ -11,8 +11,9 @@ import { getInvoiceCode } from '../../../utils/invoiceCode'
 import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
 import { isoToDmY } from '../../../utils/dateFormat'
 import { filterPendingWorkProducts } from '../../../../lib/pending-work-products'
+import { manageOrdersByIdsHref } from '../../../utils/orderFilters'
 
-const EMPTY_PENDING_WORK = { totalQuantity: 0, boxQuantity: 0, orderCount: 0, byDate: [] }
+const EMPTY_PENDING_WORK = { totalQuantity: 0, boxQuantity: 0, addOnQuantity: 0, orderCount: 0, byDate: [] }
 const EMPTY_WORK_FILTERS = { from: '', to: '', kind: 'all', q: '' }
 
 /** Gom theo tên + màu (bỏ ghi chú) để hiện tóm tắt trên danh sách card. */
@@ -343,7 +344,7 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
             <h3 className="font-display text-lg text-primary lg:text-xl">Sản phẩm cần làm</h3>
           </div>
           <p className="mt-1 pl-10 text-xs text-on-surface-variant">
-            Chưa làm · chưa ship · theo ngày giao
+            Chỉ đơn Chưa giao / Đang lên đơn · từ Đã lên đơn trừ khỏi list · kho cũng chỉ trừ từ Đã lên đơn
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -355,9 +356,14 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
               {filtered.boxQuantity} hộp
             </span>
           ) : null}
-          <span className="rounded-full bg-surface-container px-2.5 py-1 font-medium text-on-surface-variant">
-            {hasFilters ? `${filtered.dayCount} ngày` : `${pendingWork.orderCount || 0} đơn`}
+          <span className="rounded-full bg-surface-container px-2.5 py-1 font-medium tabular-nums text-on-surface-variant">
+            {filtered.orderCount ?? pendingWork.orderCount ?? 0} đơn
           </span>
+          {hasFilters ? (
+            <span className="rounded-full bg-surface-container px-2.5 py-1 font-medium text-on-surface-variant">
+              {filtered.dayCount} ngày
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -474,6 +480,7 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
                 <p className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-on-surface-variant">
                   {day.totalQuantity} SP
                   {day.boxQuantity > 0 ? ` · ${day.boxQuantity} hộp` : ''}
+                  {day.orderCount ? ` · ${day.orderCount} đơn` : ''}
                 </p>
               </div>
 
@@ -516,6 +523,19 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
                     ) : (
                       <div className="mt-auto" />
                     )}
+                    {product.orderIds?.length ? (
+                      <Link
+                        to={manageOrdersByIdsHref(product.orderIds)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex items-center gap-0.5 text-[10px] font-semibold text-primary hover:underline"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        Xem đơn cần làm
+                        <span className="tabular-nums">({product.orderCount || product.orderIds.length})</span>
+                        <MaterialIcon name="arrow_forward" className="text-xs" />
+                      </Link>
+                    ) : null}
                   </article>
                 ))}
               </div>

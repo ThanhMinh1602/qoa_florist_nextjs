@@ -225,9 +225,14 @@ function ManageUnifiedTable({
                     {formatMoney(item.addOnAmount)}
                     {item.addOnItems?.length ? (
                       <div className="mt-1 break-words text-[10px] font-normal text-outline">
-                        {item.addOnItems.map((extra, extraIndex) => (
-                          <p key={`${extra.name}-${extraIndex}`}>{extra.name}</p>
-                        ))}
+                        {item.addOnItems.map((extra, extraIndex) => {
+                          const qty = Math.max(1, Number(extra.quantity) || 1)
+                          return (
+                            <p key={`${extra.name}-${extraIndex}`}>
+                              {extra.name}{qty > 1 ? ` ×${qty}` : ''}
+                            </p>
+                          )
+                        })}
                       </div>
                     ) : null}
                   </td>

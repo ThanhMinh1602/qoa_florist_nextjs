@@ -14,6 +14,7 @@ const CreateQrPage = lazy(() => import('./features/admin/pages/CreateQrPage'))
 const DashboardPage = lazy(() => import('./features/admin/pages/DashboardPage'))
 const LoginPage = lazy(() => import('./features/admin/pages/LoginPage'))
 const ProductsPage = lazy(() => import('./features/admin/pages/ProductsPage'))
+const InventoryOverviewPage = lazy(() => import('./features/admin/pages/InventoryOverviewPage'))
 const ProductEditPage = lazy(() => import('./features/admin/pages/ProductEditPage'))
 const ProductDetailPage = lazy(() => import('./features/admin/pages/ProductDetailPage'))
 const CategoriesPage = lazy(() => import('./features/admin/pages/CategoriesPage'))
@@ -27,6 +28,7 @@ const SettingsHeroPage = lazy(() => import('./features/admin/pages/settings/Sett
 const SettingsPriceTiersPage = lazy(() => import('./features/admin/pages/settings/SettingsPriceTiersPage'))
 const SettingsSectionsPage = lazy(() => import('./features/admin/pages/settings/SettingsSectionsPage'))
 const SettingsBackupPage = lazy(() => import('./features/admin/pages/settings/SettingsBackupPage'))
+const SettingsGuidePage = lazy(() => import('./features/admin/pages/settings/SettingsGuidePage'))
 const GalaxyOfLoveScreen = lazy(() => import('./features/greeting/GalaxyOfLoveScreen'))
 const GreetingPage = lazy(() => import('./features/greeting/pages/GreetingPage'))
 const LandingPage = lazy(() => import('./features/landing/pages/LandingPage'))
@@ -67,6 +69,7 @@ function App() {
           <Route path="calendar" element={<AdminCalendarPage />} />
           <Route path="orders" element={<Navigate to="/admin/manage" replace />} />
           <Route path="products" element={<ProductsPage />} />
+          <Route path="products/inventory" element={<InventoryOverviewPage />} />
           <Route path="products/new" element={<ProductDetailPage />} />
           <Route path="products/:productId" element={<ProductDetailPage />} />
           <Route path="products/:productId/edit" element={<ProductEditPage />} />
@@ -78,6 +81,7 @@ function App() {
           <Route path="cashbook" element={<CashbookPage />} />
           <Route path="settings">
             <Route index element={<SiteSettingsPage />} />
+            <Route path="guide" element={<SettingsGuidePage />} />
             <Route path="google-calendar" element={<SettingsGoogleCalendarPage />} />
             <Route path="hero" element={<SettingsHeroPage />} />
             <Route path="sections" element={<SettingsSectionsPage />} />

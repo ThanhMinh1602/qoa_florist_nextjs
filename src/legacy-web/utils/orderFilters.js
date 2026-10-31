@@ -13,6 +13,8 @@ export const EMPTY_ORDER_FILTERS = {
   dateField: 'shipDate',
   from: '',
   to: '',
+  /** Comma-separated order ids — dùng khi mở từ thẻ SP cần làm */
+  ids: '',
 }
 
 export const ORDER_DATE_FIELD_OPTIONS = [
@@ -84,6 +86,14 @@ export function matchOrderDatePreset(from, to, now = new Date()) {
   return 'custom'
 }
 
+function normalizeIdsParam(raw) {
+  const parts = String(raw || '')
+    .split(/[,\s]+/)
+    .map((id) => id.trim())
+    .filter(Boolean)
+  return [...new Set(parts)].join(',')
+}
+
 export function parseOrderFiltersFromSearch(searchParams) {
   const dateFieldRaw = searchParams.get('dateField')
   const from = searchParams.get('from') || ''
@@ -97,6 +107,7 @@ export function parseOrderFiltersFromSearch(searchParams) {
     dateField: DATE_FIELDS.includes(dateFieldRaw) ? dateFieldRaw : 'shipDate',
     from,
     to,
+    ids: normalizeIdsParam(searchParams.get('ids')),
     preset: matchOrderDatePreset(from, to),
   }
 }
@@ -113,6 +124,8 @@ export function serializeOrderFilters(filters) {
   if (filters.dateField && filters.dateField !== 'shipDate') {
     params.set('dateField', filters.dateField)
   }
+  const ids = normalizeIdsParam(filters.ids)
+  if (ids) params.set('ids', ids)
   return params
 }
 
@@ -124,7 +137,18 @@ export function countActiveOrderFilters(filters) {
   if (filters.paymentStatus) count += 1
   if (filters.duplicates) count += 1
   if (filters.from || filters.to) count += 1
+  if (normalizeIdsParam(filters.ids)) count += 1
   return count
+}
+
+/** Link tới Quản lý đơn, lọc đúng các đơn theo id. */
+export function manageOrdersByIdsHref(orderIds) {
+  const ids = normalizeIdsParam(
+    Array.isArray(orderIds) ? orderIds.join(',') : orderIds,
+  )
+  if (!ids) return '/admin/manage'
+  const params = serializeOrderFilters({ ...EMPTY_ORDER_FILTERS, ids })
+  return `/admin/manage?${params.toString()}`
 }
 
 function shortIso(iso) {
@@ -135,6 +159,11 @@ function shortIso(iso) {
 
 export function summarizeActiveOrderFilters(filters) {
   const chips = []
+  const ids = normalizeIdsParam(filters.ids)
+  if (ids) {
+    const count = ids.split(',').length
+    chips.push({ id: 'ids', label: count === 1 ? '1 đơn chọn' : `${count} đơn chọn` })
+  }
   if (filters.duplicates) chips.push({ id: 'duplicates', label: 'Có thể trùng' })
   const preset = ORDER_DATE_PRESETS.find((item) => item.id === filters.preset)
   if (preset) {
@@ -172,5 +201,6 @@ export function toOrderListQuery(filters, { page, limit }) {
     from: filters.from,
     to: filters.to,
     dateField: filters.from || filters.to ? filters.dateField : '',
+    ids: normalizeIdsParam(filters.ids),
   }
 }

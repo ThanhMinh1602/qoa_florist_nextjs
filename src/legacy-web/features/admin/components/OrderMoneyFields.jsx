@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom'
 import useSWR, { useSWRConfig } from 'swr'
 import { ImeInput } from '../../../components/common/ImeTextField'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import NumericInput from '../../../components/common/NumericInput'
 import { createAccessoryApi, fetchAccessoriesApi } from '../../../api/accessoriesApi'
 import { swrKeys } from '../../../hooks/swr/keys'
 import { formatMoney } from '../../../utils/money'
 import { matchesSearch } from '../../../utils/searchText'
 import { calcOrderMoney } from '../../../utils/orderMoney'
-import { sumAddOnItems } from '../../../../lib/order-add-ons'
+import { addOnLineTotal, addOnQuantity, sumAddOnItems } from '../../../../lib/order-add-ons'
 import { findDuplicateName, nameKey } from '../../../../lib/name-key'
 import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerOptionClass, pickerTriggerClass } from './AdminDropdownSearch'
 import AdminFloatingMenu from './AdminFloatingMenu'
@@ -70,8 +71,12 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
     }
   }
 
+  function updateAddOn(index, patch) {
+    onChange('addOnItems', addOnItemsRef.current.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)))
+  }
+
   function addAccessory(accessory) {
-    onChange('addOnItems', [...addOnItemsRef.current, { name: accessory.name, amount: accessory.price, accessoryId: accessory.id }])
+    onChange('addOnItems', [...addOnItemsRef.current, { name: accessory.name, amount: accessory.price, quantity: 1, accessoryId: accessory.id }])
     setAccessoryMenuOpen(false)
   }
   const privateAccessoryErrors = addOnItemsRef.current.map((item, index) => {
@@ -103,7 +108,7 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
     try {
       const response = await createAccessoryApi({ name, price: Number(quickPrice), active: true })
       const item = response.data
-      onChange('addOnItems', [...addOnItemsRef.current, { name: item.name, amount: item.price, accessoryId: item.id }])
+      onChange('addOnItems', [...addOnItemsRef.current, { name: item.name, amount: item.price, quantity: 1, accessoryId: item.id }])
       setQuickName('')
       setQuickPrice('')
       setQuickCreateOpen(false)
@@ -148,7 +153,7 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
             disabled={hasIncompletePrivateAccessory}
             onClick={() => {
               if (hasIncompletePrivateAccessory) return
-              onChange('addOnItems', [...addOnItemsRef.current, { name: '', amount: '' }])
+              onChange('addOnItems', [...addOnItemsRef.current, { name: '', amount: '', quantity: 1 }])
             }}
             className="inline-flex items-center gap-1 rounded-md border border-outline-variant/40 px-2 py-1 text-xs font-medium text-primary hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
@@ -233,11 +238,32 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
           <p className="py-3 text-center text-xs text-on-surface-variant">Chưa có phụ kiện trong đơn.</p>
         ) : (
           <div className="mt-2 space-y-1.5">
-            {values.addOnItems.map((item, index) => item.accessoryId ? (
-              <div key={index} className="flex min-w-0 items-center gap-2 rounded-lg border border-outline-variant/20 px-2 py-1.5">
+            {values.addOnItems.map((item, index) => {
+              const qty = item.quantity === '' || item.quantity == null ? '' : addOnQuantity(item)
+              const lineTotal = addOnLineTotal({ ...item, quantity: qty || 1 })
+              const quantityInput = (
+                <NumericInput
+                  autoComplete="off"
+                  value={qty}
+                  onChange={(raw) => {
+                    const digits = raw.replace(/[^\d]/g, '')
+                    updateAddOn(index, { quantity: digits === '' ? '' : Math.max(1, Number(digits)) })
+                  }}
+                  onBlur={() => {
+                    if (!item.quantity) updateAddOn(index, { quantity: 1 })
+                  }}
+                  className={`${inputClass} min-w-0 w-full text-center tabular-nums`}
+                  title="Số lượng"
+                  placeholder="SL"
+                  aria-label={item.accessoryId ? `Số lượng ${item.name}` : `Số lượng phụ kiện riêng ${index + 1}`}
+                />
+              )
+              return item.accessoryId ? (
+              <div key={index} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_3.25rem_auto_auto] items-center gap-1.5 rounded-lg border border-outline-variant/20 px-2 py-1.5">
                 <MaterialIcon name="redeem" className="shrink-0 text-base text-primary" />
-                <span className="min-w-0 flex-1 break-words text-xs font-medium text-on-surface">{item.name}</span>
-                <strong className="shrink-0 whitespace-nowrap text-xs text-primary">{formatMoney(item.amount)}</strong>
+                <span className="min-w-0 break-words text-xs font-medium text-on-surface">{item.name}</span>
+                {quantityInput}
+                <strong className="shrink-0 whitespace-nowrap text-xs text-primary" title={addOnQuantity(item) > 1 ? `${formatMoney(item.amount)} × ${addOnQuantity(item)}` : undefined}>{formatMoney(lineTotal)}</strong>
                 <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Bỏ ${item.name} khỏi đơn`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-red-600 hover:bg-red-50"><MaterialIcon name="close" className="text-base" /></button>
               </div>
             ) : (
@@ -246,10 +272,14 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
                   <span className="text-[11px] font-semibold text-on-surface-variant">Phụ kiện riêng</span>
                   <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Xóa phụ kiện riêng ${index + 1}`} className="flex h-6 w-6 items-center justify-center rounded-md text-red-600 hover:bg-red-50"><MaterialIcon name="close" className="text-base" /></button>
                 </div>
-                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
-                  <ImeInput value={item.name} onDraftChange={(event) => onChange('addOnItems', addOnItemsRef.current.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} placeholder="Tên phụ kiện" aria-label={`Tên phụ kiện riêng ${index + 1}`} aria-invalid={Boolean(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate)} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate ? 'border-red-300' : ''}`} />
-                  <MoneyInput value={item.amount} onChange={(amount) => onChange('addOnItems', addOnItemsRef.current.map((entry, i) => i === index ? { ...entry, amount } : entry))} placeholder="Giá" aria-label={`Giá phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.amount || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.amount ? 'border-red-300' : ''}`} />
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.25rem_6.5rem] gap-2">
+                  <ImeInput value={item.name} onDraftChange={(event) => updateAddOn(index, { name: event.target.value })} placeholder="Tên phụ kiện" aria-label={`Tên phụ kiện riêng ${index + 1}`} aria-invalid={Boolean(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate)} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate ? 'border-red-300' : ''}`} />
+                  {quantityInput}
+                  <MoneyInput value={item.amount} onChange={(amount) => updateAddOn(index, { amount })} placeholder="Giá" aria-label={`Giá phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.amount || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.amount ? 'border-red-300' : ''}`} />
                 </div>
+                {addOnQuantity(item) > 1 && Number.isFinite(Number(item.amount)) && (
+                  <p className="mt-1 text-right text-[11px] tabular-nums text-on-surface-variant">Thành tiền: <strong className="text-primary">{formatMoney(lineTotal)}</strong></p>
+                )}
                 {(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.amount || privateAccessoryErrors[index]?.duplicate) && (
                   <p role="status" aria-live="polite" className="mt-1 text-[11px] text-red-600">
                     {privateAccessoryErrors[index]?.duplicate ? `Phụ kiện “${privateAccessoryErrors[index].duplicate}” đã tồn tại.` : privateAccessoryErrors[index]?.name && privateAccessoryErrors[index]?.amount
@@ -258,7 +288,8 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
                   </p>
                 )}
               </div>
-            ))}
+            )
+            })}
           </div>
         )}
         <div className="mt-2 flex items-center justify-between border-t border-outline-variant/20 pt-2 text-xs">

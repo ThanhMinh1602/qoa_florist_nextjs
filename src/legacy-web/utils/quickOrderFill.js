@@ -148,6 +148,7 @@ function parseAddOn(value, accessories, lineNumber, errors) {
   return {
     name: accessory.name,
     amount: amount ?? 0,
+    quantity: 1,
     accessoryId: accessory.id,
   }
 }

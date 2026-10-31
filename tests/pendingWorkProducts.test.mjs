@@ -8,7 +8,7 @@ test('Nhận diện tên hộp / box', () => {
   assert.equal(isBoxProductName('Bó hồng đỏ'), false)
 })
 
-test('Gom sản phẩm chưa làm & chưa ship theo ngày', () => {
+test('Cần làm chỉ giữ Chưa giao / Đang lên đơn; Đã lên đơn trở đi trừ ra', () => {
   const result = buildPendingWorkProducts([
     {
       id: 'a',
@@ -29,11 +29,18 @@ test('Gom sản phẩm chưa làm & chưa ship theo ngày', () => {
       items: [{ productName: 'Hộp tulip lớn', quantity: 1 }],
     },
     {
-      id: 'done',
+      id: 'booked-out',
       status: 'ready',
-      shippingStatus: 'pending',
+      shippingStatus: 'booked',
       shipDate: '2026-10-24',
-      items: [{ productName: 'Hộp bỏ qua', quantity: 9 }],
+      items: [{ productName: 'Hộp đã lên đơn', quantity: 9 }],
+    },
+    {
+      id: 'shipping-out',
+      status: 'done',
+      shippingStatus: 'shipping',
+      shipDate: '2026-10-24',
+      items: [{ productName: 'Hộp đang giao', quantity: 5 }],
     },
     {
       id: 'shipped',
@@ -53,13 +60,12 @@ test('Gom sản phẩm chưa làm & chưa ship theo ngày', () => {
 
   assert.equal(result.totalQuantity, 4)
   assert.equal(result.boxQuantity, 3)
+  assert.equal(result.addOnQuantity, 1)
   assert.equal(result.orderCount, 2)
   assert.equal(result.byDate.length, 2)
   assert.equal(result.byDate[0].date, '2026-10-24')
   assert.equal(result.byDate[0].totalQuantity, 3)
-  assert.equal(result.byDate[0].boxQuantity, 2)
-  assert.equal(result.byDate[0].products[0].color, 'hồng')
-  assert.equal(result.byDate[0].products[0].note, 'thêm led')
+  assert.equal(result.byDate[0].orderCount, 1)
   assert.equal(result.byDate[0].addOns[0].name, 'Thiệp')
   assert.equal(result.byDate[1].date, '2026-10-25')
   assert.equal(result.byDate[1].boxQuantity, 1)
@@ -89,12 +95,32 @@ test('Lọc theo ngày, loại hộp và tên sản phẩm', () => {
   const byDate = filterPendingWorkProducts(base, { from: '2026-10-24', to: '2026-10-24' })
   assert.equal(byDate.dayCount, 1)
   assert.equal(byDate.totalQuantity, 3)
+  assert.equal(byDate.orderCount, 1)
 
   const boxes = filterPendingWorkProducts(base, { kind: 'box' })
   assert.equal(boxes.totalQuantity, 3)
   assert.equal(boxes.boxQuantity, 3)
+  assert.equal(boxes.orderCount, 2)
 
   const search = filterPendingWorkProducts(base, { q: 'hong' })
   assert.equal(search.totalQuantity, 1)
+  assert.equal(search.orderCount, 1)
   assert.equal(search.byDate[0].products[0].productName, 'Bó hồng')
+})
+
+test('Một đơn nhiều món: số đơn = 1, số SP = tổng quantity', () => {
+  const result = buildPendingWorkProducts([
+    {
+      id: 'multi',
+      status: 'pending',
+      shippingStatus: 'pending',
+      shipDate: '2026-10-24',
+      items: [
+        { productName: 'Hộp A', quantity: 2 },
+        { productName: 'Bó B', quantity: 3 },
+      ],
+    },
+  ])
+  assert.equal(result.orderCount, 1)
+  assert.equal(result.totalQuantity, 5)
 })

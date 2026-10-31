@@ -23,7 +23,13 @@ import {
 } from '../services/googleCalendarService.js'
 import { emitNewNotification, emitNewRequest } from '../socket.js'
 import { createUniqueInvoiceCode, isInvoiceCodeConflict } from '../utils/invoiceCode.js'
-import { deductOrderStock, getStockShortages } from '../utils/orderStock.js'
+import {
+  deductOrderStock,
+  getStockShortages,
+  orderHoldsStock,
+  restoreOrderStock,
+  syncOrderStockChange,
+} from '../utils/orderStock.js'
 import { buildDateRangeFilter } from '../utils/orderDateRange.js'
 import { suggestOrderShipDate } from '../../lib/order-ship-date.js'
 import {
@@ -278,16 +284,7 @@ router.post('/', async (req, res, next) => {
       if (duplicate) return res.status(409).json({ success: false, message: `Phụ kiện “${duplicate.name}” đã có trong danh mục. Hãy chọn phụ kiện có sẵn.` })
     }
 
-    const stockShortages = await getStockShortages(normalizedItems)
-    if (stockShortages.length && req.body.confirmNegativeStock !== true) {
-      return res.status(409).json({
-        success: false,
-        code: 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED',
-        message: 'Đơn hàng sẽ làm tồn kho âm. Vui lòng xác nhận trước khi tạo đơn.',
-        shortages: stockShortages,
-      })
-    }
-
+    // Tạo đơn mặc định Chưa giao — chưa trừ kho.
     const productsTotal = calcSubtotal(normalizedItems)
     const money = isShopOrder
       ? calcOrderTotals({
@@ -378,8 +375,6 @@ router.post('/', async (req, res, next) => {
       }
     }
 
-    await deductOrderStock(normalizedItems)
-
     if (includeQr) {
       await Card.create({
         id: cardId,
@@ -451,12 +446,19 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
         message: 'Tối đa 300 đơn mỗi lần import.',
       })
     }
-    const importShortages = await getStockShortages(rawOrders.flatMap((order) => normalizeItems(order?.items)))
+    const stockBoundOrders = rawOrders.filter((order) => {
+      const shipping = order?.shippingStatus
+      const cancelled = order?.status === 'cancelled' || shipping === 'cancelled'
+      return !cancelled && orderHoldsStock(shipping)
+    })
+    const importShortages = await getStockShortages(
+      stockBoundOrders.flatMap((order) => normalizeItems(order?.items)),
+    )
     if (importShortages.length && req.body.confirmNegativeStock !== true) {
       return res.status(409).json({
         success: false,
         code: 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED',
-        message: 'Các đơn nhập sẽ làm tồn kho âm. Vui lòng xác nhận trước khi import.',
+        message: 'Các đơn nhập (Đã lên đơn trở lên) sẽ làm tồn kho âm. Vui lòng xác nhận trước khi import.',
         shortages: importShortages,
       })
     }
@@ -585,7 +587,9 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
           }
         }
 
-        await deductOrderStock(normalizedItems)
+        if (orderHoldsStock(resolvedShippingStatus)) {
+          await deductOrderStock(normalizedItems)
+        }
 
         if (createCashEntry && paidAmountValue > 0) {
           await maybeCreateIncomeEntry({
@@ -674,7 +678,7 @@ function withTrashMeta(order) {
 
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    const { status, shippingStatus, paymentStatus, from, to, q, dateField, duplicates } = req.query
+    const { status, shippingStatus, paymentStatus, from, to, q, dateField, duplicates, ids } = req.query
     const page = Math.max(1, Number(req.query.page) || 1)
     const limit = Math.min(2000, Math.max(1, Number(req.query.limit) || 25))
     const filter = { ...ACTIVE_ORDER_FILTER }
@@ -689,6 +693,15 @@ router.get('/', requireAuth, async (req, res, next) => {
       filter.shippingStatus = { $nin: ['delivered', 'delivery_failed', 'returned', 'cancelled'] }
     } else if (shippingStatus) filter.shippingStatus = shippingStatus
     if (paymentStatus) filter.paymentStatus = paymentStatus
+
+    const idList = normalizeIdList(
+      typeof ids === 'string'
+        ? ids.split(/[,\s]+/)
+        : Array.isArray(ids)
+          ? ids.flatMap((value) => String(value || '').split(/[,\s]+/))
+          : [],
+    )
+    if (idList.length) filter.id = { $in: idList }
 
     const clauses = []
     const dateFilter = buildDateRangeFilter(dateField, from, to)
@@ -723,7 +736,10 @@ router.get('/', requireAuth, async (req, res, next) => {
         } },
         { $match: { count: { $gt: 1 } } },
       ])
-      filter.id = { $in: groups.flatMap((group) => group.ids) }
+      const duplicateIds = groups.flatMap((group) => group.ids)
+      filter.id = idList.length
+        ? { $in: duplicateIds.filter((id) => idList.includes(id)) }
+        : { $in: duplicateIds }
     }
 
     const [total, requests] = await Promise.all([
@@ -819,6 +835,11 @@ router.post('/trash/restore', requireAuth, async (req, res, next) => {
     }
 
     const restoredIds = toRestore.map((order) => order.id)
+    for (const order of toRestore) {
+      if (orderHoldsStock(order.shippingStatus)) {
+        await deductOrderStock(order.items || [])
+      }
+    }
     await CustomerRequest.updateMany(
       { id: { $in: restoredIds }, ...DELETED_ORDER_FILTER },
       { $set: { deletedAt: null } },
@@ -908,6 +929,10 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy yêu cầu.' })
     }
     const previousDateKey = resolveOrderDateKey(existing)
+    const previousShippingStatus = existing.shippingStatus || 'pending'
+    const previousItems = Array.isArray(existing.items)
+      ? existing.items.map((item) => ({ ...item }))
+      : []
 
     const {
       status,
@@ -1093,6 +1118,26 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       })
     }
 
+    try {
+      await syncOrderStockChange({
+        previousShippingStatus,
+        nextShippingStatus: existing.shippingStatus || 'pending',
+        previousItems,
+        nextItems: existing.items || [],
+        confirmNegativeStock: req.body.confirmNegativeStock === true,
+      })
+    } catch (stockError) {
+      if (stockError.code === 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED') {
+        return res.status(409).json({
+          success: false,
+          code: stockError.code,
+          message: stockError.message,
+          shortages: stockError.shortages || [],
+        })
+      }
+      throw stockError
+    }
+
     await existing.save()
 
     if (
@@ -1132,6 +1177,11 @@ router.post('/bulk-delete', requireAuth, async (req, res, next) => {
 
     const toDelete = await CustomerRequest.find({ id: { $in: ids }, ...ACTIVE_ORDER_FILTER }).lean()
     const activeIds = toDelete.map((order) => order.id)
+    for (const order of toDelete) {
+      if (orderHoldsStock(order.shippingStatus)) {
+        await restoreOrderStock(order.items || [])
+      }
+    }
     const deletedAt = new Date()
     const result = activeIds.length
       ? await CustomerRequest.updateMany(
@@ -1166,6 +1216,10 @@ router.delete('/:id', requireAuth, async (req, res, next) => {
     )
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' })
+    }
+
+    if (orderHoldsStock(existing.shippingStatus)) {
+      await restoreOrderStock(existing.items || [])
     }
 
     queueOrderCalendarRemove(existing)

@@ -124,6 +124,12 @@ export function buildLandingPayload(settings = {}, patch = {}) {
 
 export const SETTINGS_MENU_ITEMS = [
   {
+    to: 'guide',
+    icon: 'menu_book',
+    title: 'Hướng dẫn vận hành',
+    description: 'Cách đếm SP cần làm, đơn cần giao, nhập kho và phụ kiện.',
+  },
+  {
     to: 'backup',
     icon: 'backup',
     title: 'Sao lưu dữ liệu',
