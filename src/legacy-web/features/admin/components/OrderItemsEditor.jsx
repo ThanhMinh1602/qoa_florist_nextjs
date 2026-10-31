@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { formatMoney } from '../../../utils/money'
 import { matchesSearch } from '../../../utils/searchText'
+import { resolveOrderItemCatalog } from '../../../../lib/catalog-product-match'
 import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerOptionClass, pickerTriggerClass } from './AdminDropdownSearch'
 import AdminFloatingMenu from './AdminFloatingMenu'
 import MoneyInput from './MoneyInput'
@@ -53,6 +54,25 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
 
   function updateItem(index, patch) {
     onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)))
+  }
+
+  function syncItemWithCatalog(index, patch = {}) {
+    const current = items[index]
+    if (!current) return
+    const merged = { ...current, ...patch }
+    const resolved = resolveOrderItemCatalog(merged, products)
+    const next = {
+      ...merged,
+      productId: resolved.productId,
+      productName: patch.productName !== undefined ? patch.productName : resolved.productName,
+      color: patch.color !== undefined ? (resolved.color || patch.color) : resolved.color,
+    }
+    if (resolved.linked) {
+      if (patch.productName !== undefined) next.productName = resolved.productName
+      if (!(Number(merged.unitCost) > 0) && resolved.unitCost != null) next.unitCost = resolved.unitCost
+      if (!(Number(merged.unitPrice) > 0) && resolved.unitPrice != null) next.unitPrice = resolved.unitPrice
+    }
+    updateItem(index, next)
   }
 
   function removeItem(index) {
@@ -113,6 +133,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
         <div className="min-w-0 space-y-1.5">
           {items.map((item, index) => {
             const lineTotal = (Number(item.unitPrice) || 0) * (Number(item.quantity) || 1)
+            const linked = Boolean(item.productId)
             return (
               <div
                 key={`${item.productId || 'custom'}-${index}`}
@@ -121,7 +142,8 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                 <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.25rem_minmax(0,6.5rem)_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,1.4fr)_3.25rem_minmax(0,6.5rem)_minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <ImeInput
                     value={item.productName || ''}
-                    onChange={(e) => updateItem(index, { productName: e.target.value })}
+                    onChange={(e) => updateItem(index, { productName: e.target.value, productId: '' })}
+                    onBlur={(e) => syncItemWithCatalog(index, { productName: e.target.value })}
                     placeholder="Tên SP"
                     className={`${lineInput} min-w-0`}
                   />
@@ -149,6 +171,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                   <ImeInput
                     value={item.color || ''}
                     onChange={(e) => updateItem(index, { color: e.target.value })}
+                    onBlur={(e) => syncItemWithCatalog(index, { color: e.target.value })}
                     placeholder="Màu"
                     className={`${lineInput} col-span-3 min-w-0 sm:col-span-1`}
                   />
@@ -162,6 +185,18 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                   >
                     Xóa
                   </button>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                      linked
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    <MaterialIcon name={linked ? 'link' : 'link_off'} className="text-xs" />
+                    {linked ? 'Đã gắn Catalog' : 'Chưa gắn Catalog — tồn kho sẽ không trừ'}
+                  </span>
                 </div>
                 <ImeTextarea
                   rows={2}

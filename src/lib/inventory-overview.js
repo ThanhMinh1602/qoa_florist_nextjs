@@ -1,3 +1,4 @@
+import { findCatalogProduct, resolveCatalogColor } from './catalog-product-match.js'
 import { isPendingWorkOrder } from './pending-work-products.js'
 import { resolveOrderShipDate } from './today-ship-orders.js'
 import { vietnamDateOnly } from './order-ship-date.js'
@@ -36,13 +37,25 @@ export function buildInventoryOverview(products = [], orders = [], now = new Dat
   const tomorrow = addDaysIso(today, 1)
   const demandMap = new Map()
 
+  const activeProducts = products.filter((product) => product && !product.deletedAt)
+
   for (const order of orders) {
     if (!isPendingWorkOrder(order)) continue
     const shipDate = resolveOrderShipDate(order) || ''
     for (const item of order.items || []) {
-      const productId = String(item.productId || '').trim()
-      const productName = String(item.productName || 'Sản phẩm').trim() || 'Sản phẩm'
-      const color = String(item.color || '').trim()
+      let productId = String(item.productId || '').trim()
+      let productName = String(item.productName || 'Sản phẩm').trim() || 'Sản phẩm'
+      let color = String(item.color || '').trim()
+      // Đơn cũ / nhập tay thiếu productId: gắn lại theo tên catalog để nhu cầu khớp đúng dòng tồn
+      const byId = productId
+        ? activeProducts.find((product) => String(product.id || '').trim() === productId)
+        : null
+      const matched = byId || findCatalogProduct(activeProducts, productName)
+      if (matched) {
+        productId = String(matched.id || '').trim()
+        productName = String(matched.name || productName).trim() || productName
+        color = resolveCatalogColor(matched, color)
+      }
       const quantity = Math.max(1, Math.trunc(Number(item.quantity) || 1))
       const key = lineKey(productId, productName, color)
       const prev = demandMap.get(key) || {

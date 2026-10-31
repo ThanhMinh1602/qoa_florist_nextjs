@@ -95,3 +95,79 @@ export function findCatalogProduct(products, requestedName) {
   if (ranked[1] && ranked[0].score - ranked[1].score < 0.12) return null
   return ranked[0].product
 }
+
+function normalizeColorKey(value) {
+  return nameKey(value).replace(/[^a-z0-9]+/gu, '')
+}
+
+/** Chuẩn hóa màu về đúng tên trong catalog (nếu khớp). */
+export function resolveCatalogColor(product, colorName) {
+  const requested = String(colorName || '').trim()
+  const colors = Array.isArray(product?.colors) ? product.colors : []
+  if (!colors.length) return requested
+  if (!requested) {
+    return colors.length === 1 ? String(colors[0].name || '').trim() : ''
+  }
+  const key = normalizeColorKey(requested)
+  const matched = colors.find((color) => normalizeColorKey(color.name) === key)
+  return matched ? String(matched.name || '').trim() : requested
+}
+
+/**
+ * Gắn productId / tên / màu catalog cho dòng đơn.
+ * Ưu tiên khớp theo tên (hoặc mã) đang nhập; nếu không được thì giữ id cũ nếu còn trong catalog.
+ */
+export function resolveOrderItemCatalog(item, products = []) {
+  const productName = String(item?.productName || item?.name || '').trim()
+  const existingId = String(item?.productId || '').trim()
+  const color = String(item?.color || '').trim()
+  const list = Array.isArray(products) ? products.filter((product) => product && !product.deletedAt) : []
+
+  const matchedByName = productName ? findCatalogProduct(list, productName) : null
+  const matchedById = existingId
+    ? list.find((product) => String(product.id || '').trim() === existingId)
+    : null
+  const product = matchedByName || matchedById || null
+
+  if (!product) {
+    return {
+      productId: '',
+      productName: productName || 'Sản phẩm',
+      color,
+      linked: false,
+      changed: Boolean(existingId),
+    }
+  }
+
+  const nextName = matchedByName ? String(product.name || '').trim() || productName : (productName || product.name)
+  const nextColor = resolveCatalogColor(product, color)
+  const nextId = String(product.id || '').trim()
+  return {
+    productId: nextId,
+    productName: nextName,
+    color: nextColor,
+    unitPrice: Number.isFinite(Number(product.sellPrice)) ? Number(product.sellPrice) : undefined,
+    unitCost: Number.isFinite(Number(product.costPrice)) ? Number(product.costPrice) : undefined,
+    linked: true,
+    changed: nextId !== existingId || nextName !== productName || nextColor !== color,
+  }
+}
+
+/** Áp catalog lên danh sách dòng đơn (giữ SL/giá/note người dùng đã nhập). */
+export function linkOrderItemsToCatalog(items = [], products = []) {
+  if (!Array.isArray(items)) return []
+  return items.map((item) => {
+    const resolved = resolveOrderItemCatalog(item, products)
+    const next = {
+      ...item,
+      productId: resolved.productId,
+      productName: resolved.productName,
+      color: resolved.color,
+    }
+    if (resolved.linked) {
+      if (!(Number(item.unitCost) > 0) && resolved.unitCost != null) next.unitCost = resolved.unitCost
+      if (!(Number(item.unitPrice) > 0) && resolved.unitPrice != null) next.unitPrice = resolved.unitPrice
+    }
+    return next
+  })
+}

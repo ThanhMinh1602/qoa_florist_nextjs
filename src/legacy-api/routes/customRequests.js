@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { normalizeAddOnItems, sumAddOnItems } from '../../lib/order-add-ons.js'
+import { linkOrderItemsToCatalog } from '../../lib/catalog-product-match.js'
 import { nameKey } from '../../lib/name-key.js'
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
@@ -65,6 +66,16 @@ function parseShipDate(value) {
 
 function normalizeItems(items) {
   return normalizeOrderItems(items)
+}
+
+/** Admin/import: gắn lại productId theo Catalog nếu dòng chỉ có tên (tránh lệch tồn kho). */
+async function normalizeItemsWithCatalog(items) {
+  const normalized = normalizeItems(items)
+  if (!normalized.length) return normalized
+  const products = await Product.find({ deletedAt: null })
+    .select('id code name sellPrice costPrice colors deletedAt')
+    .lean()
+  return linkOrderItemsToCatalog(normalized, products)
 }
 
 /** Đơn shop: lấy giá / cost từ DB, không tin client */
@@ -255,7 +266,7 @@ router.post('/', async (req, res, next) => {
 
     let normalizedItems
     try {
-      normalizedItems = isShopOrder ? await resolveShopItems(items) : normalizeItems(items)
+      normalizedItems = isShopOrder ? await resolveShopItems(items) : await normalizeItemsWithCatalog(items)
     } catch (itemError) {
       if (itemError.status) {
         return res.status(itemError.status).json({
@@ -451,8 +462,13 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
       const cancelled = order?.status === 'cancelled' || shipping === 'cancelled'
       return !cancelled && orderHoldsStock(shipping)
     })
+    const catalogProducts = await Product.find({ deletedAt: null })
+      .select('id code name sellPrice costPrice colors deletedAt')
+      .lean()
     const importShortages = await getStockShortages(
-      stockBoundOrders.flatMap((order) => normalizeItems(order?.items)),
+      stockBoundOrders.flatMap((order) =>
+        linkOrderItemsToCatalog(normalizeItems(order?.items), catalogProducts),
+      ),
     )
     if (importShortages.length && req.body.confirmNegativeStock !== true) {
       return res.status(409).json({
@@ -481,7 +497,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
         const trimmedDeliveryPhone =
           String(body.deliveryPhone || '').trim() || trimmedCustomerPhone
         const trimmedDeliveryAddress = String(body.deliveryAddress || '').trim()
-        const normalizedItems = normalizeItems(body.items)
+        const normalizedItems = linkOrderItemsToCatalog(normalizeItems(body.items), catalogProducts)
         const productsTotal =
           Number(body.productsTotal) > 0
             ? Math.max(0, Number(body.productsTotal) || 0)
@@ -1019,7 +1035,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     }
 
     if (items !== undefined) {
-      existing.items = normalizeItems(items)
+      existing.items = await normalizeItemsWithCatalog(items)
     }
 
     let normalizedAddOns
