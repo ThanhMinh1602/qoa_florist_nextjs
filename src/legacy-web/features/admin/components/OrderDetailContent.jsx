@@ -6,7 +6,7 @@ import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
 import { fetchProductsApi } from '../../../api/productsApi'
 import { updateCustomRequestApi, recordOrderPaymentApi } from '../../../api/notificationsApi'
 import { useDialog } from '../../../context/DialogContext'
-import { toIsoDateInput, formatViDate, deliveryTimeSlotOnSave } from '../../../utils/dateFormat'
+import { toIsoDateInput, formatViDate, formatDeliverySlotDisplay, deliveryTimeSlotOnSave } from '../../../utils/dateFormat'
 import { formatMoney, normalizeOrderItems, toDateInputValue } from '../../../utils/money'
 import { calcOrderMoney } from '../../../utils/orderMoney'
 import { editableAddOnItems, normalizeAddOnItems, sumAddOnItems } from '../../../../lib/order-add-ons'
@@ -19,6 +19,7 @@ import OrderMoneyFields from './OrderMoneyFields'
 import DateDmYField from './DateDmYField'
 import ShippingProviderSelect from './ShippingProviderSelect'
 import TrackingCodeField from './TrackingCodeField'
+import { PAYMENT_STATUS_LABELS } from '../constants/adminNavItems'
 import { suggestOrderShipDate } from '../../../../lib/order-ship-date'
 
 function moneyStateFromRequest(request) {
@@ -151,6 +152,17 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   const formRequestId = useRef(request.id)
   const shippingStatus = SHIPPING_STATUS_META[request.shippingStatus || 'pending'] ?? SHIPPING_STATUS_META.pending
   const orderStatus = ORDER_STATUS_LABELS[request.status || 'pending'] ?? ORDER_STATUS_LABELS.pending
+  const paymentStatus = PAYMENT_STATUS_LABELS[request.paymentStatus || 'unpaid'] ?? PAYMENT_STATUS_LABELS.unpaid
+  const shipSlotLabel = formatDeliverySlotDisplay(request.deliveryTimeSlot)
+  const cardMessage = String(request.message || '').trim()
+  const cardSender = String(request.senderName || '').trim()
+  const cardRecipient = String(request.recipientName || '').trim()
+  const deliveryNote = String(request.deliveryNote || '').trim()
+  const recipientName = String(request.deliveryRecipientName || '').trim()
+  const recipientPhone = String(request.deliveryPhone || '').trim()
+  const showRecipientBlock =
+    (recipientName && recipientName !== customerName.trim()) ||
+    (recipientPhone && recipientPhone !== customerPhone.trim())
 
   async function copyValue(value, field) {
     try {
@@ -210,11 +222,13 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   }, [])
 
   useEffect(() => {
-    if (formRequestId.current === request.id) return
+    const sameOrder = formRequestId.current === request.id
+    // Khi đang sửa: chỉ reset form nếu đổi sang đơn khác (tránh ghi đè chỉnh sửa chưa lưu).
+    if (isEditing && sameOrder) return
     formRequestId.current = request.id
     applyFormState(formStateFromRequest(request))
     setError('')
-  }, [request])
+  }, [request, isEditing])
 
   async function handleSaveCommerce() {
     setError('')
@@ -346,6 +360,10 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
           </div>
         ) : (
           <div className="mt-4 space-y-3 text-sm">
+            <div className="flex items-start justify-between gap-3 border-b border-outline-variant/20 pb-2">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-outline">Tên KH</span>
+              <p className="max-w-[70%] text-right text-sm font-bold text-on-surface">{displayValue(customerName)}</p>
+            </div>
             <div className="flex items-center justify-between gap-3 border-b border-outline-variant/20 pb-2">
               <span className="text-[11px] font-bold uppercase tracking-wide text-outline">SĐT</span>
               <div className="flex items-center gap-1.5">
@@ -353,6 +371,21 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 {customerPhone ? <button type="button" onClick={() => void copyValue(customerPhone, 'phone')} aria-label="Sao chép số điện thoại" title={copiedField === 'phone' ? 'Đã sao chép' : 'Sao chép SĐT'} className="rounded p-1 text-outline hover:bg-surface-container-low hover:text-on-surface-variant"><MaterialIcon name={copiedField === 'phone' ? 'check' : 'content_copy'} className="text-sm" /></button> : null}
               </div>
             </div>
+            {showRecipientBlock ? (
+              <>
+                <div className="flex items-start justify-between gap-3 border-b border-outline-variant/20 pb-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-outline">Người nhận</span>
+                  <p className="max-w-[70%] text-right text-sm font-bold text-on-surface">{displayValue(recipientName)}</p>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-b border-outline-variant/20 pb-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-outline">SĐT nhận</span>
+                  <div className="flex items-center gap-1.5">
+                    {recipientPhone ? <a href={`tel:${recipientPhone.replace(/[^\d+]/g, '')}`} className="font-mono font-semibold text-blue-600 hover:underline">{recipientPhone}</a> : <span>—</span>}
+                    {recipientPhone ? <button type="button" onClick={() => void copyValue(recipientPhone, 'recipientPhone')} aria-label="Sao chép SĐT người nhận" title={copiedField === 'recipientPhone' ? 'Đã sao chép' : 'Sao chép SĐT nhận'} className="rounded p-1 text-outline hover:bg-surface-container-low hover:text-on-surface-variant"><MaterialIcon name={copiedField === 'recipientPhone' ? 'check' : 'content_copy'} className="text-sm" /></button> : null}
+                  </div>
+                </div>
+              </>
+            ) : null}
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-outline">Địa chỉ nhận hàng</span>
@@ -360,6 +393,25 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
               </div>
               <p className="whitespace-pre-wrap rounded-xl border border-outline-variant/20 bg-surface-container-low p-2.5 text-sm font-medium leading-relaxed text-on-surface-variant">{displayValue(deliveryAddress)}</p>
             </div>
+            {deliveryNote ? (
+              <div className="rounded-xl border border-sky-100 bg-sky-50/50 p-3">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-sky-700">Ghi chú giao hàng</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm font-medium text-on-surface">{deliveryNote}</p>
+              </div>
+            ) : null}
+            {cardMessage || cardSender || cardRecipient ? (
+              <div className="rounded-xl border border-pink-100 bg-pink-50/50 p-3">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-pink-700">Nội dung thiệp</p>
+                {cardSender || cardRecipient ? (
+                  <p className="mt-1 text-xs font-medium text-on-surface-variant">
+                    {cardSender ? `Từ: ${cardSender}` : ''}
+                    {cardSender && cardRecipient ? ' · ' : ''}
+                    {cardRecipient ? `Đến: ${cardRecipient}` : ''}
+                  </p>
+                ) : null}
+                {cardMessage ? <p className="mt-1 whitespace-pre-wrap text-sm font-medium text-on-surface">{cardMessage}</p> : null}
+              </div>
+            ) : null}
           </div>
         )}
       </section>
@@ -436,13 +488,16 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <ViewField label="Ngày đặt">{displayValue(formatViDate(orderDate))}</ViewField>
               <ViewField label="Ngày cần" tone="rose"><span className="text-rose-600">{displayValue(formatViDate(neededDate))}</span></ViewField>
-              <ViewField label="Thời gian ship" tone="sky"><span className="text-sky-700">{displayValue(formatViDate(shipDate))}</span></ViewField>
+              <ViewField label="Thời gian ship" tone="sky">
+                <span className="text-sky-700">{displayValue(formatViDate(effectiveShipDate || shipDate))}</span>
+                {shipSlotLabel ? <p className="mt-0.5 text-xs font-medium text-sky-700/80">{shipSlotLabel}</p> : null}
+              </ViewField>
               <ViewField label="Đơn vị vận chuyển">{shippingProviderLabel(shippingProvider)}</ViewField>
             </div>
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-outline-variant/30 p-3">
+            <div className="mt-3 flex items-start justify-between gap-3 rounded-xl border border-outline-variant/30 p-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-outline">Mã vận đơn</p>
-                <p className="mt-0.5 truncate font-mono text-sm font-bold text-on-surface">{displayValue(trackingCode)}</p>
+                <p className="mt-0.5 break-all font-mono text-sm font-bold text-on-surface">{displayValue(trackingCode)}</p>
               </div>
               {trackingCode ? <button type="button" onClick={() => void copyValue(trackingCode, 'tracking')} className="shrink-0 rounded-md bg-surface-container-low px-2.5 py-1 text-xs font-semibold text-on-surface-variant hover:bg-surface-container">{copiedField === 'tracking' ? 'Đã sao chép' : 'Sao chép'}</button> : null}
             </div>
@@ -463,29 +518,39 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
               <p className="text-sm text-on-surface-variant">—</p>
             ) : (
               <ul className="space-y-2">
-                {items.map((item, index) => (
+                {items.map((item, index) => {
+                  const qty = Number(item.quantity) || 1
+                  const unitPrice = Number(item.unitPrice) || 0
+                  const lineTotal = unitPrice * qty
+                  return (
                   <li key={`${item.productId || item.productName}-${index}`} className="rounded-xl border border-outline-variant/20 bg-surface-container-low/60 p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
-                      <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-pink-100 text-pink-600 ring-4 ring-pink-50">
                           <MaterialIcon name="local_florist" className="text-xl" />
                         </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-base font-bold text-on-surface">{displayValue(item.productName)}</p>
-                          <p className="mt-0.5 text-xs font-medium text-on-surface-variant">
-                            <span className="rounded bg-surface-container px-1.5 py-0.5 font-bold text-on-surface-variant">SL: {item.quantity}</span>
-                            {item.color ? `  ${item.color}` : ''}
-                            {item.note ? ` · ${item.note}` : ''}
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-base font-bold text-on-surface">{displayValue(item.productName)}</p>
+                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+                            <span className="rounded bg-surface-container px-1.5 py-0.5 font-bold text-on-surface-variant">SL: {qty}</span>
+                            {item.color ? <span className="rounded bg-surface-container px-1.5 py-0.5">{item.color}</span> : null}
+                            <span className="tabular-nums text-outline">Đơn giá {formatMoney(unitPrice)}</span>
                           </p>
+                          {item.note ? (
+                            <p className="mt-1.5 whitespace-pre-wrap text-xs font-medium leading-relaxed text-on-surface-variant">
+                              Ghi chú: {item.note}
+                            </p>
+                          ) : null}
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="text-base font-extrabold tabular-nums text-on-surface">{formatMoney((Number(item.unitPrice) || 0) * (Number(item.quantity) || 1))}</p>
+                        <p className="text-base font-extrabold tabular-nums text-on-surface">{formatMoney(lineTotal)}</p>
                         <p className="text-[11px] text-outline">Thành tiền</p>
                       </div>
                     </div>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             )}
           </div>
@@ -526,26 +591,33 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                     const qty = Math.max(1, Number(extra.quantity) || 1)
                     const lineTotal = (Number(extra.amount) || 0) * qty
                     return (
-                      <p key={`${extra.name}-${index}`} className="mt-0.5 text-[10px] font-medium text-outline">
+                      <p key={`${extra.name}-${index}`} className="mt-0.5 break-words text-[10px] font-medium text-outline">
                         {extra.name}{qty > 1 ? ` ×${qty}` : ''}: {formatMoney(lineTotal)}
                       </p>
                     )
                   })}
                 </ViewField>
                 <ViewField label="Cọc / CK">{formatMoney(totals.deposit)}</ViewField>
+                <ViewField label="Đã thu sổ quỹ">{formatMoney(request.paidAmount || 0)}</ViewField>
+                <ViewField label="Thanh toán">
+                  <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ${paymentStatus.className}`}>
+                    {paymentStatus.label}
+                  </span>
+                </ViewField>
                 <ViewField label="Ship báo KH">{formatMoney(totals.shippingFee)}</ViewField>
                 <ViewField label="Ship thực">{formatMoney(totals.actualShippingFee)}</ViewField>
                 <ViewField label="Phát sinh">{formatMoney(totals.incidentalAmount)}</ViewField>
                 <ViewField label="COD">{formatMoney(totals.codAmount)}</ViewField>
               </div>
-              {note ? (
-                <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50/40 p-3.5">
-                  <MaterialIcon name="mail" className="mt-0.5 text-lg text-amber-500" />
-                  <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-amber-800">Note đơn</p><p className="mt-1 whitespace-pre-wrap text-sm font-medium text-amber-950">{note}</p></div>
+              <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50/40 p-3.5">
+                <MaterialIcon name="mail" className="mt-0.5 text-lg text-amber-500" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wide text-amber-800">Note đơn</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm font-medium text-amber-950">{displayValue(note)}</p>
                 </div>
-              ) : null}
+              </div>
               {money.paymentNote ? (
-                <div className="mt-3 rounded-xl border border-outline-variant/30 bg-surface-container-low p-3 text-sm text-on-surface-variant"><span className="font-bold">Ghi chú thanh toán: </span>{money.paymentNote}</div>
+                <div className="mt-3 rounded-xl border border-outline-variant/30 bg-surface-container-low p-3 text-sm text-on-surface-variant"><span className="font-bold">Ghi chú thanh toán: </span><span className="whitespace-pre-wrap">{money.paymentNote}</span></div>
               ) : null}
               {!request.canceledAt ? (
                 <div className="mt-5 border-t border-outline-variant/20 pt-4">

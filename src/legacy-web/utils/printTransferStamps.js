@@ -1,7 +1,4 @@
-import { SHIPPING_PROVIDERS } from '../constants/customRequestDefaults'
-import { formatViDate, isoToDmY, toIsoDateInput } from './dateFormat'
 import { exportElementToPdf } from './exportRequestPdf'
-import { formatMoney, toDateInputValue } from './money'
 import { normalizeTrackingCode } from './trackingCode'
 
 function productLabel(item) {
@@ -13,32 +10,7 @@ function productLabel(item) {
 
 function formatProductLines(items = []) {
   if (!Array.isArray(items) || items.length === 0) return ['—']
-  return items.map((item) => {
-    const price = Number(item?.unitPrice) > 0
-      ? ` — ${formatMoney(Number(item.unitPrice) * Math.max(1, Number(item?.quantity) || 1))}`
-      : ''
-    return `${productLabel(item)}${price}`
-  })
-}
-
-function formatProductNoteLines(items = []) {
-  return (Array.isArray(items) ? items : [])
-    .map((item) => {
-      const note = String(item?.note || '').trim()
-      if (!note) return ''
-      return `${productLabel(item)}: ${note}`
-    })
-    .filter(Boolean)
-}
-
-function formatDay(value) {
-  const iso = toDateInputValue(value) || toIsoDateInput(value)
-  return isoToDmY(iso) || formatViDate(value) || String(value || '').trim() || ''
-}
-
-function providerLabel(id) {
-  if (!id) return ''
-  return SHIPPING_PROVIDERS.find((item) => item.id === id)?.label ?? id
+  return items.map((item) => productLabel(item))
 }
 
 function stampFilenameDate() {
@@ -47,11 +19,6 @@ function stampFilenameDate() {
   const m = String(now.getMonth() + 1).padStart(2, '0')
   const d = String(now.getDate()).padStart(2, '0')
   return `${y}${m}${d}`
-}
-
-function moneyText(value) {
-  const amount = Number(value) || 0
-  return amount > 0 ? formatMoney(amount) : ''
 }
 
 const sheetStyle = {
@@ -82,38 +49,27 @@ function buildStampElement(order) {
   Object.assign(article.style, stampStyle)
 
   const raw = order.raw || {}
-  const shipDate = formatDay(order.shipDate || raw.shipDate || raw.deliveryTimeSlot)
+  const name =
+    String(order.deliveryLine || order.primaryName || raw.deliveryRecipientName || raw.customerName || '')
+      .trim() || '—'
   const tracking = order.trackingCode || normalizeTrackingCode(raw.shippingTrackingCode) || ''
-  const shippingProvider = providerLabel(raw.shippingProvider)
-  const deliveryNote = String(raw.deliveryNote || '').trim()
   const note = String(order.note || raw.note || '').trim()
-  const paymentNote = String(order.paymentNote || raw.paymentNote || '').trim()
+  const deliveryNote = String(raw.deliveryNote || '').trim()
   const items = Array.isArray(order.items) && order.items.length
     ? order.items
     : (Array.isArray(raw.items) ? raw.items : [])
-  const addOnItems = Array.isArray(order.addOnItems) ? order.addOnItems : []
-  const productNoteLines = formatProductNoteLines(items)
-
-  const label = document.createElement('p')
-  Object.assign(label.style, {
-    margin: '0',
-    fontSize: '10px',
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    color: '#555555',
-  })
-  label.textContent = 'Tem vận chuyển'
-
-  const code = document.createElement('p')
-  Object.assign(code.style, {
-    margin: '4px 0 8px',
-    fontSize: '18px',
-    fontWeight: '700',
-    letterSpacing: '0.04em',
-    wordBreak: 'break-all',
-    color: '#111111',
-  })
-  code.textContent = order.code || '—'
+  const productNotes = (Array.isArray(items) ? items : [])
+    .map((item) => {
+      const itemNote = String(item?.note || '').trim()
+      if (!itemNote) return ''
+      return `${productLabel(item)}: ${itemNote}`
+    })
+    .filter(Boolean)
+  const noteLines = [
+    note,
+    deliveryNote ? `Giao hàng: ${deliveryNote}` : '',
+    ...productNotes,
+  ].filter(Boolean)
 
   function addRow(key, value) {
     const text = String(value || '').trim()
@@ -121,7 +77,7 @@ function buildStampElement(order) {
     const row = document.createElement('div')
     Object.assign(row.style, {
       display: 'grid',
-      gridTemplateColumns: '78px 1fr',
+      gridTemplateColumns: '88px 1fr',
       gap: '6px',
       marginTop: '4px',
       alignItems: 'start',
@@ -137,7 +93,7 @@ function buildStampElement(order) {
     keyEl.textContent = key
     const valueEl = document.createElement('span')
     Object.assign(valueEl.style, {
-      fontSize: '12px',
+      fontSize: '13px',
       fontWeight: '700',
       wordBreak: 'break-word',
       color: '#111111',
@@ -190,44 +146,21 @@ function buildStampElement(order) {
   }
 
   const rows = [
-    addRow('Người đặt', order.primaryName),
-    addRow('Người nhận', order.deliveryLine || order.primaryName),
-    addRow('SĐT nhận', order.deliveryPhone || order.secondaryPhone),
-    addRow('Địa chỉ', order.addressLine || raw.deliveryAddress),
-    addRow('Ngày ship', shipDate),
-    addRow('ĐVVC', shippingProvider),
+    addRow('Tên', name),
     addRow('Mã vận đơn', tracking),
-    addRow('COD', moneyText(order.codAmount)),
-    addRow('Ghi chú TT', paymentNote),
   ].filter(Boolean)
 
   const productsBlock = addBlock('Sản phẩm', formatProductLines(items))
-  const addOnBlock = addBlock(
-    'Yêu cầu thêm',
-    addOnItems.map((item) => {
-      const quantity = Math.max(1, Number(item?.quantity) || 1)
-      const lineTotal = (Number(item?.amount) || 0) * quantity
-      const amount = lineTotal > 0 ? ` — ${formatMoney(lineTotal)}` : ''
-      return `${item?.name || 'Yêu cầu thêm'}${quantity > 1 ? ` ×${quantity}` : ''}${amount}`
-    }),
-  )
-  const orderNoteBlock = addBlock('Ghi chú đơn', [
-    note,
-    deliveryNote ? `Giao hàng: ${deliveryNote}` : '',
-  ].filter(Boolean))
-  const productNotesBlock = addBlock('Ghi chú sản phẩm', productNoteLines)
+  const notesBlock = addBlock('Ghi chú', noteLines)
 
-  article.append(label, code, ...rows)
+  article.append(...rows)
   if (productsBlock) article.appendChild(productsBlock)
-  if (addOnBlock) article.appendChild(addOnBlock)
-  if (orderNoteBlock) article.appendChild(orderNoteBlock)
-  if (productNotesBlock) article.appendChild(productNotesBlock)
+  if (notesBlock) article.appendChild(notesBlock)
   return article
 }
 
 /**
- * Xuất PDF tem vận chuyển cho các đơn đã chọn (đủ nội dung đơn).
- * @param {Array} orders
+ * Xuất PDF tem vận chuyển: tên, mã vận đơn, sản phẩm, ghi chú.
  */
 export async function printTransferStamps(orders = [], { filename } = {}) {
   const list = Array.isArray(orders) ? orders.filter(Boolean) : []
