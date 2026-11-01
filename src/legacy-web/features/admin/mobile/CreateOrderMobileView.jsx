@@ -25,6 +25,7 @@ function CreateOrderMobileView({
   isSubmitting,
   savedRequest,
   onDeliveryChange,
+  onTrackingDuplicateChange,
   onItemsChange,
   onMoneyChange,
   onSubmit,
@@ -104,7 +105,11 @@ function CreateOrderMobileView({
               </h3>
               <div className="mt-1.5 space-y-2">
                 <OrderScheduleFieldsMobile values={deliveryData} onChange={onDeliveryChange} />
-                <OrderTrackingFieldsMobile values={deliveryData} onChange={onDeliveryChange} />
+                <OrderTrackingFieldsMobile
+                  values={deliveryData}
+                  onChange={onDeliveryChange}
+                  onTrackingDuplicateChange={onTrackingDuplicateChange}
+                />
               </div>
             </div>
             <div className="p-2.5">

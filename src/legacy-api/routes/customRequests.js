@@ -42,6 +42,25 @@ import {
 
 const router = Router()
 
+function escapeRegex(value) {
+  return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+async function findTrackingDuplicates(rawCode, { excludeId = '' } = {}) {
+  const code = String(rawCode || '').trim()
+  if (!code) return []
+  const filter = {
+    ...ACTIVE_ORDER_FILTER,
+    shippingTrackingCode: { $regex: `^${escapeRegex(code)}$`, $options: 'i' },
+  }
+  if (excludeId) filter.id = { $ne: excludeId }
+  return CustomerRequest.find(filter)
+    .select('id invoiceCode customerName customerPhone shippingTrackingCode shippingStatus createdAt')
+    .sort({ createdAt: -1 })
+    .limit(10)
+    .lean()
+}
+
 async function findCatalogAccessoryConflict(addOns) {
   const privateItems = addOns.filter((item) => !item.accessoryId)
   if (!privateItems.length) return null
@@ -295,6 +314,24 @@ router.post('/', async (req, res, next) => {
       if (duplicate) return res.status(409).json({ success: false, message: `Phụ kiện “${duplicate.name}” đã có trong danh mục. Hãy chọn phụ kiện có sẵn.` })
     }
 
+    const trackingCodeValue = String(shippingTrackingCode || '').trim()
+    if (trackingCodeValue) {
+      const trackingDuplicates = await findTrackingDuplicates(trackingCodeValue)
+      if (trackingDuplicates.length) {
+        return res.status(409).json({
+          success: false,
+          code: 'DUPLICATE_TRACKING_CODE',
+          message: `Mã vận đơn “${trackingCodeValue}” đã tồn tại trên đơn khác. Vui lòng nhập mã khác.`,
+          duplicates: trackingDuplicates.map((order) => ({
+            id: order.id,
+            invoiceCode: order.invoiceCode || '',
+            customerName: order.customerName || '',
+            shippingTrackingCode: order.shippingTrackingCode || '',
+          })),
+        })
+      }
+    }
+
     // Tạo đơn mặc định Chưa giao — chưa trừ kho.
     const productsTotal = calcSubtotal(normalizedItems)
     const money = isShopOrder
@@ -374,7 +411,7 @@ router.post('/', async (req, res, next) => {
           paidAmount: paidAmountValue,
           paymentStatus: resolvedPaymentStatus,
           paymentNote: paymentNote?.trim() ?? '',
-          shippingTrackingCode: String(shippingTrackingCode || '').trim(),
+          shippingTrackingCode: trackingCodeValue,
           shippingStatus: 'pending',
           monthEndChecked: monthEndChecked === true || monthEndChecked === 'true',
           status: 'pending',
@@ -658,10 +695,6 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
   }
 })
 
-function escapeRegex(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 function normalizeIdList(raw) {
   return [
     ...new Set(
@@ -691,6 +724,30 @@ function withTrashMeta(order) {
     trashDaysLeft: daysLeft,
   }
 }
+
+router.get('/tracking-duplicates', requireAuth, async (req, res, next) => {
+  try {
+    const code = String(req.query.code || '').trim()
+    const excludeId = String(req.query.excludeId || '').trim()
+    if (!code) {
+      return res.json({ success: true, data: [] })
+    }
+    const duplicates = await findTrackingDuplicates(code, { excludeId })
+    res.json({
+      success: true,
+      data: duplicates.map((order) => ({
+        id: order.id,
+        invoiceCode: order.invoiceCode || '',
+        customerName: order.customerName || '',
+        customerPhone: order.customerPhone || '',
+        shippingTrackingCode: order.shippingTrackingCode || '',
+        shippingStatus: order.shippingStatus || '',
+      })),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
 
 router.get('/', requireAuth, async (req, res, next) => {
   try {
@@ -994,7 +1051,26 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
 
     if (shippingProvider !== undefined) existing.shippingProvider = shippingProvider.trim()
     if (shippingTrackingCode !== undefined) {
-      existing.shippingTrackingCode = String(shippingTrackingCode ?? '').trim()
+      const trackingCodeValue = String(shippingTrackingCode ?? '').trim()
+      if (trackingCodeValue) {
+        const trackingDuplicates = await findTrackingDuplicates(trackingCodeValue, {
+          excludeId: existing.id,
+        })
+        if (trackingDuplicates.length) {
+          return res.status(409).json({
+            success: false,
+            code: 'DUPLICATE_TRACKING_CODE',
+            message: `Mã vận đơn “${trackingCodeValue}” đã tồn tại trên đơn khác. Vui lòng nhập mã khác.`,
+            duplicates: trackingDuplicates.map((order) => ({
+              id: order.id,
+              invoiceCode: order.invoiceCode || '',
+              customerName: order.customerName || '',
+              shippingTrackingCode: order.shippingTrackingCode || '',
+            })),
+          })
+        }
+      }
+      existing.shippingTrackingCode = trackingCodeValue
     }
 
     if (shippingStatus) {

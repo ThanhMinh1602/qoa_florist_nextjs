@@ -18,6 +18,7 @@ import OrderItemsEditor, { calcItemsSubtotal } from './OrderItemsEditor'
 import OrderMoneyFields from './OrderMoneyFields'
 import DateDmYField from './DateDmYField'
 import ShippingProviderSelect from './ShippingProviderSelect'
+import TrackingCodeField from './TrackingCodeField'
 import { suggestOrderShipDate } from '../../../../lib/order-ship-date'
 
 function moneyStateFromRequest(request) {
@@ -139,6 +140,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   const [trackingCode, setTrackingCode] = useState(() =>
     normalizeTrackingCode(request.shippingTrackingCode),
   )
+  const [trackingDuplicate, setTrackingDuplicate] = useState(false)
   const [monthEndChecked, setMonthEndChecked] = useState(Boolean(request.monthEndChecked))
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
@@ -188,6 +190,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     setShippingProvider(next.shippingProvider)
     setTrackingCode(next.trackingCode)
     setMonthEndChecked(next.monthEndChecked)
+    setTrackingDuplicate(false)
   }
 
   function revert() {
@@ -214,8 +217,12 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   }, [request])
 
   async function handleSaveCommerce() {
-    setIsSaving(true)
     setError('')
+    if (trackingDuplicate) {
+      setError('Mã vận đơn bị trùng. Vui lòng nhập mã khác trước khi lưu.')
+      return null
+    }
+    setIsSaving(true)
     try {
       const addOnItems = normalizeAddOnItems(money.addOnItems)
       const payload = {
@@ -246,6 +253,10 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
       try {
         result = await updateCustomRequestApi(request.id, payload)
       } catch (stockError) {
+        if (stockError.code === 'DUPLICATE_TRACKING_CODE') {
+          setTrackingDuplicate(true)
+          throw stockError
+        }
         if (stockError.code !== 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED') throw stockError
         setIsSaving(false)
         const approved = await confirm({
@@ -293,7 +304,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- save closes over latest form state
-    [isSaving, items, money, note, customerName, customerPhone, deliveryAddress, orderDate, neededDate, shipDate, effectiveShipDate, shippingProvider, trackingCode, monthEndChecked, totals, request],
+    [isSaving, items, money, note, customerName, customerPhone, deliveryAddress, orderDate, neededDate, shipDate, effectiveShipDate, shippingProvider, trackingCode, trackingDuplicate, monthEndChecked, totals, request],
   )
 
   return (
@@ -399,20 +410,17 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 onChange={setShippingProvider}
               />
             </div>
-            <label className="block text-sm md:col-span-2">
-              <span className="mb-1 block font-medium text-on-surface">Mã vận đơn</span>
-              <ImeInput
-                type="text"
-                inputMode="text"
-                autoComplete="off"
-                spellCheck={false}
+            <div className="block text-sm md:col-span-2">
+              <TrackingCodeField
                 value={trackingCode}
-                onChange={(e) => setTrackingCode(e.target.value)}
-                onBlur={() => setTrackingCode((value) => normalizeTrackingCode(value))}
-                className="w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 font-mono text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                onChange={setTrackingCode}
+                excludeId={request.id}
+                onDuplicateChange={setTrackingDuplicate}
+                className="w-full rounded-xl border border-outline-variant/25 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                labelClassName="mb-1 block font-medium text-on-surface"
                 placeholder="vd: 148143415811"
               />
-            </label>
+            </div>
             <label className="flex items-center gap-2 text-sm text-on-surface md:col-span-2 xl:col-span-3">
               <input
                 type="checkbox"

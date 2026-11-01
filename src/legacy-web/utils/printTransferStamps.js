@@ -1,6 +1,5 @@
-import { SHIPPING_PROVIDERS, SHIPPING_STATUS_LABELS } from '../constants/customRequestDefaults'
-import { ORDER_STATUS_LABELS } from '../constants/orderStatus'
-import { formatDeliverySlotDisplay, formatViDate, isoToDmY, toIsoDateInput } from './dateFormat'
+import { SHIPPING_PROVIDERS } from '../constants/customRequestDefaults'
+import { formatViDate, isoToDmY, toIsoDateInput } from './dateFormat'
 import { exportElementToPdf } from './exportRequestPdf'
 import { formatMoney, toDateInputValue } from './money'
 import { normalizeTrackingCode } from './trackingCode'
@@ -83,11 +82,7 @@ function buildStampElement(order) {
   Object.assign(article.style, stampStyle)
 
   const raw = order.raw || {}
-  const deliveryDate = formatDay(order.neededDate || raw.deliveryDate)
   const shipDate = formatDay(order.shipDate || raw.shipDate || raw.deliveryTimeSlot)
-  const deliverySlot = formatDeliverySlotDisplay(raw.deliveryTimeSlot || order.shipTime)
-  const orderStatus = ORDER_STATUS_LABELS[order.status || raw.status]?.label || ''
-  const shippingStatus = SHIPPING_STATUS_LABELS[order.shippingStatus || raw.shippingStatus] || ''
   const tracking = order.trackingCode || normalizeTrackingCode(raw.shippingTrackingCode) || ''
   const shippingProvider = providerLabel(raw.shippingProvider)
   const deliveryNote = String(raw.deliveryNote || '').trim()
@@ -194,29 +189,15 @@ function buildStampElement(order) {
     return wrap
   }
 
-  const statusParts = [orderStatus, shippingStatus].filter(Boolean).join(' · ')
-  const moneyParts = [
-    moneyText(order.productsTotal) ? `SP ${moneyText(order.productsTotal)}` : '',
-    moneyText(order.addOnAmount) ? `Thêm ${moneyText(order.addOnAmount)}` : '',
-    moneyText(order.subtotal) ? `Tổng ${moneyText(order.subtotal)}` : '',
-    moneyText(order.shippingFee) ? `Ship ${moneyText(order.shippingFee)}` : '',
-    moneyText(order.deposit) ? `Cọc ${moneyText(order.deposit)}` : '',
-    moneyText(order.codAmount) ? `COD ${moneyText(order.codAmount)}` : '',
-  ].filter(Boolean).join(' · ')
-
   const rows = [
     addRow('Người đặt', order.primaryName),
-    addRow('SĐT đặt', order.secondaryPhone),
     addRow('Người nhận', order.deliveryLine || order.primaryName),
     addRow('SĐT nhận', order.deliveryPhone || order.secondaryPhone),
     addRow('Địa chỉ', order.addressLine || raw.deliveryAddress),
-    addRow('Ngày giao', deliveryDate),
-    addRow('Ngày ship', shipDate && shipDate !== deliveryDate ? shipDate : ''),
-    addRow('Khung giờ', deliverySlot && deliverySlot !== deliveryDate ? deliverySlot : ''),
+    addRow('Ngày ship', shipDate),
     addRow('ĐVVC', shippingProvider),
     addRow('Mã vận đơn', tracking),
-    addRow('Trạng thái', statusParts),
-    addRow('Tiền', moneyParts),
+    addRow('COD', moneyText(order.codAmount)),
     addRow('Ghi chú TT', paymentNote),
   ].filter(Boolean)
 

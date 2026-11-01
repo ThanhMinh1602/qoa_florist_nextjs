@@ -1,7 +1,7 @@
 import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
-import { normalizeTrackingCode } from '../../../utils/trackingCode'
 import DateDmYField from './DateDmYField'
 import ShippingProviderSelect from './ShippingProviderSelect'
+import TrackingCodeField from './TrackingCodeField'
 
 const fieldClassName =
   'w-full rounded-lg border border-outline-variant/25 px-2.5 py-1.5 text-sm text-on-surface outline-none transition placeholder:text-outline/55 focus:border-primary/40 focus:ring-2 focus:ring-primary/20'
@@ -108,9 +108,7 @@ export function OrderNoteFields({ values, onChange }) {
   )
 }
 
-export function OrderTrackingFields({ values, onChange }) {
-  const handleChange = makeFieldChange(onChange)
-
+export function OrderTrackingFields({ values, onChange, excludeOrderId = '', onTrackingDuplicateChange }) {
   return (
     <div className="grid gap-2 md:grid-cols-2">
       <div className="block">
@@ -122,25 +120,13 @@ export function OrderTrackingFields({ values, onChange }) {
           onChange={(value) => onChange('shippingProvider', value)}
         />
       </div>
-      <label className="block">
-        <span className="mb-0.5 block text-[11px] font-medium text-on-surface-variant">Mã vận đơn</span>
-        <ImeInput
-          type="text"
-          inputMode="text"
-          autoComplete="off"
-          spellCheck={false}
-          value={values.shippingTrackingCode || ''}
-          onChange={handleChange('shippingTrackingCode')}
-          onBlur={(event) => {
-            const next = normalizeTrackingCode(event.target.value)
-            if (next !== (values.shippingTrackingCode || '')) {
-              onChange('shippingTrackingCode', next)
-            }
-          }}
-          className={`${fieldClassName} font-mono`}
-          placeholder="vd: GHN123…"
-        />
-      </label>
+      <TrackingCodeField
+        value={values.shippingTrackingCode || ''}
+        onChange={(next) => onChange('shippingTrackingCode', next)}
+        excludeId={excludeOrderId}
+        className={fieldClassName}
+        onDuplicateChange={onTrackingDuplicateChange}
+      />
     </div>
   )
 }

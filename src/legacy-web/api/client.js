@@ -40,6 +40,7 @@ export async function apiRequest(path, options = {}) {
       const error = new Error(payload.message || 'Yêu cầu thất bại.')
       error.code = payload.code
       error.shortages = payload.shortages
+      error.duplicates = payload.duplicates
       throw error
     }
 

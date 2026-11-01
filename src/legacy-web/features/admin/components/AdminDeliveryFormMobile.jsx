@@ -1,7 +1,7 @@
 import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
-import { normalizeTrackingCode } from '../../../utils/trackingCode'
 import DateDmYField from './DateDmYField'
 import ShippingProviderSelect from './ShippingProviderSelect'
+import TrackingCodeField from './TrackingCodeField'
 
 const fieldClassName =
   'w-full rounded-lg border border-outline-variant/25 px-3 py-2.5 text-[15px] text-on-surface outline-none transition placeholder:text-outline/55 focus:border-primary/40 focus:ring-2 focus:ring-primary/20'
@@ -113,9 +113,7 @@ export function OrderNoteFieldsMobile({ values, onChange }) {
   )
 }
 
-export function OrderTrackingFieldsMobile({ values, onChange }) {
-  const handleChange = makeFieldChange(onChange)
-
+export function OrderTrackingFieldsMobile({ values, onChange, onTrackingDuplicateChange }) {
   return (
     <div className="grid gap-2.5">
       <div className="block">
@@ -125,25 +123,14 @@ export function OrderTrackingFieldsMobile({ values, onChange }) {
           onChange={(value) => onChange('shippingProvider', value)}
         />
       </div>
-      <label className="block">
-        <span className="mb-1 block text-xs font-medium text-on-surface">Mã vận đơn</span>
-        <ImeInput
-          type="text"
-          inputMode="text"
-          autoComplete="off"
-          spellCheck={false}
-          value={values.shippingTrackingCode || ''}
-          onChange={handleChange('shippingTrackingCode')}
-          onBlur={(event) => {
-            const next = normalizeTrackingCode(event.target.value)
-            if (next !== (values.shippingTrackingCode || '')) {
-              onChange('shippingTrackingCode', next)
-            }
-          }}
-          className={`${fieldClassName} font-mono`}
-          placeholder="GHN / GHTK…"
-        />
-      </label>
+      <TrackingCodeField
+        value={values.shippingTrackingCode || ''}
+        onChange={(next) => onChange('shippingTrackingCode', next)}
+        className={fieldClassName}
+        labelClassName="mb-1 block text-xs font-medium text-on-surface"
+        placeholder="GHN / GHTK…"
+        onDuplicateChange={onTrackingDuplicateChange}
+      />
     </div>
   )
 }

@@ -41,8 +41,13 @@ function CreateOrderPage() {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [savedRequest, setSavedRequest] = useState(null)
+  const [trackingDuplicate, setTrackingDuplicate] = useState(false)
   const idempotencyKey = useRef(crypto.randomUUID())
   const isLgUp = useIsLgUp()
+
+  const handleTrackingDuplicateChange = useCallback((hasDuplicate) => {
+    setTrackingDuplicate(Boolean(hasDuplicate))
+  }, [])
 
   const productsTotal = useMemo(() => calcItemsSubtotal(items), [items])
   const effectiveShipDate = deliveryData.shipDate || suggestOrderShipDate(deliveryData.orderDate, deliveryData.deliveryDate)
@@ -100,6 +105,10 @@ function CreateOrderPage() {
     event.preventDefault()
     setError('')
     if (!validateDelivery()) return
+    if (trackingDuplicate) {
+      setError('Mã vận đơn bị trùng. Vui lòng nhập mã khác trước khi tạo đơn.')
+      return
+    }
 
     setIsSubmitting(true)
     try {
@@ -138,6 +147,10 @@ function CreateOrderPage() {
       try {
         result = await submitCustomRequestApi(orderPayload)
       } catch (stockError) {
+        if (stockError.code === 'DUPLICATE_TRACKING_CODE') {
+          setTrackingDuplicate(true)
+          throw stockError
+        }
         if (stockError.code !== 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED') throw stockError
         setIsSubmitting(false)
         const approved = await confirm({
@@ -167,6 +180,7 @@ function CreateOrderPage() {
     setItems([])
     setMoney({ ...EMPTY_ORDER_MONEY })
     setSavedRequest(null)
+    setTrackingDuplicate(false)
     setError('')
   }
 
@@ -185,6 +199,7 @@ function CreateOrderPage() {
             isSubmitting={isSubmitting}
             savedRequest={savedRequest}
             onDeliveryChange={handleDeliveryChange}
+            onTrackingDuplicateChange={handleTrackingDuplicateChange}
             onItemsChange={setItems}
             onMoneyChange={handleMoneyChange}
             onSubmit={handleSubmit}
@@ -286,6 +301,7 @@ function CreateOrderPage() {
                           <OrderTrackingFields
                             values={deliveryData}
                             onChange={handleDeliveryChange}
+                            onTrackingDuplicateChange={handleTrackingDuplicateChange}
                           />
                         </div>
                       </div>
