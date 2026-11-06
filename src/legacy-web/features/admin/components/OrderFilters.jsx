@@ -3,15 +3,18 @@ import MaterialIcon from '../../../components/common/MaterialIcon'
 import ViDatePicker from '../../../components/common/ViDatePicker'
 import {
   PAYMENT_STATUS_OPTIONS,
+  SHIPPING_STATUS_GROUPS,
+  SHIPPING_STATUS_LABELS,
 } from '../../../constants/customRequestDefaults'
-import ShippingStatusOptions from './ShippingStatusOptions'
 import { ORDER_STATUS_OPTIONS } from '../../../constants/orderStatus'
 import {
   ORDER_DATE_FIELD_OPTIONS,
   ORDER_DATE_PRESETS,
   countActiveOrderFilters,
   getOrderDatePresetRange,
+  parseFilterValueList,
   summarizeActiveOrderFilters,
+  toggleFilterValue,
 } from '../../../utils/orderFilters'
 
 const headingClass = 'text-[10px] font-semibold tracking-wide text-on-surface-variant uppercase'
@@ -35,6 +38,31 @@ function FilterField({ label, children }) {
   )
 }
 
+function MultiStatusChips({ label, values, selectedCsv, onToggle, hint }) {
+  const selected = new Set(parseFilterValueList(selectedCsv))
+  return (
+    <div className="min-w-0 md:col-span-2">
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <span className="text-[10px] font-medium text-on-surface-variant">{label}</span>
+        {hint ? <span className="text-[10px] text-outline">{hint}</span> : null}
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {values.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            onClick={() => onToggle(item.value)}
+            aria-pressed={selected.has(item.value)}
+            className={chipClass(selected.has(item.value))}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function OrderFilters({
   filters,
   search,
@@ -55,6 +83,25 @@ function OrderFilters({
     }
     onChange(getOrderDatePresetRange(id))
   }
+
+  function toggleStatus(value) {
+    onChange({ status: toggleFilterValue(filters.status, value) })
+  }
+
+  function toggleShippingStatus(value) {
+    onChange({
+      shippingStatus: toggleFilterValue(filters.shippingStatus, value, {
+        exclusiveWith: ['needs_delivery'],
+      }),
+    })
+  }
+
+  const shippingChipOptions = [
+    { value: 'needs_delivery', label: 'Cần giao' },
+    ...SHIPPING_STATUS_GROUPS.flatMap((group) =>
+      group.values.map((value) => ({ value, label: SHIPPING_STATUS_LABELS[value] })),
+    ),
+  ]
 
   return (
     <section className="overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm">
@@ -179,42 +226,41 @@ function OrderFilters({
 
             <div className="min-w-0 border-t border-outline-variant/20 pt-3 lg:border-t-0 lg:pl-3 lg:pt-0">
               <h4 className={headingClass}>Trạng thái</h4>
-              <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-                <FilterField label="Xử lý đơn">
-                  <select value={filters.status} onChange={(event) => onChange({ status: event.target.value })} className={controlClass}>
-                    <option value="">Tất cả</option>
-                    {ORDER_STATUS_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                  </select>
-                </FilterField>
-                <FilterField label="Đơn / giao hàng">
-                  <select
-                    value={filters.shippingStatus}
-                    onChange={(event) => onChange({ shippingStatus: event.target.value })}
-                    className={controlClass}
-                  >
-                    <option value="">Tất cả</option>
-                    <option value="needs_delivery">Cần giao</option>
-                    <ShippingStatusOptions />
-                  </select>
-                </FilterField>
-                <FilterField label="Thanh toán">
-                  <select
-                    value={filters.paymentStatus}
-                    onChange={(event) => onChange({ paymentStatus: event.target.value })}
-                    className={controlClass}
-                  >
-                    <option value="">Tất cả</option>
-                    {PAYMENT_STATUS_OPTIONS.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                </FilterField>
-                <label className="flex items-center gap-2 rounded-lg border border-outline-variant/25 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface">
-                  <input type="checkbox" checked={Boolean(filters.duplicates)} onChange={(event) => onChange({ duplicates: event.target.checked })} />
-                  Chỉ đơn có thể trùng
-                </label>
+              <div className="mt-2 grid grid-cols-1 gap-3">
+                <MultiStatusChips
+                  label="Xử lý đơn"
+                  hint="Chọn nhiều"
+                  values={ORDER_STATUS_OPTIONS}
+                  selectedCsv={filters.status}
+                  onToggle={toggleStatus}
+                />
+                <MultiStatusChips
+                  label="Đơn / giao hàng"
+                  hint="Chọn nhiều"
+                  values={shippingChipOptions}
+                  selectedCsv={filters.shippingStatus}
+                  onToggle={toggleShippingStatus}
+                />
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                  <FilterField label="Thanh toán">
+                    <select
+                      value={filters.paymentStatus}
+                      onChange={(event) => onChange({ paymentStatus: event.target.value })}
+                      className={controlClass}
+                    >
+                      <option value="">Tất cả</option>
+                      {PAYMENT_STATUS_OPTIONS.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </FilterField>
+                  <label className="flex items-center gap-2 rounded-lg border border-outline-variant/25 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface">
+                    <input type="checkbox" checked={Boolean(filters.duplicates)} onChange={(event) => onChange({ duplicates: event.target.checked })} />
+                    Chỉ đơn có thể trùng
+                  </label>
+                </div>
               </div>
               <p className="mt-1.5 text-[10px] text-on-surface-variant">So khớp số điện thoại, ngày ship, sản phẩm, số lượng và tổng tiền.</p>
             </div>

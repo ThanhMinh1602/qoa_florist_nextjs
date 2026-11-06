@@ -9,6 +9,7 @@ import OrderStatusOptions from '../components/OrderStatusOptions'
 import ShippingStatusOptions from '../components/ShippingStatusOptions'
 import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
 import { useDialog } from '../../../context/DialogContext'
+import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
 import { buildZaloChatUrlToCustomer, openZaloChatWithCustomer } from '../../../utils/zalo'
 import OrderDetailContent from '../components/OrderDetailContent'
 import RequestExportButton from '../components/RequestExportButton'
@@ -17,7 +18,7 @@ function OrderDetailPage() {
   const { orderId } = useParams()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { alert } = useDialog()
+  const { alert, confirm } = useDialog()
   const contentRef = useRef(null)
 
   const editFromQuery = searchParams.get('edit') === '1'
@@ -92,7 +93,22 @@ function OrderDetailPage() {
   async function handleShippingStatusChange(id, shippingStatus) {
     setUpdatingId(id)
     try {
-      const result = await updateCustomRequestApi(id, { shippingStatus })
+      let result
+      try {
+        result = await updateCustomRequestApi(id, { shippingStatus })
+      } catch (stockError) {
+        if (stockError.code !== 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED') throw stockError
+        setUpdatingId(null)
+        const approved = await confirm({
+          title: 'Xác nhận trừ kho âm',
+          message: stockConfirmationMessage(stockError.shortages, 'chuyển trạng thái giao'),
+          confirmLabel: 'Vẫn cập nhật',
+          cancelLabel: 'Hủy',
+        })
+        if (!approved) return
+        setUpdatingId(id)
+        result = await updateCustomRequestApi(id, { shippingStatus, confirmNegativeStock: true })
+      }
       setRequest(result.data)
     } catch (err) {
       await alert({

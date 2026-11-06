@@ -1,6 +1,6 @@
 import {
   PAYMENT_STATUS_OPTIONS,
-  SHIPPING_STATUS_OPTIONS,
+  SHIPPING_STATUS_LABELS,
 } from '../constants/customRequestDefaults'
 import { ORDER_STATUS_OPTIONS } from '../constants/orderStatus'
 
@@ -94,14 +94,52 @@ function normalizeIdsParam(raw) {
   return [...new Set(parts)].join(',')
 }
 
+/** Chuỗi `a,b` → mảng unique. */
+export function parseFilterValueList(raw) {
+  return [
+    ...new Set(
+      String(raw || '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ]
+}
+
+export function serializeFilterValueList(values) {
+  return [...new Set((Array.isArray(values) ? values : []).map((item) => String(item || '').trim()).filter(Boolean))].join(',')
+}
+
+/**
+ * Bật/tắt một giá trị trong filter CSV.
+ * `exclusiveWith` (vd. needs_delivery): chọn value này thì xóa các giá trị exclusive còn lại, và ngược lại.
+ */
+export function toggleFilterValue(raw, value, { exclusiveWith = [] } = {}) {
+  const nextValue = String(value || '').trim()
+  if (!nextValue) return String(raw || '')
+  const exclusive = new Set(
+    (Array.isArray(exclusiveWith) ? exclusiveWith : [exclusiveWith])
+      .map((item) => String(item || '').trim())
+      .filter(Boolean),
+  )
+  const current = parseFilterValueList(raw)
+  if (current.includes(nextValue)) {
+    return serializeFilterValueList(current.filter((item) => item !== nextValue))
+  }
+  if (exclusive.has(nextValue)) {
+    return nextValue
+  }
+  return serializeFilterValueList([...current.filter((item) => !exclusive.has(item)), nextValue])
+}
+
 export function parseOrderFiltersFromSearch(searchParams) {
   const dateFieldRaw = searchParams.get('dateField')
   const from = searchParams.get('from') || ''
   const to = searchParams.get('to') || ''
   return {
     q: searchParams.get('q') || '',
-    status: searchParams.get('status') || '',
-    shippingStatus: searchParams.get('shippingStatus') || '',
+    status: serializeFilterValueList(parseFilterValueList(searchParams.get('status'))),
+    shippingStatus: serializeFilterValueList(parseFilterValueList(searchParams.get('shippingStatus'))),
     paymentStatus: searchParams.get('paymentStatus') || '',
     duplicates: searchParams.get('duplicates') === '1',
     dateField: DATE_FIELDS.includes(dateFieldRaw) ? dateFieldRaw : 'shipDate',
@@ -115,8 +153,10 @@ export function parseOrderFiltersFromSearch(searchParams) {
 export function serializeOrderFilters(filters) {
   const params = new URLSearchParams()
   if (filters.q?.trim()) params.set('q', filters.q.trim())
-  if (filters.status) params.set('status', filters.status)
-  if (filters.shippingStatus) params.set('shippingStatus', filters.shippingStatus)
+  const status = serializeFilterValueList(parseFilterValueList(filters.status))
+  if (status) params.set('status', status)
+  const shippingStatus = serializeFilterValueList(parseFilterValueList(filters.shippingStatus))
+  if (shippingStatus) params.set('shippingStatus', shippingStatus)
   if (filters.paymentStatus) params.set('paymentStatus', filters.paymentStatus)
   if (filters.duplicates) params.set('duplicates', '1')
   if (filters.from) params.set('from', filters.from)
@@ -132,8 +172,8 @@ export function serializeOrderFilters(filters) {
 export function countActiveOrderFilters(filters) {
   let count = 0
   if (filters.q?.trim()) count += 1
-  if (filters.status) count += 1
-  if (filters.shippingStatus) count += 1
+  if (parseFilterValueList(filters.status).length) count += 1
+  if (parseFilterValueList(filters.shippingStatus).length) count += 1
   if (filters.paymentStatus) count += 1
   if (filters.duplicates) count += 1
   if (filters.from || filters.to) count += 1
@@ -157,6 +197,15 @@ function shortIso(iso) {
   return `${match[3]}/${match[2]}`
 }
 
+function summarizeStatusLabels(values, labelByValue) {
+  const labels = parseFilterValueList(values)
+    .map((value) => labelByValue[value] || value)
+    .filter(Boolean)
+  if (!labels.length) return ''
+  if (labels.length <= 2) return labels.join(', ')
+  return `${labels.slice(0, 2).join(', ')} +${labels.length - 2}`
+}
+
 export function summarizeActiveOrderFilters(filters) {
   const chips = []
   const ids = normalizeIdsParam(filters.ids)
@@ -177,11 +226,16 @@ export function summarizeActiveOrderFilters(filters) {
     chips.push({ id: 'date', label: range ? `${field} ${range}` : field })
   }
 
-  const shipping = SHIPPING_STATUS_OPTIONS.find((item) => item.value === filters.shippingStatus)
-  if (shipping) chips.push({ id: 'shipping', label: shipping.label })
-  else if (filters.shippingStatus === 'needs_delivery') chips.push({ id: 'shipping', label: 'Cần giao' })
-  const status = ORDER_STATUS_OPTIONS.find((item) => item.value === filters.status)
-  if (status) chips.push({ id: 'status', label: status.label })
+  const shippingLabels = {
+    needs_delivery: 'Cần giao',
+    ...SHIPPING_STATUS_LABELS,
+  }
+  const shippingSummary = summarizeStatusLabels(filters.shippingStatus, shippingLabels)
+  if (shippingSummary) chips.push({ id: 'shipping', label: shippingSummary })
+
+  const statusLabels = Object.fromEntries(ORDER_STATUS_OPTIONS.map((item) => [item.value, item.label]))
+  const statusSummary = summarizeStatusLabels(filters.status, statusLabels)
+  if (statusSummary) chips.push({ id: 'status', label: statusSummary })
 
   const payment = PAYMENT_STATUS_OPTIONS.find((item) => item.value === filters.paymentStatus)
   if (payment) chips.push({ id: 'payment', label: payment.label })
@@ -194,8 +248,8 @@ export function toOrderListQuery(filters, { page, limit }) {
     page,
     limit,
     q: filters.q,
-    status: filters.status,
-    shippingStatus: filters.shippingStatus,
+    status: serializeFilterValueList(parseFilterValueList(filters.status)),
+    shippingStatus: serializeFilterValueList(parseFilterValueList(filters.shippingStatus)),
     paymentStatus: filters.paymentStatus,
     duplicates: filters.duplicates ? '1' : '',
     from: filters.from,

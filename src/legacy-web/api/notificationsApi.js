@@ -25,7 +25,11 @@ async function request(path, options = {}) {
   const payload = await response.json().catch(() => ({}))
 
   if (!response.ok) {
-    throw new Error(payload.message || 'Yêu cầu thất bại.')
+    const error = new Error(payload.message || 'Yêu cầu thất bại.')
+    error.code = payload.code
+    error.shortages = payload.shortages
+    error.duplicates = payload.duplicates
+    throw error
   }
 
   return payload

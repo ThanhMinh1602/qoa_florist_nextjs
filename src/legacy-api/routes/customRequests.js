@@ -46,6 +46,43 @@ function escapeRegex(value) {
   return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** Query `a,b` hoặc `?x=a&x=b` → mảng unique đã trim. */
+function parseCsvQueryParam(raw) {
+  const parts = []
+  const push = (value) => {
+    String(value ?? '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .forEach((item) => parts.push(item))
+  }
+  if (Array.isArray(raw)) raw.forEach(push)
+  else if (raw != null && raw !== '') push(raw)
+  return [...new Set(parts)]
+}
+
+const LIST_ORDER_STATUSES = new Set([
+  'pending',
+  'waiting_stock',
+  'arranging',
+  'ready',
+  'done',
+  'reviewed',
+  'cancelled',
+])
+const LIST_SHIPPING_STATUSES = new Set([
+  'pending',
+  'booking',
+  'booked',
+  'shipping',
+  'delivered',
+  'delivery_failed',
+  'returned',
+  'redelivery',
+  'cancelled',
+  'needs_delivery',
+])
+
 async function findTrackingDuplicates(rawCode, { excludeId = '' } = {}) {
   const code = String(rawCode || '').trim()
   if (!code) return []
@@ -756,15 +793,32 @@ router.get('/', requireAuth, async (req, res, next) => {
     const limit = Math.min(2000, Math.max(1, Number(req.query.limit) || 25))
     const filter = { ...ACTIVE_ORDER_FILTER }
 
-    if (status) {
+    const statusList = parseCsvQueryParam(status).filter((value) => LIST_ORDER_STATUSES.has(value))
+    if (statusList.length) {
       // Legacy `reviewed` maps to arranging on admin UI
-      if (status === 'arranging') filter.status = { $in: ['arranging', 'reviewed'] }
-      else filter.status = status
+      const expanded = new Set()
+      for (const value of statusList) {
+        if (value === 'arranging') {
+          expanded.add('arranging')
+          expanded.add('reviewed')
+        } else {
+          expanded.add(value)
+        }
+      }
+      filter.status = expanded.size === 1 ? [...expanded][0] : { $in: [...expanded] }
     }
-    if (shippingStatus === 'needs_delivery') {
-      filter.status = { $ne: 'cancelled' }
+
+    const shippingList = parseCsvQueryParam(shippingStatus).filter((value) =>
+      LIST_SHIPPING_STATUSES.has(value),
+    )
+    if (shippingList.includes('needs_delivery') && shippingList.length === 1) {
+      if (!statusList.length) filter.status = { $ne: 'cancelled' }
       filter.shippingStatus = { $nin: ['delivered', 'delivery_failed', 'returned', 'cancelled'] }
-    } else if (shippingStatus) filter.shippingStatus = shippingStatus
+    } else {
+      const concreteShipping = shippingList.filter((value) => value !== 'needs_delivery')
+      if (concreteShipping.length === 1) filter.shippingStatus = concreteShipping[0]
+      else if (concreteShipping.length > 1) filter.shippingStatus = { $in: concreteShipping }
+    }
     if (paymentStatus) filter.paymentStatus = paymentStatus
 
     const idList = normalizeIdList(
