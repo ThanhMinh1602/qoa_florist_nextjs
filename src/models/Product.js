@@ -12,6 +12,7 @@ const productImageSchema = new mongoose.Schema(
 
 const productColorSchema = new mongoose.Schema(
   {
+    
     id: { type: String, required: true },
     name: { type: String, default: '', trim: true },
     hex: { type: String, default: '#C4A484', trim: true },
