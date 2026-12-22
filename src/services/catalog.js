@@ -23,9 +23,12 @@ function publicProduct(product, categoryMap) {
         })),
       }))
   // Không lộ số tồn kho theo màu ra công khai — UI chỉ cần inStock.
+  // Hoa làm theo đơn + tồn kho nội bộ chưa chuẩn → mặc định luôn "còn hàng" với khách;
+  // bật PUBLIC_SHOW_STOCK=1 khi tồn kho đã được đếm lại chính xác.
+  const showStock = process.env.PUBLIC_SHOW_STOCK === '1'
   const publicColors = colors.map(({ stock, ...color }) => ({
     ...color,
-    inStock: stock === undefined || stock === null || Number(stock) > 0,
+    inStock: !showStock || stock === undefined || stock === null || Number(stock) > 0,
   }))
   return {
     id: product.id,
@@ -89,22 +92,24 @@ export async function getPublicCatalog({
   if (maxPrice != null && maxPrice !== '') priceExpr.push({ $lt: [effectivePrice, Math.max(0, Number(maxPrice) || 0)] })
   if (priceExpr.length) filter.$expr = { $and: priceExpr }
   const priceSort = { price_asc: 1, price_desc: -1 }[sort]
-  const sortSpec = {
-    newest: { createdAt: -1 },
-    popular: { soldCount: -1, createdAt: -1 },
-  }[sort] || { name: 1 }
+  const sortSpec = priceSort
+    ? { effectivePrice: priceSort, name: 1 }
+    : {
+        newest: { createdAt: -1 },
+        popular: { soldCount: -1, createdAt: -1 },
+      }[sort] || { name: 1 }
   const skip = (safePage - 1) * safeLimit
+  // Sản phẩm có ảnh luôn lên trước (trừ khi sắp theo giá) để trang shop không mở đầu bằng ô trống.
+  const hasImage = { $gt: [{ $size: { $ifNull: ['$images', []] } }, 0] }
   const [total, products] = await Promise.all([
     Product.countDocuments(filter),
-    priceSort
-      ? Product.aggregate([
-          { $match: filter },
-          { $addFields: { effectivePrice } },
-          { $sort: { effectivePrice: priceSort, name: 1 } },
-          { $skip: skip },
-          { $limit: safeLimit },
-        ])
-      : Product.find(filter).sort(sortSpec).skip(skip).limit(safeLimit).lean(),
+    Product.aggregate([
+      { $match: filter },
+      { $addFields: { effectivePrice, hasImage } },
+      { $sort: priceSort ? sortSpec : { hasImage: -1, ...sortSpec } },
+      { $skip: skip },
+      { $limit: safeLimit },
+    ]),
   ])
   const categoryMap = await categoryMapFor(products)
   const data = products.map((product) => publicProduct(product, categoryMap))

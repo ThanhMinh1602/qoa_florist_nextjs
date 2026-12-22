@@ -42,18 +42,10 @@ const CreateCardPage = lazy(() => import('./features/custom/pages/CreateCardPage
 const ShopCatalogPage = lazy(() => import('./features/shop/pages/ShopCatalogPage'))
 const ShopProductPage = lazy(() => import('./features/shop/pages/ShopProductPage'))
 import ProtectedRoute from './routes/ProtectedRoute'
+import { NotFoundView } from './components/public/NotFoundView'
 
 function NotFoundPage() {
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-6 text-center text-on-background">
-      <h1 className="font-display text-3xl text-on-surface">Không tìm thấy trang</h1>
-      <p className="mt-2 max-w-sm text-sm text-on-surface-variant">Đường dẫn này không tồn tại hoặc đã được đổi.</p>
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <Link to="/" className="btn-primary h-12 px-6">Về trang chủ</Link>
-        <Link to="/shop" className="btn-glass h-12 px-6">Xem sản phẩm</Link>
-      </div>
-    </main>
-  )
+  return <NotFoundView linkAs={Link} linkProp="to" />
 }
 
 function App() {

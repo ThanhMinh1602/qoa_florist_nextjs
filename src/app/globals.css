@@ -184,6 +184,209 @@
   }
 }
 
+/*
+ * ─── Public "Atelier hoa" (trang chủ, shop, thiệp, 404) ─────────────────────────
+ * Chỉ THÊM token, không đổi token admin ở trên. Tài liệu + API: src/legacy-web/components/public/README.md.
+ * Giấy ngà + mực nâu + MỘT accent: petal (hồng đất #94485a, cùng giá trị --color-rose).
+ * Chữ hiển thị: Fraunces (font-editorial). Chữ thân: Be Vietnam Pro (gốc .public-ui).
+ */
+@theme static {
+  --color-paper: #faf7f2;
+  --color-linen: #f2eadf;
+  --color-linen-deep: #e6dacb;
+  --color-ink: #2c1a12;
+  /* chữ phụ: 6.6:1 trên paper, 5.9:1 trên linen */
+  --color-ink-muted: #6b5446;
+  --color-petal: #94485a;
+  --color-petal-deep: #763846;
+  --color-petal-soft: #f3e2e5;
+  --color-hairline: rgb(44 26 18 / 0.14);
+
+  --font-editorial: var(--font-fraunces), 'Iowan Old Style', Georgia, serif;
+
+  /* Thang chữ editorial (fluid). Line-height ≥ 1.08 để dấu chồng (Ấ, Ở, Ữ) không bị cắt. */
+  --text-hero: clamp(2.5rem, 1.4rem + 3.6vw, 4.75rem);
+  --text-hero--line-height: 1.08;
+  --text-hero--letter-spacing: -0.022em;
+  --text-headline: clamp(2rem, 1.4rem + 2.3vw, 3.5rem);
+  --text-headline--line-height: 1.1;
+  --text-headline--letter-spacing: -0.018em;
+  --text-title-ed: clamp(1.375rem, 1.18rem + 0.8vw, 1.875rem);
+  --text-title-ed--line-height: 1.2;
+  --text-lede: clamp(1rem, 0.95rem + 0.25vw, 1.1875rem);
+  --text-lede--line-height: 1.65;
+
+  --ease-atelier: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  /* Chiều cao header public (SiteHeader) — trang dùng pt-(--site-header-h) cho nội dung dưới header cố định */
+  --site-header-h: 3.5rem;
+  /* Lề trang public; rail cuộn ngang dùng .rail-gutter để thẳng mép Container */
+  --public-gutter: 1.25rem;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .1 0 0 0 0 .07 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (min-width: 640px) {
+  :root {
+    --public-gutter: 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --site-header-h: 4.5rem;
+    --public-gutter: 3rem;
+  }
+}
+
+@layer base {
+  /* Gốc mọi trang public: chữ thân Be Vietnam Pro, mực nâu, giấy có hạt */
+  .public-ui {
+    font-family: var(--font-be-vietnam), var(--font-inter), system-ui, sans-serif;
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+    background-image: var(--grain);
+    background-size: 180px 180px;
+  }
+
+  .public-ui :where(a, button, input, select, textarea, summary, [tabindex], [role='button']):focus-visible {
+    outline-color: var(--color-petal);
+  }
+}
+
+@utility font-editorial {
+  font-family: var(--font-editorial);
+  font-optical-sizing: auto;
+  font-variation-settings: 'SOFT' 60;
+  font-weight: 400;
+}
+
+/* Hạt giấy cho section có nền màu (bg-linen, bg-ink…) — chỉ background-image nên ghép được với bg-* */
+@utility grain {
+  background-image: var(--grain);
+  background-size: 180px 180px;
+}
+
+@utility rail-gutter {
+  padding-inline: max(var(--public-gutter), calc((100% - 84rem) / 2 + var(--public-gutter)));
+  scroll-padding-inline: max(var(--public-gutter), calc((100% - 84rem) / 2 + var(--public-gutter)));
+}
+
+/* Nền header public khi đã cuộn — tách lớp riêng để fade opacity (blur không làm cha thành containing block) */
+.site-header-bg {
+  background-color: rgb(250 247 242 / 0.8);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: inset 0 -1px 0 var(--color-hairline);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site-header-bg {
+    background-color: var(--color-paper);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .site-header-bg {
+    background-color: var(--color-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Marquee: nhóm nội dung lặp 2 lần, trượt -50% (chỉ transform). Giảm chuyển động → đứng yên, cuộn tay. */
+.marquee {
+  --marquee-duration: 48s;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+
+.marquee__track {
+  display: flex;
+  width: max-content;
+  animation: marquee-slide var(--marquee-duration) linear infinite;
+}
+
+.marquee__group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.marquee[data-reverse] .marquee__track {
+  animation-direction: reverse;
+}
+
+@media (hover: hover) {
+  .marquee[data-pause]:hover .marquee__track {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes marquee-slide {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* Ảnh hero chậm rãi thu nhỏ khi đang hiện (Ken Burns, chỉ transform) */
+.ken-burns {
+  animation: ken-burns 9s var(--ease-atelier) both;
+}
+
+@keyframes ken-burns {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* 404: nét cành hoa tự vẽ */
+.stem-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: stem-draw 2.4s var(--ease-atelier) 0.2s forwards;
+}
+
+@keyframes stem-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.fade-rise {
+  animation: fade-rise 0.9s var(--ease-atelier) both;
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .marquee__track,
+  .ken-burns,
+  .fade-rise {
+    animation: none;
+  }
+
+  .stem-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -618,120 +821,6 @@ body {
   }
 }
 
-/* CTA đặc biệt — section Thiệp số / ngân hà */
-.galaxy-feature {
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.12),
-    0 24px 60px rgb(0 0 0 / 0.22);
-}
-
-.galaxy-feature-panel {
-  padding: 1.15rem 1.2rem 1.25rem;
-  border-radius: 1.25rem;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  background: rgb(8 6 12 / 0.55);
-  backdrop-filter: blur(18px) saturate(1.15);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.35);
-}
-
-@media (min-width: 640px) {
-  .galaxy-feature-panel {
-    padding: 1.45rem 1.5rem 1.55rem;
-    border-radius: 1.4rem;
-  }
-}
-
-.btn-galaxy-cta {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.75);
-  background: #ffffff;
-  color: #2c1a12;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  padding: 0.9rem 1.35rem;
-  box-shadow:
-    0 8px 24px rgb(0 0 0 / 0.28),
-    0 0 0 1px rgb(255 255 255 / 0.15);
-  transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.28s ease,
-    background-color 0.2s ease;
-}
-
-.btn-galaxy-cta::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
-  transform: translateX(-120%);
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.btn-galaxy-cta:hover {
-  transform: translateY(-2px);
-  background: #fff7fb;
-  box-shadow:
-    0 12px 30px rgb(0 0 0 / 0.32),
-    0 0 28px rgb(255 150 200 / 0.25);
-}
-
-.btn-galaxy-cta:hover::before {
-  transform: translateX(120%);
-}
-
-.btn-galaxy-cta:active {
-  transform: translateY(0) scale(0.98);
-}
-
-.btn-galaxy-cta__icon {
-  font-size: 1.1em;
-  line-height: 1;
-  color: #4a3020;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .btn-galaxy-cta::before {
-    display: none;
-  }
-}
-
-.site-footer-cta {
-  box-shadow: 0 10px 28px rgba(74, 48, 32, 0.16);
-}
-
-.site-footer-glow {
-  animation: site-footer-breathe 7s ease-in-out infinite;
-}
-
-@keyframes site-footer-breathe {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: translateX(-50%) scale(0.92);
-  }
-  50% {
-    opacity: 0.8;
-    transform: translateX(-50%) scale(1.05);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .site-footer-glow {
-    animation: none;
-  }
-}
-
 .lift-card {
   transition:
     transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
@@ -770,82 +859,6 @@ body {
   .img-shimmer {
     animation: none;
     background: var(--color-surface-container-high, #e8dfd6);
-  }
-}
-
-/* Landing price-tier cards */
-.price-tier-card {
-  box-shadow:
-    0 10px 28px rgba(74, 48, 32, 0.1),
-    0 2px 8px rgba(74, 48, 32, 0.06);
-  transition: box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (min-width: 768px) {
-  .price-tier-card:hover {
-    box-shadow:
-      0 28px 56px rgba(74, 48, 32, 0.2),
-      0 8px 18px rgba(74, 48, 32, 0.1);
-  }
-}
-
-.price-tier-card img {
-  transform: scale(1.01);
-  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
-}
-
-@media (min-width: 768px) {
-  .price-tier-card:hover img {
-    transform: scale(1.1);
-  }
-}
-
-@media (max-width: 767px) {
-  .price-tier-card img {
-    will-change: auto;
-  }
-}
-
-.price-tier-shine {
-  background: linear-gradient(
-    115deg,
-    transparent 35%,
-    rgb(255 255 255 / 0.22) 48%,
-    transparent 62%
-  );
-  transform: translateX(-120%) skewX(-12deg);
-  opacity: 0;
-}
-
-.price-tier-card:hover .price-tier-shine {
-  animation: price-tier-shine-sweep 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes price-tier-shine-sweep {
-  0% {
-    opacity: 0;
-    transform: translateX(-120%) skewX(-12deg);
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(120%) skewX(-12deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .price-tier-card,
-  .price-tier-card img,
-  .price-tier-shine {
-    transition: none !important;
-    animation: none !important;
-  }
-
-  .price-tier-card:hover img {
-    transform: none;
   }
 }
 

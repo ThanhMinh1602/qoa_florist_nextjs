@@ -1,53 +1,56 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import MaterialIcon from './MaterialIcon'
+import { PrimaryCTA, SecondaryCTA } from '../public'
 import { overlayFade, sheetEnter } from '../../lib/motion'
 import { useScrollLock } from '../../hooks/useScrollLock'
-import {
-  buildFacebookMessengerUrl,
-  buildProductOrderMessage,
-  buildProductOrderMessageShort,
-} from '../../utils/facebook'
+import { getPublicBaseUrl } from '../../constants/app'
+import { copyText } from '../../utils/copyText'
+import { buildFacebookMessengerUrl } from '../../utils/facebook'
+import { buildZaloChatUrlTo, getZaloShopPhone } from '../../utils/zalo'
+import { buildOrderMessage, buildOrderMessageShort } from '../../features/shop/shopUtils'
 
-async function copyText(text) {
-  const value = String(text || '').trim()
-  if (!value) return false
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value)
-      return true
-    }
-  } catch {
-    // fall through
-  }
-  try {
-    const area = document.createElement('textarea')
-    area.value = value
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.left = '-9999px'
-    document.body.appendChild(area)
-    area.select()
-    const ok = document.execCommand('copy')
-    document.body.removeChild(area)
-    return ok
-  } catch {
-    return false
-  }
+const CHANNELS = [
+  { id: 'messenger', label: 'Messenger', icon: 'chat_bubble' },
+  { id: 'zalo', label: 'Zalo', icon: 'forum' },
+]
+
+function isMobileClient() {
+  return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
 }
 
 /**
- * iOS/Messenger thường bỏ ?text= — hiện tin sẵn + copy + mở chat để khách dán.
+ * Đặt hoa qua Messenger / Zalo. App chat trên iPhone thường bỏ ?text= → luôn hiện tin sẵn, copy vào clipboard,
+ * rồi mở chat để khách dán. Tin gồm sản phẩm, màu, số lượng và link trang sản phẩm.
  */
-function MessengerOrderSheet({ open, product, selectedColor = null, onClose }) {
+function MessengerOrderSheet({
+  open,
+  product,
+  selectedColor = null,
+  quantity = 1,
+  withCard = false,
+  channel: initialChannel = 'messenger',
+  onClose,
+}) {
   useScrollLock(open)
+  const [channel, setChannel] = useState(initialChannel)
   const [copied, setCopied] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
-  const message = product ? buildProductOrderMessage(product, { selectedColor }) : ''
-  const messengerUrl = buildFacebookMessengerUrl(
-    product ? buildProductOrderMessageShort(product, { selectedColor }) : '',
+
+  const url = product?.id ? `${getPublicBaseUrl()}/shop/product/${product.id}` : ''
+  const message = useMemo(
+    () => (product ? buildOrderMessage({ product, color: selectedColor, quantity, url, withCard }) : ''),
+    [product, selectedColor, quantity, url, withCard],
   )
+  const shortMessage = useMemo(
+    () => (product ? buildOrderMessageShort({ product, color: selectedColor, quantity, url, withCard }) : ''),
+    [product, selectedColor, quantity, url, withCard],
+  )
+
+  useEffect(() => {
+    if (open) setChannel(initialChannel)
+  }, [open, initialChannel])
 
   useEffect(() => {
     if (!open || !message) return undefined
@@ -69,13 +72,19 @@ function MessengerOrderSheet({ open, product, selectedColor = null, onClose }) {
     setCopyFailed(!ok)
   }
 
-  function handleOpenMessenger() {
-    // Copy lại ngay trước khi mở (iOS clipboard đôi khi hết hạn)
+  function handleOpenChat() {
+    // Copy lại ngay trước khi mở (iOS đôi khi làm hết hạn clipboard)
     void copyText(message)
-    window.location.href = messengerUrl || 'https://m.me/'
+    const target =
+      channel === 'zalo'
+        ? buildZaloChatUrlTo(getZaloShopPhone(), shortMessage)
+        : buildFacebookMessengerUrl(shortMessage) || 'https://m.me/'
+    if (isMobileClient()) window.location.href = target
+    else window.open(target, '_blank', 'noopener,noreferrer')
   }
 
   if (typeof document === 'undefined') return null
+  const channelLabel = channel === 'zalo' ? 'Zalo' : 'Messenger'
 
   return createPortal(
     <AnimatePresence>
@@ -86,7 +95,7 @@ function MessengerOrderSheet({ open, product, selectedColor = null, onClose }) {
         >
           <button
             type="button"
-            className="absolute inset-0 bg-on-surface/45 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
             aria-label="Đóng"
             onClick={onClose}
           />
@@ -95,68 +104,97 @@ function MessengerOrderSheet({ open, product, selectedColor = null, onClose }) {
             aria-modal="true"
             aria-labelledby="messenger-order-title"
             {...sheetEnter}
-            className="relative z-10 flex max-h-[min(88dvh,640px)] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-2xl md:rounded-2xl"
+            className="public-ui relative z-10 flex max-h-[min(90dvh,680px)] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl shadow-2xl md:rounded-3xl"
           >
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-surface-container px-4 py-4 sm:px-5">
-              <div>
-                <p id="messenger-order-title" className="text-base font-semibold text-on-surface">
-                  Đặt hoa qua Messenger
+            <div className="flex shrink-0 items-start justify-between gap-3 px-4 pt-4 pb-3 sm:px-5">
+              <div className="min-w-0">
+                <p
+                  id="messenger-order-title"
+                  className="font-editorial text-xl text-ink"
+                >
+                  Đặt hoa qua {channelLabel}
                 </p>
-                <p className="mt-0.5 text-xs text-on-surface-variant">
-                  iPhone thường không tự điền tin — hãy dán tin nhắn bên dưới vào ô chat.
+                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                  Tin nhắn đã được soạn sẵn. Nếu app không tự điền, hãy dán vào ô chat.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface"
+                className="-mt-1 -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-linen"
                 aria-label="Đóng"
               >
                 <MaterialIcon name="close" className="text-xl" />
               </button>
             </div>
 
+            <div className="shrink-0 px-4 sm:px-5">
+              <div role="tablist" aria-label="Kênh đặt hoa" className="grid grid-cols-2 gap-1 rounded-full bg-linen p-1">
+                {CHANNELS.map((item) => {
+                  const selected = channel === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setChannel(item.id)}
+                      className={[
+                        'relative flex h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors',
+                        selected ? 'text-paper' : 'text-ink-muted hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {selected ? (
+                        <motion.span
+                          layoutId="order-channel-pill"
+                          className="absolute inset-0 rounded-full bg-ink"
+                          transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                        />
+                      ) : null}
+                      <MaterialIcon name={item.icon} className="relative text-[18px]" />
+                      <span className="relative">{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
             <div
               data-scroll-lock-scrollable
               className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"
             >
-              <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-low/80 px-3.5 py-3">
-                <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-on-surface">
+              <div className="rounded-2xl border border-hairline bg-linen/70 px-3.5 py-3">
+                <pre className="font-sans text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">
                   {message}
                 </pre>
               </div>
 
               {copied ? (
-                <p className="flex items-center gap-1.5 text-xs font-medium text-primary" role="status">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-success" role="status">
                   <MaterialIcon name="check_circle" className="text-base" />
-                  Đã copy tin nhắn vào bộ nhớ tạm
+                  Đã sao chép tin nhắn
                 </p>
               ) : null}
               {copyFailed ? (
                 <p className="text-xs text-error" role="status">
-                  Không copy được tự động — bấm “Sao chép lại” rồi dán trong Messenger.
+                  Không sao chép được tự động. Bấm “Sao chép lại” rồi dán vào {channelLabel}.
                 </p>
               ) : null}
 
-              <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-on-surface-variant">
-                <li>Bấm “Mở Messenger” bên dưới</li>
-                <li>Trong ô chat: giữ tay → chọn Dán</li>
-                <li>Gửi tin nhắn cho shop</li>
+              <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-muted">
+                <li>Bấm “Mở {channelLabel}” bên dưới</li>
+                <li>Trong ô chat: giữ ngón tay rồi chọn Dán (nếu chưa thấy tin nhắn)</li>
+                <li>Gửi cho shop để chốt màu, lời thiệp và giờ giao</li>
               </ol>
             </div>
 
-            <div className="flex shrink-0 flex-col gap-2 border-t border-surface-container px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5">
-              <button type="button" onClick={handleOpenMessenger} className="btn-primary w-full py-3.5">
-                <MaterialIcon name="chat_bubble" className="text-lg" />
-                Mở Messenger
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyAgain}
-                className="btn-glass w-full py-3 text-[11px]"
-              >
+            <div className="flex shrink-0 flex-col gap-2 border-t border-hairline px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5">
+              <PrimaryCTA block magnetic={false} icon={channel === 'zalo' ? 'forum' : 'chat_bubble'} onClick={handleOpenChat}>
+                Mở {channelLabel}
+              </PrimaryCTA>
+              <SecondaryCTA block magnetic={false} size="sm" onClick={handleCopyAgain}>
                 Sao chép lại tin nhắn
-              </button>
+              </SecondaryCTA>
             </div>
           </motion.div>
         </motion.div>

@@ -1,329 +1,342 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useLocation, useNavigate } from 'react-router-dom'
-import BrandLogo from '../../components/common/BrandLogo'
-import MaterialIcon from '../../components/common/MaterialIcon'
+import { Link, useLocation } from 'react-router-dom'
+import { logoSrc } from './BrandLogo'
+import MaterialIcon from './MaterialIcon'
 import { useScrollLock } from '../../hooks/useScrollLock'
+import { useFocusTrap } from '../ui/useFocusTrap'
+import { Container } from '../public/layout'
+import { PrimaryCTA, SecondaryCTA } from '../public/CTA'
+import { useShopContact } from '../public/contact'
+import { atelierEase } from '../public/motion'
+import WishlistDrawer from '../../features/shop/components/WishlistDrawer'
+import { useWishlist } from '../../features/shop/hooks/useWishlist'
 
-/** Chiều cao header — mobile dính mép, desktop header nổi */
-export const NAV_OFFSET = 96
-const SCROLL_LOCK_MS = 900
+/** Chiều cao header từ lg (px) — mobile 56px. Khớp --site-header-h trong globals.css. */
+export const NAV_OFFSET = 72
 
-/** Tab điều hướng chung Home / Shop */
+/** hash: id phần tử để cuộn tới (Dịp tặng ở trang chủ, Liên hệ ở footer mọi trang) */
 export const SITE_NAV_ITEMS = [
-  { id: 'home', label: 'Home', type: 'hash', hash: 'home' },
-  { id: 'featured', label: 'Bán chạy', type: 'hash', hash: 'featured' },
-  { id: 'products', label: 'Sản phẩm', type: 'route', to: '/shop' },
-  { id: 'custom-card', label: 'Tạo thiệp', type: 'route', to: '/shop/card' },
+  { id: 'collection', label: 'Bộ sưu tập', to: '/shop' },
+  { id: 'qr', label: 'Thiệp QR 3D', to: '/shop/card' },
+  { id: 'occasions', label: 'Dịp tặng', to: '/#dip-tang', hash: 'dip-tang' },
+  { id: 'contact', label: 'Liên hệ', to: '#lien-he', hash: 'lien-he', local: true },
 ]
 
-function normalizeHash(hash) {
-  const value = (hash || '').replace(/^#/, '')
-  if (value === 'collection' || value === 'products') return 'featured'
-  return value
+// activeId cũ từ ShopLayout
+const LEGACY_ACTIVE = { products: 'collection', 'custom-card': 'qr', featured: 'collection', home: null }
+
+function scrollToId(id) {
+  const el = document.getElementById(id)
+  if (!el) return false
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  return true
+}
+
+function useScrolled(threshold = 12) {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    let frame = 0
+    function update() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => setScrolled(window.scrollY > threshold))
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', update)
+    }
+  }, [threshold])
+  return scrolled
+}
+
+/** Trên trang chủ: link "Dịp tặng" sáng khi section #dip-tang đang chiếm giữa màn hình */
+function useOccasionsInView(enabled) {
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    if (!enabled) return undefined
+    let observer
+    // section có thể render sau (lazy) — thử lại ngắn
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById('dip-tang')
+      if (!el) return
+      observer = new IntersectionObserver(([entry]) => setInView(Boolean(entry?.isIntersecting)), {
+        rootMargin: '-45% 0px -45% 0px',
+      })
+      observer.observe(el)
+    }, 300)
+    return () => {
+      window.clearTimeout(timer)
+      observer?.disconnect()
+      setInView(false)
+    }
+  }, [enabled])
+  return inView
+}
+
+function MenuGlyph({ open }) {
+  return (
+    <span aria-hidden="true" className="relative block h-3 w-5">
+      <span
+        className={[
+          'absolute left-0 h-px w-5 bg-current transition-transform duration-300 ease-atelier',
+          open ? 'top-1.5 rotate-45' : 'top-0',
+        ].join(' ')}
+      />
+      <span
+        className={[
+          'absolute left-0 h-px bg-current transition-[transform,width] duration-300 ease-atelier',
+          open ? 'top-1.5 w-5 -rotate-45' : 'top-3 w-3.5',
+        ].join(' ')}
+      />
+    </span>
+  )
 }
 
 /**
- * @param {{ variant?: 'hero' | 'page', activeId?: string, scrollSections?: string[] }} props
+ * Header public "Atelier hoa": trong suốt ở đỉnh trang → kính mờ + gạch mảnh khi cuộn.
+ * Mobile/iPad dọc (< lg): menu toàn màn hình, link xếp lần lượt.
+ * @param {{ variant?: 'hero' | 'page', activeId?: string, scrollSections?: string[] }} props — props cũ giữ để tương thích
  */
-function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
+function SiteHeader({ activeId }) {
   const location = useLocation()
-  const navigate = useNavigate()
+  const contact = useShopContact()
+  const scrolled = useScrolled()
   const [menuOpen, setMenuOpen] = useState(false)
+  const sheetRef = useRef(null)
+  const isHome = location.pathname === '/'
+  const occasionsInView = useOccasionsInView(isHome)
+  const wishlist = useWishlist()
+
   useScrollLock(menuOpen)
-  const [scrollActive, setScrollActive] = useState(() => {
-    if (activeId) return activeId
-    const hash = normalizeHash(window.location.hash)
-    return hash || 'home'
-  })
-  const [underline, setUnderline] = useState({ left: 0, width: 0, ready: false })
-  const navListRef = useRef(null)
-  const mobileMenuRef = useRef(null)
-  const scrollLockUntilRef = useRef(0)
+  useFocusTrap(sheetRef, menuOpen)
 
-  const isHero = variant === 'hero'
-  const resolvedActive =
-    activeId ||
-    (location.pathname.startsWith('/shop')
-      ? 'products'
-      : location.pathname === '/'
-        ? scrollActive
-        : 'home')
+  const mappedActive = activeId in LEGACY_ACTIVE ? LEGACY_ACTIVE[activeId] : activeId
+  const active =
+    mappedActive ||
+    (location.pathname.startsWith('/shop/card')
+      ? 'qr'
+      : location.pathname.startsWith('/shop')
+        ? 'collection'
+        : isHome && occasionsInView
+          ? 'occasions'
+          : null)
 
-  const scrollToSection = useCallback((sectionId, { smooth = true } = {}) => {
-    const el = document.getElementById(sectionId)
-    if (!el) return false
-    scrollLockUntilRef.current = Date.now() + SCROLL_LOCK_MS
-    setScrollActive(sectionId)
-    const top = el.getBoundingClientRect().top + window.scrollY - NAV_OFFSET
-    window.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' })
-    return true
-  }, [])
-
-  const handleNav = useCallback(
-    (item) => {
-      setMenuOpen(false)
-
-      if (item.type === 'route') {
-        navigate(item.to)
-        return
-      }
-
-      const target = item.hash
-      if (location.pathname !== '/') {
-        navigate(target === 'home' ? '/' : `/#${target}`)
-        return
-      }
-
-      scrollToSection(target)
-      if (target === 'home') {
-        if (location.hash) navigate('/', { replace: true })
-      } else if (location.hash !== `#${target}`) {
-        navigate(`/#${target}`, { replace: true })
-      }
-    },
-    [location.hash, location.pathname, navigate, scrollToSection],
-  )
-
-  useLayoutEffect(() => {
-    const nav = navListRef.current
-    if (!nav) return undefined
-
-    function measure() {
-      const activeBtn = nav.querySelector(`[data-nav-id="${resolvedActive}"]`)
-      if (!activeBtn) {
-        setUnderline((previous) => ({ ...previous, ready: false }))
-        return
-      }
-      const navRect = nav.getBoundingClientRect()
-      const btnRect = activeBtn.getBoundingClientRect()
-      const pad = 8
-      setUnderline({
-        left: btnRect.left - navRect.left + pad,
-        width: Math.max(btnRect.width - pad * 2, 12),
-        ready: true,
-      })
-    }
-
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [resolvedActive, menuOpen])
-
+  // Đổi trang → đóng menu
   useEffect(() => {
-    if (!scrollSections.length || location.pathname !== '/') return undefined
-
-    const elements = scrollSections
-      .map((id) => document.getElementById(id))
-      .filter(Boolean)
-    if (!elements.length) return undefined
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (Date.now() < scrollLockUntilRef.current) return
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
-        if (visible[0]?.target?.id) {
-          setScrollActive(visible[0].target.id)
-        }
-      },
-      {
-        rootMargin: `-${NAV_OFFSET + 8}px 0px -55% 0px`,
-        threshold: [0.2, 0.45, 0.7],
-      },
-    )
-
-    elements.forEach((el) => observer.observe(el))
-    return () => observer.disconnect()
-  }, [location.pathname, scrollSections])
-
-  useEffect(() => {
-    function unlockScroll() {
-      scrollLockUntilRef.current = 0
-    }
-    window.addEventListener('scrollend', unlockScroll)
-    return () => window.removeEventListener('scrollend', unlockScroll)
-  }, [])
-
-  useEffect(() => {
-    if (location.pathname !== '/') return undefined
-    const hash = normalizeHash(location.hash)
-    if (!hash) return undefined
-    const timer = window.setTimeout(() => {
-      scrollToSection(hash, { smooth: true })
-    }, 50)
-    return () => window.clearTimeout(timer)
-  }, [location.hash, location.pathname, scrollToSection])
+    setMenuOpen(false)
+  }, [location.pathname])
 
   useEffect(() => {
     if (!menuOpen) return undefined
-
-    function onPointerDown(event) {
-      if (mobileMenuRef.current?.contains(event.target)) return
-      setMenuOpen(false)
-    }
-
     function onKeyDown(event) {
       if (event.key === 'Escape') setMenuOpen(false)
     }
-
-    document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
+    return () => document.removeEventListener('keydown', onKeyDown)
   }, [menuOpen])
 
-  const inactiveClass = isHero
-    ? 'text-on-surface-variant hover:text-primary md:text-white/55 md:hover:text-white/90'
-    : 'text-on-surface-variant hover:text-primary'
-  const activeClass = isHero ? 'text-primary md:text-white' : 'text-primary'
-  const underlineClass = isHero ? 'bg-primary md:bg-white' : 'bg-primary'
-  // Trên ảnh hero (desktop): glass tối để chữ trắng đọc được; còn lại glass sáng chuẩn
-  const barClass = isHero
-    ? 'glass-chrome md:border-white/20 md:bg-black/25 md:shadow-pop'
-    : 'glass-chrome md:shadow-pop'
-  const menuBtnClass = isHero ? 'text-primary md:text-white' : 'text-primary'
-  const mobilePanelClass = 'glass-popover'
-  const mobileInactive = 'text-on-surface-variant'
-  const mobileActive = 'text-primary'
-  const mobileBar = 'bg-primary'
+  // Vào trang chủ kèm #hash (từ trang khác) → cuộn tới section sau khi nội dung render; thử lại 1 lần vì ảnh/data làm lệch vị trí
+  useEffect(() => {
+    if (!isHome || !location.hash) return undefined
+    const id = decodeURIComponent(location.hash.slice(1))
+    const first = window.setTimeout(() => scrollToId(id), 80)
+    const second = window.setTimeout(() => scrollToId(id), 700)
+    return () => {
+      window.clearTimeout(first)
+      window.clearTimeout(second)
+    }
+  }, [isHome, location.hash, location.key])
+
+  const handleNavClick = useCallback(
+    (event, item) => {
+      const wasOpen = menuOpen
+      setMenuOpen(false)
+      if (!item.hash) return
+      // Liên hệ: footer có trên mọi trang. Dịp tặng: chỉ cuộn tại chỗ khi đang ở trang chủ, còn lại để Link điều hướng.
+      if (item.local || isHome) {
+        event.preventDefault()
+        // menu vừa đóng: đợi khoá cuộn nhả (body hết position:fixed) rồi mới cuộn
+        window.setTimeout(() => scrollToId(item.hash), wasOpen ? 60 : 0)
+      }
+    },
+    [isHome, menuOpen],
+  )
 
   return (
     <>
+      <header className="fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)]">
+        <div
+          aria-hidden="true"
+          className={[
+            'site-header-bg pointer-events-none absolute inset-0 transition-opacity duration-500',
+            scrolled ? 'opacity-100' : 'opacity-0',
+          ].join(' ')}
+        />
+        <Container size="wide" className="relative flex h-(--site-header-h) items-center gap-2 sm:gap-3">
+          <Link to="/" className="-ml-1 flex min-h-11 shrink-0 items-center gap-2.5 rounded-full px-1" aria-label={`${contact.brand} — trang chủ`}>
+            <img
+              src={logoSrc}
+              alt=""
+              className={[
+                'h-8 w-8 rounded-full object-cover ring-1 ring-ink/10 transition-transform duration-500 ease-atelier lg:h-9 lg:w-9',
+                scrolled ? 'scale-90' : 'scale-100',
+              ].join(' ')}
+            />
+            <span className="font-editorial hidden text-[1.125rem] leading-none tracking-[-0.01em] text-ink min-[385px]:inline sm:text-[1.25rem] lg:text-[1.375rem]">
+              {contact.brand}
+            </span>
+          </Link>
+
+          <nav aria-label="Điều hướng chính" className="mx-auto hidden lg:block">
+            <ul className="flex items-center gap-1">
+              {SITE_NAV_ITEMS.map((item) => {
+                const isActive = active === item.id
+                return (
+                  <li key={item.id}>
+                    <Link
+                      to={item.to}
+                      onClick={(event) => handleNavClick(event, item)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={[
+                        'group relative inline-flex h-11 items-center px-3.5 text-[0.9375rem] transition-colors duration-300',
+                        isActive ? 'text-ink' : 'text-ink/70 hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {item.label}
+                      <span
+                        aria-hidden="true"
+                        className={[
+                          'absolute inset-x-3.5 bottom-2 h-px origin-left bg-current transition-transform duration-500 ease-atelier',
+                          isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100',
+                        ].join(' ')}
+                      />
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+
+          <div className="ml-auto flex items-center gap-1 lg:ml-0">
+            <button
+              type="button"
+              onClick={wishlist.open}
+              aria-label={wishlist.count ? `Đã thích, ${wishlist.count} mẫu` : 'Đã thích'}
+              className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/[0.05]"
+            >
+              <MaterialIcon name="favorite" filled={wishlist.count > 0} className={['text-[1.375rem]', wishlist.count ? 'text-petal' : ''].join(' ')} />
+              {wishlist.count ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 right-0.5 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-ink px-1 font-num text-[0.6875rem] leading-none font-medium text-paper"
+                >
+                  {wishlist.count > 99 ? '99+' : wishlist.count}
+                </span>
+              ) : null}
+            </button>
+            <PrimaryCTA size="sm" href={contact.messengerHref} onClick={contact.onMessengerClick} className="ml-1 px-4 sm:px-5">
+              Đặt hoa
+            </PrimaryCTA>
+            <button
+              type="button"
+              className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink lg:hidden"
+              aria-label="Mở menu"
+              aria-expanded={menuOpen}
+              aria-controls="site-menu"
+              onClick={() => setMenuOpen(true)}
+            >
+              <MenuGlyph open={false} />
+            </button>
+          </div>
+        </Container>
+      </header>
+
       <AnimatePresence>
         {menuOpen ? (
-          <motion.button
-            key="mobile-menu-backdrop"
-            type="button"
-            aria-label="Đóng menu"
+          <motion.div
+            key="site-menu"
+            id="site-menu"
+            ref={sheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            tabIndex={-1}
+            className="public-ui fixed inset-0 z-[60] flex flex-col overflow-y-auto pt-[env(safe-area-inset-top)] pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none lg:hidden"
+            data-scroll-lock-scrollable
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-40 bg-on-surface/35 lg:hidden"
-            onClick={() => setMenuOpen(false)}
-          />
+            animate={{ opacity: 1, transition: { duration: 0.3 } }}
+            exit={{ opacity: 0, transition: { duration: 0.2 } }}
+          >
+            <Container size="wide" className="flex h-(--site-header-h) shrink-0 items-center justify-between">
+              <span className="font-editorial pl-1 text-[1.25rem] leading-none text-ink">{contact.brand}</span>
+              <button
+                type="button"
+                className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink"
+                aria-label="Đóng menu"
+                onClick={() => setMenuOpen(false)}
+              >
+                <MenuGlyph open />
+              </button>
+            </Container>
+
+            <Container as="nav" size="wide" aria-label="Điều hướng" className="flex flex-1 flex-col justify-center py-8">
+              <motion.ul
+                className="border-t border-hairline"
+                initial="hidden"
+                animate="show"
+                variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06, delayChildren: 0.08 } } }}
+              >
+                {SITE_NAV_ITEMS.map((item) => (
+                  <motion.li
+                    key={item.id}
+                    className="border-b border-hairline"
+                    variants={{
+                      hidden: { opacity: 0, y: 28 },
+                      show: { opacity: 1, y: 0, transition: { duration: 0.7, ease: atelierEase } },
+                    }}
+                  >
+                    <Link
+                      to={item.to}
+                      onClick={(event) => handleNavClick(event, item)}
+                      aria-current={active === item.id ? 'page' : undefined}
+                      className="font-editorial flex min-h-16 items-center justify-between gap-4 py-3 text-[clamp(2rem,1.4rem+3vw,3rem)] leading-tight text-ink"
+                    >
+                      {item.label}
+                      <span
+                        aria-hidden="true"
+                        className={['h-2 w-2 shrink-0 rounded-full bg-petal transition-opacity', active === item.id ? 'opacity-100' : 'opacity-0'].join(' ')}
+                      />
+                    </Link>
+                  </motion.li>
+                ))}
+              </motion.ul>
+            </Container>
+
+            <Container size="wide" className="shrink-0">
+              <motion.div
+                className="grid gap-3 sm:grid-cols-2"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: atelierEase, delay: 0.32 } }}
+              >
+                <PrimaryCTA block size="lg" icon="chat" href={contact.messengerHref} onClick={contact.onMessengerClick} magnetic={false}>
+                  Đặt hoa qua Messenger
+                </PrimaryCTA>
+                {contact.zaloHref ? (
+                  <SecondaryCTA block size="lg" href={contact.zaloHref} external magnetic={false}>
+                    Chat Zalo {contact.zaloLabel}
+                  </SecondaryCTA>
+                ) : null}
+              </motion.div>
+            </Container>
+          </motion.div>
         ) : null}
       </AnimatePresence>
 
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-50 md:px-5 md:pt-4 lg:px-8">
-        <div ref={mobileMenuRef} className="pointer-events-auto w-full md:mx-auto md:max-w-7xl">
-          <nav
-            className={[
-              'w-full border-b md:overflow-hidden md:rounded-full md:border',
-              barClass,
-            ].join(' ')}
-          >
-            <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:h-16 sm:px-6 sm:py-0 lg:h-20 lg:px-8">
-              <button
-                type="button"
-                aria-label="QOA Florist"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center sm:h-12 sm:w-12"
-                onClick={() => handleNav(SITE_NAV_ITEMS[0])}
-              >
-                <span className="sm:hidden">
-                  <BrandLogo size="xs" />
-                </span>
-                <span className="hidden sm:inline-flex">
-                  <BrandLogo size="sm" />
-                </span>
-              </button>
-
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <div ref={navListRef} className="relative hidden items-center gap-2 lg:flex">
-                  {SITE_NAV_ITEMS.map((item) => {
-                    const isActive = resolvedActive === item.id
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        data-nav-id={item.id}
-                        aria-current={isActive ? 'true' : undefined}
-                        className={[
-                          'relative px-3 py-2 text-sm font-medium transition-colors duration-200',
-                          isActive ? activeClass : inactiveClass,
-                        ].join(' ')}
-                        onClick={() => handleNav(item)}
-                      >
-                        {item.label}
-                      </button>
-                    )
-                  })}
-                  <span
-                    aria-hidden="true"
-                    className={[
-                      'pointer-events-none absolute bottom-0 h-0.5 rounded-full',
-                      underlineClass,
-                      'transition-[left,width,opacity] duration-300 ease-out',
-                      underline.ready ? 'opacity-100' : 'opacity-0',
-                    ].join(' ')}
-                    style={{ left: underline.left, width: underline.width }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  className={[
-                    '-my-1 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full lg:hidden',
-                    menuBtnClass,
-                  ].join(' ')}
-                  aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
-                  aria-expanded={menuOpen}
-                  onClick={() => setMenuOpen((open) => !open)}
-                >
-                  <MaterialIcon
-                    name={menuOpen ? 'close' : 'menu'}
-                    className="leading-none text-[22px]"
-                  />
-                </button>
-              </div>
-            </div>
-          </nav>
-
-          <AnimatePresence initial={false}>
-            {menuOpen ? (
-              <motion.div
-                key="mobile-nav"
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
-                className={['w-full border-b md:mt-2 md:overflow-hidden md:rounded-2xl md:border lg:hidden', mobilePanelClass].join(' ')}
-              >
-                <div className="mx-auto flex max-w-7xl flex-col gap-0.5 px-3 py-2">
-                  {SITE_NAV_ITEMS.map((item) => {
-                    const isActive = resolvedActive === item.id
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        aria-current={isActive ? 'true' : undefined}
-                        className={[
-                          'relative rounded-xl px-3 py-3 text-left text-[15px] font-medium transition-colors duration-200',
-                          isActive ? mobileActive : mobileInactive,
-                        ].join(' ')}
-                        onClick={() => handleNav(item)}
-                      >
-                        {item.label}
-                        <span
-                          aria-hidden="true"
-                          className={[
-                            'absolute inset-y-1.5 left-0 w-0.5 rounded-full transition-opacity duration-200',
-                            mobileBar,
-                            isActive ? 'opacity-100' : 'opacity-0',
-                          ].join(' ')}
-                        />
-                      </button>
-                    )
-                  })}
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </div>
-      </div>
+      {/* Một ngăn "Đã thích" cho mọi trang public (portal ra body) — ShopLayout không mount thêm */}
+      <WishlistDrawer />
     </>
   )
 }

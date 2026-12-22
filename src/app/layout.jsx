@@ -1,4 +1,4 @@
-import { Be_Vietnam_Pro, Inter } from 'next/font/google'
+import { Be_Vietnam_Pro, Fraunces, Inter } from 'next/font/google'
 import './globals.css'
 
 // Inter: số (tabular-nums) + chữ shop. Be Vietnam Pro: tiêu đề + chữ UI admin (400 cho body) — dấu tiếng Việt được thiết kế gốc.
@@ -13,6 +13,15 @@ const beVietnam = Be_Vietnam_Pro({
   subsets: ['latin', 'vietnamese'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-be-vietnam',
+  display: 'swap',
+})
+
+// Fraunces: serif hiển thị cho trang public ("Atelier hoa") — có subset vietnamese, trục SOFT cho nét mềm như cánh hoa.
+const fraunces = Fraunces({
+  subsets: ['latin', 'vietnamese'],
+  style: ['normal', 'italic'],
+  axes: ['opsz', 'SOFT'],
+  variable: '--font-fraunces',
   display: 'swap',
 })
 
@@ -34,7 +43,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html suppressHydrationWarning lang="vi" className={`${inter.variable} ${beVietnam.variable}`}>
+    <html suppressHydrationWarning lang="vi" className={`${inter.variable} ${beVietnam.variable} ${fraunces.variable}`}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

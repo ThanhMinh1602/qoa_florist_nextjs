@@ -1,151 +1,57 @@
 import { Link } from 'react-router-dom'
-import { motion, useReducedMotion } from 'framer-motion'
 import MaterialIcon from '../../../../components/common/MaterialIcon'
 import ShopImage from '../../../../components/common/ShopImage'
-import { easeOut } from '../../../../lib/motion'
 import { shopPathForPriceTier } from '../../../../constants/priceTiers'
 import { cloudinarySrcSet, cloudinaryUrl } from '../../../../utils/cloudinaryUrl'
 
-/** Cùng bố cục 2×2 — chỉ scale typography / tỉ lệ thẻ theo thiết bị */
-const SIZE = {
-  mobile: {
-    aspect: 'aspect-[3/4]',
-    radius: 'rounded-xl',
-    pad: 'px-2.5 pb-2.5 pt-10',
-    title: 'font-display text-[15px] font-semibold leading-snug',
-    desc: 'mt-0.5 line-clamp-2 text-xs leading-snug text-white/85',
-    cta: 'mt-2 self-start gap-1 px-3 py-1.5 text-xs',
-    arrow: 'text-sm',
-    lift: false,
-  },
-  tablet: {
-    aspect: 'aspect-[5/4]',
-    radius: 'rounded-2xl',
-    pad: 'px-4 pb-4 pt-14',
-    title: 'font-display text-lg font-semibold sm:text-xl',
-    desc: 'mt-1.5 line-clamp-2 text-sm leading-relaxed text-white/85',
-    cta: 'mt-3 self-start px-4 py-2 text-xs',
-    arrow: 'text-sm',
-    lift: true,
-  },
-  desktop: {
-    aspect: 'aspect-[16/10]',
-    radius: 'rounded-[1.75rem]',
-    pad: 'px-6 pb-6 pt-20',
-    title: 'font-display text-2xl xl:text-[1.75rem]',
-    desc: 'mt-2 max-w-md line-clamp-2 text-sm leading-relaxed text-white/85 xl:text-[15px]',
-    cta: 'mt-4 self-start px-5 py-2.5 text-sm',
-    arrow: 'text-base',
-    lift: true,
-  },
-}
-
-export const priceTierCardVariants = {
-  hidden: { opacity: 0, y: 28, scale: 0.96 },
-  show: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.6, ease: easeOut },
-  },
-}
-
-export const priceTierStagger = {
-  hidden: {},
-  show: {
-    transition: { staggerChildren: 0.1, delayChildren: 0.08 },
-  },
-}
-
-function PriceTierCard({ tier, size = 'desktop', preview = false }) {
-  const reduceMotion = useReducedMotion()
-  const s = SIZE[size] || SIZE.desktop
-  const canLift = s.lift && !reduceMotion && !preview
-
+/**
+ * Thẻ mức giá: ảnh bìa dọc (Cài đặt > Mức giá), nhãn serif + mô tả bên dưới ảnh.
+ * `preview` (admin): không phải link. `size` giữ cho tương thích (admin truyền "tablet"), không còn tác dụng.
+ */
+// eslint-disable-next-line no-unused-vars
+function PriceTierCard({ tier, size, preview = false }) {
   const body = (
-      <>
+    <>
+      <div className="relative isolate aspect-[3/4] overflow-hidden rounded-md bg-linen-deep">
         {tier.coverImage?.url ? (
           <ShopImage
-            src={cloudinaryUrl(tier.coverImage.url, { width: 1200 })}
-            srcSet={cloudinarySrcSet(tier.coverImage.url, [640, 960, 1200, 1600])}
-            sizes="(min-width: 1024px) 25vw, 50vw"
-            alt={tier.label}
-            className="absolute inset-0 h-full w-full object-cover"
+            src={cloudinaryUrl(tier.coverImage.url, { width: 900 })}
+            srcSet={cloudinarySrcSet(tier.coverImage.url, [480, 720, 900, 1200])}
+            sizes="(min-width: 1024px) 22vw, 46vw"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1100ms] ease-atelier group-hover:scale-[1.06] motion-reduce:transition-none"
             loading="lazy"
             decoding="async"
             draggable={false}
           />
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-surface-variant via-[#e8ddd0] to-[#cbb8a8]" />
+          <div className="flex h-full items-center justify-center">
+            <MaterialIcon name={tier.icon || 'local_florist'} className="text-5xl text-ink/20" />
+          </div>
         )}
-
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/5"
-          aria-hidden="true"
+      </div>
+      <div className="mt-4 flex items-baseline justify-between gap-3 border-b border-hairline pb-3">
+        <h3 className="font-editorial text-[clamp(1.25rem,1.05rem+0.9vw,1.75rem)] leading-tight text-ink">{tier.label}</h3>
+        <MaterialIcon
+          name="north_east"
+          className="shrink-0 text-lg text-ink-muted transition-transform duration-500 ease-atelier group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
         />
-        <div
-          className="pointer-events-none absolute inset-0 hidden opacity-0 transition-opacity duration-500 group-hover:opacity-100 md:block"
-          style={{
-            background:
-              'radial-gradient(120% 80% at 50% 120%, rgba(250,247,242,0.2), transparent 55%)',
-          }}
-          aria-hidden="true"
-        />
-        <div
-          className="price-tier-shine pointer-events-none absolute inset-0 hidden md:block"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/20"
-          aria-hidden="true"
-        />
-
-        <div className={['absolute inset-x-0 bottom-0 z-10 flex flex-col', s.pad].join(' ')}>
-          <h3 className={['text-white', s.title].join(' ')}>{tier.label}</h3>
-          <p className={s.desc}>{tier.description}</p>
-
-          <span
-            className={[
-              'inline-flex items-center rounded-full border border-white/35 bg-white/12 font-semibold text-white backdrop-blur-md transition duration-300',
-              'md:group-hover:border-transparent md:group-hover:bg-white md:group-hover:text-primary',
-              s.cta,
-            ].join(' ')}
-          >
-            Xem thêm
-            <MaterialIcon
-              name="arrow_forward"
-              className={[s.arrow, 'transition-transform duration-300 md:group-hover:translate-x-0.5'].join(
-                ' ',
-              )}
-            />
-          </span>
-        </div>
-      </>
+      </div>
+      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-ink-muted">{tier.description}</p>
+    </>
   )
 
-  const shellClass = [
-    'price-tier-card group relative block w-full overflow-hidden bg-[#2c1a12]',
-    s.aspect,
-    s.radius,
-  ].join(' ')
-
+  if (preview) {
+    return (
+      <div className="group block max-w-xs" aria-hidden="true">
+        {body}
+      </div>
+    )
+  }
   return (
-    <motion.div
-      variants={preview ? undefined : priceTierCardVariants}
-      className="min-w-0"
-      whileHover={canLift ? { y: -6 } : undefined}
-      transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-    >
-      {preview ? (
-        <div className={shellClass} aria-hidden="true">
-          {body}
-        </div>
-      ) : (
-        <Link to={shopPathForPriceTier(tier.id)} className={shellClass}>
-          {body}
-        </Link>
-      )}
-    </motion.div>
+    <Link to={shopPathForPriceTier(tier.id)} className="group block rounded-md" aria-label={`Hoa ${tier.label}`}>
+      {body}
+    </Link>
   )
 }
 

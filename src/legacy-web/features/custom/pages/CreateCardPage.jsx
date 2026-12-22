@@ -1,356 +1,210 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import MobileFrame from '../../../components/common/MobileFrame'
-import { easeOut } from '../../../lib/motion'
-import { getEffectById } from '../../../constants/effects'
+import { PrimaryCTA, SecondaryCTA } from '../../../components/public'
 import { getOccasionById } from '../../../constants/occasions'
-import {
-  carryFormValues,
-  getEmptyFormValues,
-  getTopicQrForm,
-  normalizePhraseList,
-} from '../../../constants/topicQrForms'
-import { useCards } from '../../../context/CardsContext'
-import TopicGreetingScreen from '../../greeting/TopicGreetingScreen'
-import TopicQrForm from '../../admin/components/TopicQrForm'
-import TopicPicker, { readLastTheme, saveLastTheme } from '../../greeting/TopicPicker'
-import { getAuthToken } from '../../../utils/authStorage'
-import { getMusicName } from '../../../constants/galaxyMusic'
-import { Input } from '../../../components/ui'
-import { submitCardRequest } from '../api/cardRequestApi'
+import { useMediaQuery } from '../../../hooks/useMediaQuery'
+import { buildPreviewProps, resolveGalleryTheme, stepEffect } from '../cardGallery'
+import CardHero from '../components/CardHero'
+import FullscreenPreview from '../components/FullscreenPreview'
+import { EffectGrid, OccasionChips } from '../components/GalleryPickers'
+import { OrderCta, PersonalizeFields } from '../components/PersonalizePanel'
+import PreviewPhone from '../components/PreviewPhone'
+import '../cardGallery.css'
 
-function toPublicFields(fields = []) {
-  return fields.map((field) => {
-    if (field.name === 'label') {
-      return {
-        ...field,
-        label: 'Tên của bạn',
-        placeholder: 'VD: Minh',
-        help: undefined,
-      }
-    }
-    if (field.name === 'phone') {
-      return {
-        ...field,
-        label: 'Số điện thoại',
-        required: true,
-        help: undefined,
-      }
-    }
-    return { ...field, help: undefined }
-  })
+const EMPTY_TYPED = { recipientName: '', senderName: '', message: '' }
+
+function readThemeFromUrl() {
+  const params = new URLSearchParams(window.location.search)
+  return resolveGalleryTheme(params.get('occasion'), params.get('effect'))
 }
 
-function resolvePublicLabel(formData) {
-  const fromLabel = formData.label?.trim()
-  if (fromLabel) return `${fromLabel} · web`
-  const fromRecipient = formData.recipientName?.trim()
-  if (fromRecipient) return `${fromRecipient} · web`
-  return `Thiệp web · ${new Date().toLocaleDateString('vi-VN')}`
+function useDebounced(value, ms) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return debounced
 }
 
-/** Gộp nội dung thiệp thành ghi chú cho shop (đơn công khai không có token nên không tạo thẻ trực tiếp). */
-function buildRequestNote({ occasionId, effectId }, data) {
-  const occasion = getOccasionById(occasionId)
-  const effect = getEffectById(effectId)
-  const lines = [
-    `[Yêu cầu thiệp QR từ web] Dịp: ${occasion?.name ?? occasionId} (${occasionId})`,
-    `Hiệu ứng: ${effect?.name ?? effectId} (${effectId})`,
-  ]
-  if (data.headline) lines.push(`Tiêu đề lớn: ${data.headline}`)
-  if (data.recipientName) lines.push(`Người nhận: ${data.recipientName}`)
-  if (data.senderName) lines.push(`Người gửi: ${data.senderName}`)
-  if (data.message) lines.push(`Lời chúc: ${data.message}`)
-  const keywords = normalizePhraseList(data.keywords, 6)
-  if (keywords.length) lines.push(`Keyword: ${keywords.join(' | ')}`)
-  const messages = normalizePhraseList(data.messages, 10)
-  if (messages.length) lines.push(`Lời nhắn: ${messages.join(' | ')}`)
-  if (data.music) lines.push(`Nhạc nền: ${getMusicName(data.music) || data.music}`)
-  return lines.join('\n')
-}
-
+/**
+ * /shop/card — "Thiệp QR 3D": khách CHỈ XEM THỬ hiệu ứng (không tạo thiệp/QR, không gọi API).
+ * Đặt hoa = nhắn shop qua Messenger/Zalo; QR thật do admin tạo ở /admin/qr/new.
+ * Bố cục: < 768 xem trước lấp màn + bottom sheet | 768–1279 hai cột | ≥ 1280 ba cột.
+ */
 function CreateCardPage() {
-  const [theme, setTheme] = useState(readLastTheme)
-  const { occasionId, effectId } = theme
-  const formConfig = getTopicQrForm(effectId)
-  const publicFields = useMemo(() => toPublicFields(formConfig?.fields || []), [formConfig])
-  const [formData, setFormData] = useState(() => getEmptyFormValues(effectId, occasionId))
-  const [savedCard, setSavedCard] = useState(null)
-  const [saveError, setSaveError] = useState('')
-  const [isSaving, setIsSaving] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [previewKey, setPreviewKey] = useState(0)
-  const { createCard } = useCards()
-  const [deliveryAddress, setDeliveryAddress] = useState('')
-  const [requestSent, setRequestSent] = useState(null)
-  const idempotencyKeyRef = useRef(globalThis.crypto?.randomUUID?.() || String(Date.now()))
+  const [theme, setTheme] = useState(readThemeFromUrl)
+  const [typed, setTyped] = useState(EMPTY_TYPED)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [replayKey, setReplayKey] = useState(0)
+  const studioRef = useRef(null)
+  const isWide = useMediaQuery('(min-width: 1280px)')
+  const isMdUp = useMediaQuery('(min-width: 768px)')
+  const mode = isWide ? 'wide' : isMdUp ? 'split' : 'phone'
 
-  const handleThemeChange = useCallback((next) => {
-    setFormData((previous) => carryFormValues(previous, theme, next))
-    setTheme(next)
-    saveLastTheme(next)
-    setSavedCard(null)
-    setRequestSent(null)
-    setSaveError('')
-    setPreviewKey((current) => current + 1)
-  }, [theme])
+  const occasion = getOccasionById(theme.occasionId)
+  const debouncedTyped = useDebounced(typed, 350)
+  const previewProps = useMemo(() => buildPreviewProps(theme, debouncedTyped), [theme, debouncedTyped])
+  const fullProps = useMemo(() => buildPreviewProps(theme, typed), [theme, typed])
 
-  const handleFieldChange = useCallback((field, value) => {
-    setSaveError('')
-    setFormData((previous) => ({ ...previous, [field]: value }))
+  useEffect(() => {
+    const previous = document.title
+    document.title = 'Thiệp QR 3D | QOA Florist'
+    return () => {
+      document.title = previous
+    }
   }, [])
 
-  async function handleSave() {
-    if (!formConfig) return
-    setSaveError('')
-
-    // Admin đang đăng nhập: tạo thẻ trực tiếp như trước.
-    if (getAuthToken()) {
-      setIsSaving(true)
-      const result = await createCard({
-        ...formData,
-        topicId: occasionId,
-        effectId,
-        label: resolvePublicLabel(formData),
-      })
-      setIsSaving(false)
-      if (!result.success) {
-        setSaveError(result.message)
-        return
-      }
-      setSavedCard(result.card)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+  // Đồng bộ ?occasion=&effect= bằng replaceState: không qua router → ShopLayout không cuộn lên đầu mỗi lần chọn.
+  // Bỏ lần chạy đầu: chưa chọn gì thì giữ URL sạch (tải lại trang không bị nhảy xuống phần xem thử).
+  const syncedOnce = useRef(false)
+  useEffect(() => {
+    if (!syncedOnce.current) {
+      syncedOnce.current = true
       return
     }
+    const url = new URL(window.location.href)
+    url.searchParams.set('occasion', theme.occasionId)
+    url.searchParams.set('effect', theme.effectId)
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
+  }, [theme])
 
-    // Khách: gửi yêu cầu qua POST /api/custom-requests (công khai, server tự ép source 'custom').
-    const customerName = formData.label?.trim()
-    const customerPhone = String(formData.phone || '').trim()
-    if (!customerName || !customerPhone || !deliveryAddress.trim()) {
-      setSaveError('Vui lòng nhập tên, số điện thoại và địa chỉ nhận hoa.')
-      return
-    }
-    if (effectId === 'galaxy_love' && (!normalizePhraseList(formData.keywords, 6).length || !normalizePhraseList(formData.messages, 10).length)) {
-      setSaveError('Vui lòng nhập ít nhất 1 keyword và 1 lời nhắn.')
-      return
-    }
-    if (effectId !== 'galaxy_love' && !(formData.recipientName?.trim() && formData.message?.trim())) {
-      setSaveError('Vui lòng nhập tên người nhận và lời chúc.')
-      return
-    }
-    setIsSaving(true)
-    try {
-      const result = await submitCardRequest({
-        topicId: occasionId,
-        customerName,
-        customerPhone,
-        deliveryAddress: deliveryAddress.trim(),
-        senderName: formData.senderName,
-        note: buildRequestNote(theme, formData),
-        idempotencyKey: idempotencyKeyRef.current,
-      })
-      setRequestSent(result.data || {})
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    } catch (error) {
-      setSaveError(error.message || 'Không gửi được yêu cầu. Vui lòng thử lại.')
-    } finally {
-      setIsSaving(false)
-    }
-  }
+  const scrollToStudio = useCallback(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    studioRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }, [])
 
-  function handleCreateAnother() {
-    setSavedCard(null)
-    setRequestSent(null)
-    idempotencyKeyRef.current = globalThis.crypto?.randomUUID?.() || String(Date.now())
-    setCopied(false)
-    setFormData(getEmptyFormValues(effectId, occasionId))
-    setSaveError('')
-  }
+  // Mở từ link có sẵn hiệu ứng (vd landing / chia sẻ) → đưa thẳng tới phần xem thử.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (!params.has('occasion') && !params.has('effect')) return undefined
+    const id = requestAnimationFrame(() => studioRef.current?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(id)
+  }, [])
 
-  async function copyCode() {
-    const code = savedCard?.code || savedCard?.id
-    if (!code) return
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
-    } catch {
-      setCopied(false)
-    }
-  }
+  const selectOccasion = useCallback((occasionId) => {
+    setTheme((current) => resolveGalleryTheme(occasionId, current.effectId))
+  }, [])
 
-  function replayPreview() {
-    setPreviewKey((current) => current + 1)
-  }
+  const selectEffect = useCallback((effectId) => {
+    setTheme((current) => ({ ...current, effectId }))
+  }, [])
+
+  const handleStep = useCallback((dir) => {
+    setTheme((current) => ({ ...current, effectId: stepEffect(current.occasionId, current.effectId, dir) }))
+  }, [])
+
+  const handleTyped = useCallback((field, value) => {
+    setTyped((current) => ({ ...current, [field]: value }))
+  }, [])
+
+  const openFullscreen = useCallback(() => setFullscreen(true), [])
+  const closeFullscreen = useCallback(() => setFullscreen(false), [])
 
   const preview = (
-    <TopicGreetingScreen
-      key={`${effectId}-${previewKey}`}
-      topicId={occasionId}
-      effectId={effectId}
-      headline={formData.headline}
-      preview
-      autoStart
-      senderName={formData.senderName}
-      recipientName={formData.recipientName || formData.label}
-      message={formData.message}
-      keywords={normalizePhraseList(formData.keywords, 6)}
-      messages={normalizePhraseList(formData.messages, 10)}
+    <PreviewPhone
+      previewProps={previewProps}
+      paused={fullscreen}
+      bezel={mode !== 'phone'}
+      replayKey={replayKey}
+      onOpenFullscreen={mode === 'phone' ? openFullscreen : undefined}
     />
   )
 
-  if (requestSent) {
-    return (
-      <motion.div
-        className="mx-auto max-w-lg px-5 py-14 text-center sm:px-8"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: easeOut }}
-      >
-        <MaterialIcon name="check_circle" className="text-5xl text-success" />
-        <h1 className="font-display mt-3 text-3xl text-on-surface">Đã gửi yêu cầu</h1>
-        <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">
-          QOA đã nhận nội dung thiệp của bạn và sẽ liên hệ qua số điện thoại để xác nhận bó hoa và gắn QR.
-        </p>
-        {requestSent.invoiceCode ? (
-          <p className="mt-6 text-sm text-on-surface-variant">
-            Mã yêu cầu <span className="font-mono text-lg font-semibold text-primary">{requestSent.invoiceCode}</span>
-          </p>
-        ) : null}
-        <div className="mt-8 flex flex-col gap-3">
-          <Link to="/shop" className="btn-primary h-12">Chọn hoa kèm thiệp</Link>
-          <button type="button" onClick={handleCreateAnother} className="btn-glass h-12">Gửi yêu cầu khác</button>
-        </div>
-      </motion.div>
-    )
-  }
+  const stageActions = (
+    <div className="qc-stage-actions">
+      <PrimaryCTA tone="paper" size="sm" icon="fullscreen" onClick={openFullscreen}>
+        Xem toàn màn hình
+      </PrimaryCTA>
+      <SecondaryCTA tone="paper" size="sm" icon="replay" magnetic={false} onClick={() => setReplayKey((k) => k + 1)}>
+        Chạy lại
+      </SecondaryCTA>
+    </div>
+  )
 
-  if (savedCard) {
-    return (
-      <motion.div
-        className="mx-auto max-w-lg px-5 py-14 sm:px-8"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: easeOut }}
-      >
-        <div className="text-center">
-          <h1 className="font-display mt-2 text-3xl text-on-surface">Thiệp đã sẵn sàng</h1>
-          <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">
-            Mua hoa tại QOA và nhắc mã thiệp bên dưới để shop gắn QR lên bó hoa.
-          </p>
-          <div className="mt-8 border-y border-outline-variant/20 py-6">
-            <p className="text-sm text-outline">Mã thiệp</p>
-            <p className="mt-2 font-mono text-3xl font-bold tracking-[0.2em] text-primary">
-              {savedCard.code || savedCard.id}
-            </p>
-            <button
-              type="button"
-              onClick={copyCode}
-              className="mt-3 text-sm font-semibold text-primary hover:underline"
-            >
-              {copied ? 'Đã sao chép' : 'Sao chép mã'}
-            </button>
-          </div>
-          <div className="mt-8 flex flex-col gap-3">
-            <Link to="/shop" className="btn-primary h-12">
-              Mua hoa kèm thiệp QR
-            </Link>
-            <button type="button" onClick={handleCreateAnother} className="btn-glass h-12">
-              Tạo thiệp khác
-            </button>
+  const pickers = (
+    <>
+      <h2 className="qc-heading">Dịp tặng</h2>
+      <OccasionChips value={theme.occasionId} onChange={selectOccasion} layout="wrap" />
+      <h2 className="qc-heading qc-heading--gap">Hiệu ứng cho {occasion?.name.toLocaleLowerCase('vi')}</h2>
+      <EffectGrid occasionId={theme.occasionId} value={theme.effectId} onChange={selectEffect} layout="grid" />
+    </>
+  )
+
+  const personalize = (
+    <>
+      <h2 className="qc-heading">Thử tên của bạn</h2>
+      <PersonalizeFields typed={typed} onChange={handleTyped} occasionId={theme.occasionId} />
+      <OrderCta theme={theme} typed={typed} />
+    </>
+  )
+
+  let studio
+  if (mode === 'phone') {
+    studio = (
+      <section ref={studioRef} className="qc-studio qc-studio--phone" aria-label="Xem thử thiệp">
+        <div className="qc-studio__stage">{preview}</div>
+        {sheetOpen ? <button type="button" className="qc-scrim" aria-label="Thu gọn" onClick={() => setSheetOpen(false)} /> : null}
+        <div className={`qc-sheet ${sheetOpen ? 'is-open' : ''}`}>
+          <button
+            type="button"
+            className="qc-sheet__handle"
+            aria-expanded={sheetOpen}
+            aria-controls="qc-sheet-more"
+            onClick={() => setSheetOpen((open) => !open)}
+          >
+            <span className="qc-sheet__grip" aria-hidden />
+            <span className="qc-sheet__handle-label">
+              {sheetOpen ? 'Thu gọn' : 'Thử tên của bạn và đặt hoa'}
+              <MaterialIcon name={sheetOpen ? 'expand_more' : 'expand_less'} className="text-xl" />
+            </span>
+          </button>
+          <div className="qc-sheet__body">
+            <OccasionChips value={theme.occasionId} onChange={selectOccasion} layout="scroll" />
+            <EffectGrid occasionId={theme.occasionId} value={theme.effectId} onChange={selectEffect} layout="rail" />
+            <div id="qc-sheet-more" className="qc-sheet__more" inert={!sheetOpen}>
+              {personalize}
+            </div>
           </div>
         </div>
-      </motion.div>
+      </section>
+    )
+  } else if (mode === 'split') {
+    studio = (
+      <section ref={studioRef} className="qc-studio qc-studio--split" aria-label="Xem thử thiệp">
+        <div className="qc-studio__stage qc-panel">
+          {preview}
+          {stageActions}
+        </div>
+        <div className="qc-studio__controls">
+          {pickers}
+          <div className="qc-divider" />
+          {personalize}
+        </div>
+      </section>
+    )
+  } else {
+    studio = (
+      <section ref={studioRef} className="qc-studio qc-studio--wide" aria-label="Xem thử thiệp">
+        <div className="qc-studio__pickers">{pickers}</div>
+        <div className="qc-studio__stage qc-panel">
+          {preview}
+          {stageActions}
+        </div>
+        <div className="qc-studio__controls">{personalize}</div>
+      </section>
     )
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-20 pt-6 sm:px-8 lg:px-10">
-      <motion.div
-        className="mb-8 lg:mb-10"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: easeOut }}
-      >
-        <h1 className="font-display text-3xl text-on-surface sm:text-4xl">Tạo thiệp</h1>
-        <p className="mt-1 text-sm text-on-surface-variant">
-          Soạn lời chúc, xem trước, rồi mua hoa để nhận QR trên bó hoa.
-        </p>
-      </motion.div>
-
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.1fr)] lg:gap-14">
-        <motion.section
-          className="order-1 lg:sticky lg:top-28 lg:order-none"
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5, ease: easeOut }}
-        >
-          <div className="flex justify-center lg:justify-start">
-            <MobileFrame label="">{preview}</MobileFrame>
-          </div>
-          <button
-            type="button"
-            onClick={replayPreview}
-            className="mx-auto mt-5 flex items-center justify-center gap-2 text-sm font-semibold text-primary hover:underline lg:mx-0"
-          >
-            <MaterialIcon name="replay" className="text-lg" />
-            Chạy lại từ đầu
-          </button>
-        </motion.section>
-
-        <motion.section
-          className="order-2 min-w-0"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.06, ease: easeOut }}
-        >
-          <TopicPicker occasionId={occasionId} effectId={effectId} onChange={handleThemeChange} />
-
-          {formConfig ? (
-            <div className="mt-8">
-              <TopicQrForm fields={publicFields} values={formData} onChange={handleFieldChange} />
-
-              {!getAuthToken() ? (
-                <Input
-                  className="mt-5"
-                  label="Địa chỉ nhận hoa"
-                  required
-                  value={deliveryAddress}
-                  onChange={(event) => {
-                    setSaveError('')
-                    setDeliveryAddress(event.target.value)
-                  }}
-                  placeholder="Số nhà, đường, phường/xã, tỉnh/thành"
-                  autoComplete="street-address"
-                />
-              ) : null}
-
-              {saveError ? (
-                <p className="mt-4 text-sm text-danger" role="alert">
-                  {saveError}
-                </p>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving}
-                className="btn-primary mt-8 h-12 w-full sm:w-auto sm:min-w-[220px] sm:px-8"
-              >
-                {isSaving ? 'Đang gửi...' : getAuthToken() ? 'Hoàn tất thiệp' : 'Gửi yêu cầu cho shop'}
-              </button>
-              <p className="mt-3 text-xs text-outline">
-                Shop sẽ liên hệ xác nhận, chọn hoa và gắn QR thiệp lên bó hoa cho bạn.
-              </p>
-            </div>
-          ) : (
-            <p className="mt-8 text-sm text-warning">Chủ đề này chưa mở tạo thiệp.</p>
-          )}
-        </motion.section>
+    <>
+      <div className="qc-page public-ui" style={{ '--occ': occasion?.accent }}>
+        <CardHero effectId={theme.effectId} onStart={scrollToStudio} />
+        {studio}
       </div>
-    </div>
+      {fullscreen ? <FullscreenPreview previewProps={fullProps} onClose={closeFullscreen} onStep={handleStep} /> : null}
+    </>
   )
 }
 

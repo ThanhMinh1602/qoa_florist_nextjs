@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import ShopImage from '../../../components/common/ShopImage'
 import { SHOP_IMAGES } from '../../../constants/shopImagery'
@@ -8,7 +9,16 @@ import { cloudinarySrcSet, cloudinaryUrl } from '../../../utils/cloudinaryUrl'
  * Gallery vuốt ngang (CSS scroll-snap).
  * Khung aspect bên ngoài + scroller absolute → tránh height 0 / màn trắng trên mobile.
  */
-function ProductImagePager({ images = [], activeIndex = 0, onIndexChange, alt = '' }) {
+function ProductImagePager({
+  images = [],
+  activeIndex = 0,
+  onIndexChange,
+  alt = '',
+  layoutId,
+  placeholderUrl = '',
+  onOpen,
+  frameClassName = 'aspect-[4/5] sm:aspect-[5/6]',
+}) {
   const scrollerRef = useRef(null)
   const skipScrollSync = useRef(false)
   const activeIndexRef = useRef(activeIndex)
@@ -62,7 +72,7 @@ function ProductImagePager({ images = [], activeIndex = 0, onIndexChange, alt = 
 
   if (!images.length) {
     return (
-      <div className="relative aspect-[4/5] bg-surface-container-low sm:aspect-[5/6]">
+      <div className={['relative bg-linen', frameClassName].join(' ')}>
         <div className="relative flex h-full items-center justify-center">
           <img
             src={SHOP_IMAGES.moodPink}
@@ -78,7 +88,20 @@ function ProductImagePager({ images = [], activeIndex = 0, onIndexChange, alt = 
   }
 
   return (
-    <div className="relative aspect-[4/5] bg-surface-container-low sm:aspect-[5/6]">
+    <motion.div
+      layoutId={layoutId}
+      transition={{ type: 'spring', stiffness: 260, damping: 32 }}
+      className={['relative overflow-hidden bg-linen', frameClassName].join(' ')}
+    >
+      {placeholderUrl ? (
+        <img
+          src={cloudinaryUrl(placeholderUrl, { width: 800 })}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover"
+          draggable={false}
+        />
+      ) : null}
       <div
         ref={scrollerRef}
         className={[
@@ -90,23 +113,34 @@ function ProductImagePager({ images = [], activeIndex = 0, onIndexChange, alt = 
         {images.map((image, index) => (
           <div
             key={image.id || `${image.url}-${index}`}
-            className="relative h-full w-full min-w-full shrink-0 snap-center snap-always"
+            className={['relative h-full w-full min-w-full shrink-0 snap-center snap-always', onOpen ? 'cursor-zoom-in' : ''].join(' ')}
+            onClick={onOpen ? () => onOpen(index) : undefined}
           >
             <ShopImage
               src={cloudinaryUrl(image.url, { width: 1600 })}
               srcSet={cloudinarySrcSet(image.url, [800, 1200, 1600, 2000])}
-              sizes="(min-width: 1024px) 520px, 100vw"
+              sizes="(min-width: 1280px) 640px, (min-width: 1024px) 50vw, 100vw"
               alt={index === activeIndex ? alt : ''}
               draggable={false}
-              fetchPriority="high"
+              fetchPriority={index === 0 ? 'high' : 'auto'}
               decoding="async"
-              loading="eager"
+              loading={index === 0 ? 'eager' : 'lazy'}
               className="absolute inset-0 h-full w-full object-cover"
             />
           </div>
         ))}
       </div>
-    </div>
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={() => onOpen(activeIndex)}
+          className="absolute right-2 bottom-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-paper/90 text-ink shadow-card backdrop-blur-sm transition active:scale-90 sm:right-3 sm:bottom-3"
+          aria-label="Xem ảnh lớn, phóng to"
+        >
+          <MaterialIcon name="zoom_in" className="text-[22px]" />
+        </button>
+      ) : null}
+    </motion.div>
   )
 }
 
