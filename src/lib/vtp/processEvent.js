@@ -53,6 +53,7 @@ export async function applyVtpEvent(event) {
       previousItems: order.toObject().items || [],
       nextItems: order.toObject().items || [],
       confirmNegativeStock: true, // hàng đã giao cho VTP, kho thực tế đã đi
+      confirmColorFallback: true, // không thể chặn: màu lạ thì trừ vào màu mặc định
     })
     set.shippingStatus = next
     applied = true
@@ -63,7 +64,7 @@ export async function applyVtpEvent(event) {
     const res = await CustomerRequest.updateOne({ id: order.id, shippingStatus: order.shippingStatus }, { $set: set })
     if (!res.modifiedCount && set.shippingStatus) {
       // đơn vừa bị sửa tay: hoàn tác kho đã đổi
-      await syncOrderStockChange({ previousShippingStatus: next, nextShippingStatus: prev, previousItems: order.toObject().items || [], nextItems: order.toObject().items || [], confirmNegativeStock: true })
+      await syncOrderStockChange({ previousShippingStatus: next, nextShippingStatus: prev, previousItems: order.toObject().items || [], nextItems: order.toObject().items || [], confirmNegativeStock: true, confirmColorFallback: true })
       applied = false
     }
   }

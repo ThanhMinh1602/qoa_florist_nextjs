@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import { connectDB } from '../../../../lib/db/mongoose.js'
 import { verifyTokenCurrent } from '../../../../legacy-api/services/authService.js'
 import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../../../../legacy-api/models/CustomerRequest.js'
@@ -10,16 +11,28 @@ export const runtime = 'nodejs'
 
 const MAX_ROWS = 5000
 
+/** Extension «QOA VTP Sync» gửi header x-qoa-extension-key = QOA_EXTENSION_KEY (không dùng mật khẩu admin). */
+function extensionKeyMatches(given) {
+  const expected = process.env.QOA_EXTENSION_KEY
+  if (!expected || !given) return false
+  const a = Buffer.from(expected)
+  const b = Buffer.from(String(given))
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
 /**
- * POST { rows: dòng chuẩn hóa từ file Xuất Excel của VTP, apply?: boolean }
+ * POST { rows: dòng chuẩn hóa (file Xuất Excel hoặc extension), apply?: boolean }
  * apply=false: xem trước thay đổi. apply=true: ghi thành event VTP rồi áp như webhook (idempotent).
  */
 export async function POST(request) {
   const auth = request.headers.get('authorization') || ''
+  const fromExtension = extensionKeyMatches(request.headers.get('x-qoa-extension-key'))
   try {
-    if (!auth.startsWith('Bearer ')) throw new Error('missing')
     await connectDB()
-    await verifyTokenCurrent(auth.slice(7))
+    if (!fromExtension) {
+      if (!auth.startsWith('Bearer ')) throw new Error('missing')
+      await verifyTokenCurrent(auth.slice(7))
+    }
   } catch {
     return Response.json({ success: false, message: 'Cần đăng nhập quản trị QOA.' }, { status: 401 })
   }
@@ -39,28 +52,41 @@ export async function POST(request) {
 
   let applied = 0
   let duplicates = 0
+  let failed = 0
   for (const [index, item] of preview.entries()) {
     if (!item.matched || item.statusCode == null) continue
     const row = rows[index]
-    const statusDate = parseVtpDate(row.statusDate) || new Date()
-    let event
+    const statusDate = parseVtpDate(row.statusDate)
     try {
-      event = await VtpEvent.create({
+      // Không có ngày chuyển trạng thái (extension): cùng mã trạng thái coi là một event.
+      let event = await VtpEvent.findOne(
+        statusDate
+          ? { orderNumber: item.orderNumber, statusCode: item.statusCode, statusDate }
+          : { orderNumber: item.orderNumber, statusCode: item.statusCode },
+      )
+      // Event đã xử lý xong (có orderId) -> bỏ qua; event lưu nhưng xử lý lỗi lần trước -> xử lý lại.
+      if (event?.orderId) { duplicates += 1; continue }
+      event ??= await VtpEvent.create({
         orderNumber: item.orderNumber,
         statusCode: item.statusCode,
-        statusDate,
+        statusDate: statusDate || new Date(),
         statusName: String(row.statusName || ''),
         note: String(row.reason || ''),
         moneyCollection: Number(row.codCollected) || 0,
         totalFee: Number(row.totalFee) || 0,
-        raw: { source: 'excel', codReconcile: String(row.codReconcile || '') },
+        raw: { source: fromExtension ? 'extension' : 'excel', codReconcile: String(row.codReconcile || '') },
       })
+      const result = await applyVtpEvent(event)
+      if (result.applied) applied += 1
     } catch (error) {
-      if (error?.code === 11000) { duplicates += 1; continue } // đã nhập file này trước đó
-      throw error
+      if (error?.code === 11000) { duplicates += 1; continue } // hai lần gửi đồng thời
+      failed += 1 // một đơn lỗi không chặn cả lô
+      console.error('[vtp import]', item.orderNumber, error?.message)
     }
-    const result = await applyVtpEvent(event)
-    if (result.applied) applied += 1
   }
-  return Response.json({ success: true, data: { preview, applied, duplicates } })
+  // Extension chỉ cần số liệu tóm tắt, không trả lại tên khách.
+  if (fromExtension) {
+    return Response.json({ success: true, data: { received: rows.length, matched: preview.filter((p) => p.matched).length, applied, duplicates, failed, codMismatch: preview.filter((p) => p.codMismatch).length } })
+  }
+  return Response.json({ success: true, data: { preview, applied, duplicates, failed } })
 }

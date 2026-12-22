@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>QOA VTP Sync — Cài đặt</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="page">
+  <h1>QOA VTP Sync</h1>
+  <p class="muted">Mở <b>viettelpost.vn → Quản lý vận đơn</b> như bình thường. Mỗi lần trang tải danh sách đơn, trạng thái giao, COD và cước sẽ được gửi về web QOA. Nên chọn 100 đơn/trang để đồng bộ nhiều đơn một lần.</p>
+  <form id="form">
+    <label>URL web QOA
+      <input id="baseUrl" type="url" placeholder="https://qoaflorist.vn" required />
+    </label>
+    <label>Khoá extension (biến QOA_EXTENSION_KEY trên server)
+      <input id="extensionKey" type="password" autocomplete="off" required />
+    </label>
+    <button type="submit">Lưu</button>
+    <p id="msg" class="muted" role="status"></p>
+  </form>
+  <script src="options.js"></script>
+</body>
+</html>
