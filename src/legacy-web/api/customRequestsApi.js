@@ -20,3 +20,11 @@ export function importCustomRequestsBulkApi(payload) {
     body: JSON.stringify(payload),
   })
 }
+
+/** set: { status?, shippingStatus?, paymentStatus?, monthEndChecked? }; extra: { confirmNegativeStock?, confirmColorFallback? } */
+export function bulkUpdateCustomRequestsApi(ids, set, extra = {}) {
+  return apiRequest('/custom-requests/bulk-update', {
+    method: 'POST',
+    body: JSON.stringify({ ids, set, ...extra }),
+  })
+}

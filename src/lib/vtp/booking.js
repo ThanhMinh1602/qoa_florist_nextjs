@@ -2,9 +2,11 @@ import 'server-only'
 import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../../legacy-api/models/CustomerRequest.js'
 import { VtpSettings } from '../../legacy-api/models/VtpSettings.js'
 import { syncOrderStockChange } from '../../legacy-api/utils/orderStock.js'
+import { recordOrderEvents } from '../../legacy-api/services/orderHistory.js'
 import { bookOne, cancelOne, prepareOrder } from './bookingCore.js'
 import { vtpCancelOrder, vtpCreateOrder, vtpPrintUrl, vtpResolve } from './orders.js'
 
+const BY = 'VTP'
 const NO_TRACKING = { $in: ['', null] }
 const deps = {
   vtp: { resolve: vtpResolve, create: vtpCreateOrder, cancel: vtpCancelOrder },
@@ -60,6 +62,9 @@ async function withLock(orderId, extraFilter, fn) {
   }
 }
 
+/** Kho của đơn này ghi lịch sử theo orderId, người thực hiện 'VTP'. */
+const depsFor = (orderId, by) => ({ ...deps, stock: (args) => syncOrderStockChange({ ...args, orderId, by }) })
+
 const head = (o) => ({ orderId: o.id, invoiceCode: o.invoiceCode })
 
 export async function createOrders({ orderIds, mode = 'confirm', senderId, validateOnly = false, onlyDraft = false }) {
@@ -83,7 +88,14 @@ export async function createOrders({ orderIds, mode = 'confirm', senderId, valid
   }
 
   const extra = { shippingTrackingCode: NO_TRACKING, ...(onlyDraft ? { 'vtp.mode': 'draft', shippingStatus: 'booking' } : {}) }
-  return runEach(orderIds, (orderId) => withLock(orderId, extra, (o) => bookOne(o, cfgFor(o), mode, deps)))
+  return runEach(orderIds, async (orderId) => {
+    const result = await withLock(orderId, extra, (o) => bookOne(o, cfgFor(o), mode, depsFor(orderId, BY)))
+    if (result.ok) {
+      const note = result.draft ? 'Lưu nháp lên đơn VTP' : `Lên đơn VTP${result.fee ? ` (cước ${result.fee}đ)` : ''}`
+      await recordOrderEvents(orderId, [{ type: 'vtp', to: result.trackingCode || '', note }], BY)
+    }
+    return result
+  })
 }
 
 /** Gửi đơn nháp (web) lên VTP = tạo đơn thật. */
@@ -92,7 +104,13 @@ export const confirmOrders = ({ orderIds }) => createOrders({ orderIds, mode: 'c
 export async function cancelOrders({ orderIds, note = '' }) {
   const hasCodeOrDraft = { $or: [{ shippingTrackingCode: { $nin: ['', null] } }, { 'vtp.mode': 'draft' }] }
   return runEach(orderIds, (orderId) =>
-    withLock(orderId, { ...hasCodeOrDraft, shippingStatus: { $in: ['pending', 'booking', 'booked'] } }, (o) => cancelOne(o, note, deps)),
+    withLock(orderId, { ...hasCodeOrDraft, shippingStatus: { $in: ['pending', 'booking', 'booked'] } }, (o) => cancelOne(o, note, depsFor(orderId, BY))).then(async (result) => {
+      if (result.ok) {
+        const text = result.draft ? 'Hủy đơn nháp VTP' : 'Hủy đơn VTP'
+        await recordOrderEvents(orderId, [{ type: 'vtp', from: result.trackingCode || '', note: text }], BY)
+      }
+      return result
+    }),
   )
 }
 

@@ -3,6 +3,7 @@ import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../../legacy-api/models/Cu
 import { Notification } from '../../legacy-api/models/Notification.js'
 import { VtpEvent } from '../../legacy-api/models/VtpEvent.js'
 import { syncOrderStockChange } from '../../legacy-api/utils/orderStock.js'
+import { recordOrderEvents } from '../../legacy-api/services/orderHistory.js'
 import { REASON_LABELS, canAdvance, mapVtpStatus, parseVtpDate } from './status.js'
 
 /** Chuẩn hóa body.DATA của webhook thành doc VtpEvent; null nếu thiếu trường bắt buộc. */
@@ -41,6 +42,7 @@ export async function applyVtpEvent(event) {
   const label = order.invoiceCode || event.orderNumber
   const set = {}
   let applied = false
+  let written = false
 
   // Event cũ hơn event đã áp -> chỉ lưu timeline.
   const newer = await VtpEvent.exists({ orderNumber: event.orderNumber, applied: true, statusDate: { $gt: event.statusDate } })
@@ -54,6 +56,8 @@ export async function applyVtpEvent(event) {
       nextItems: order.toObject().items || [],
       confirmNegativeStock: true, // hàng đã giao cho VTP, kho thực tế đã đi
       confirmColorFallback: true, // không thể chặn: màu lạ thì trừ vào màu mặc định
+      orderId: order.id,
+      by: 'VTP',
     })
     set.shippingStatus = next
     applied = true
@@ -62,9 +66,10 @@ export async function applyVtpEvent(event) {
 
   if (Object.keys(set).length) {
     const res = await CustomerRequest.updateOne({ id: order.id, shippingStatus: order.shippingStatus }, { $set: set })
+    written = res.modifiedCount > 0
     if (!res.modifiedCount && set.shippingStatus) {
       // đơn vừa bị sửa tay: hoàn tác kho đã đổi
-      await syncOrderStockChange({ previousShippingStatus: next, nextShippingStatus: prev, previousItems: order.toObject().items || [], nextItems: order.toObject().items || [], confirmNegativeStock: true, confirmColorFallback: true })
+      await syncOrderStockChange({ previousShippingStatus: next, nextShippingStatus: prev, previousItems: order.toObject().items || [], nextItems: order.toObject().items || [], confirmNegativeStock: true, confirmColorFallback: true, orderId: order.id, by: 'VTP' })
       applied = false
     }
   }
@@ -74,6 +79,12 @@ export async function applyVtpEvent(event) {
   const wasFlagged = codMismatch && (await VtpEvent.exists({ orderNumber: event.orderNumber, codMismatch: true, _id: { $ne: event._id } }))
   await VtpEvent.updateOne({ _id: event._id }, { orderId: order.id, applied, codMismatch, codExpected })
 
+  if (written && applied && set.shippingStatus) {
+    await recordOrderEvents(order.id, [{ type: 'shipping', from: prev, to: next, note: `VTP: ${mapped.label}` }], 'VTP')
+  }
+  if (written && set.actualShippingFee) {
+    await recordOrderEvents(order.id, [{ type: 'money', from: Number(order.actualShippingFee) || 0, to: set.actualShippingFee, note: 'Ship thực tế (VTP)' }], 'VTP')
+  }
   if (mapped.needsAttention) await notify(order, `VTP: ${mapped.label}`, `Đơn ${label} (${event.orderNumber}): ${event.note || mapped.label}`)
   else if (applied && (next === 'delivery_failed' || next === 'returned')) {
     const reason = REASON_LABELS[event.reasonCode] || event.note

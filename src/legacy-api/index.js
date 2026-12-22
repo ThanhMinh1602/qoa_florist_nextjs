@@ -10,6 +10,8 @@ import adminAssistantRouter from './routes/adminAssistant.js'
 import cardsRouter from './routes/cards.js'
 import cashbookRouter from './routes/cashbook.js'
 import customRequestsRouter from './routes/customRequests.js'
+import customersRouter from './routes/customers.js'
+import reportsRouter from './routes/reports.js'
 import googleCalendarRouter from './routes/googleCalendar.js'
 import notificationsRouter from './routes/notifications.js'
 import productsRouter from './routes/products.js'
@@ -59,6 +61,8 @@ app.use('/api/auth', authRouter)
 app.use('/api/admin-assistant', adminAssistantRouter)
 app.use('/api/cards', cardsRouter)
 app.use('/api/custom-requests', customRequestsRouter)
+app.use('/api/customers', customersRouter)
+app.use('/api/reports', reportsRouter)
 app.use('/api/google-calendar', googleCalendarRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/products', productsRouter)

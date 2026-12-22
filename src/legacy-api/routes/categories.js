@@ -178,6 +178,20 @@ router.patch('/:id', async (req, res, next) => {
   }
 })
 
+/** Sắp xếp lại: ids theo thứ tự mới → sortOrder = vị trí (0, 1, 2…). */
+router.post('/reorder', async (req, res, next) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))]
+    if (!ids.length) return res.status(400).json({ success: false, message: 'Chưa có danh mục để sắp xếp.' })
+    const result = await Category.bulkWrite(
+      ids.map((id, index) => ({ updateOne: { filter: { id }, update: { $set: { sortOrder: index } } } })),
+    )
+    res.json({ success: true, message: 'Đã lưu thứ tự danh mục.', data: { modifiedCount: result.modifiedCount || 0 } })
+  } catch (error) {
+    next(error)
+  }
+})
+
 router.post('/bulk-delete', async (req, res, next) => {
   try {
     const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : [])

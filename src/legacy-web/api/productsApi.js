@@ -70,3 +70,16 @@ export function deactivateProductApi(id) {
 export function activateProductApi(id) {
   return updateProductApi(id, { active: true })
 }
+
+/** set: { active?, categoryId? (thêm vào danh mục), sellPrice? } */
+export function bulkUpdateProductsApi(ids, set) {
+  return apiRequest('/products/bulk-update', {
+    method: 'POST',
+    body: JSON.stringify({ ids, set }),
+  })
+}
+
+/** SP sắp hết (tồn ≤ minStock hoặc âm). */
+export function fetchLowStockProductsApi() {
+  return apiRequest('/products/low-stock')
+}

@@ -105,3 +105,8 @@ export function emptyOrderTrashApi() {
   })
 }
 
+
+/** Dọn thông báo đã đọc cũ hơn 30 ngày. */
+export function clearReadNotificationsApi() {
+  return request('/notifications/read', { method: 'DELETE' })
+}

@@ -34,6 +34,9 @@ import {
 } from '../utils/orderStock.js'
 import { buildDateRangeFilter } from '../utils/orderDateRange.js'
 import { suggestOrderShipDate } from '../../lib/order-ship-date.js'
+import { diffOrderEvents } from '../../lib/order-events.js'
+import { OrderEvent } from '../models/OrderEvent.js'
+import { recordOrderEventForMany, recordOrderEvents } from '../services/orderHistory.js'
 import {
   fallbackInvoiceCode,
   normalizeOrderItems,
@@ -271,7 +274,8 @@ router.post('/', async (req, res, next) => {
     } = req.body
 
     // Không có token admin hợp lệ → không tin source 'admin', tiền thu, cọc/COD, giá client.
-    const trusted = Boolean(await getOptionalUser(req))
+    const authUser = await getOptionalUser(req)
+    const trusted = Boolean(authUser)
     const createCashEntry = trusted ? rawCreateCashEntry : false
     const idempotencyKey = String(req.body.idempotencyKey || '').trim().slice(0, 120)
     if (idempotencyKey) {
@@ -533,6 +537,12 @@ router.post('/', async (req, res, next) => {
       createdAt: new Date(),
     })
 
+    await recordOrderEvents(
+      requestId,
+      [{ type: 'created', to: invoiceCode, note: `Tạo đơn ${invoiceCode} (${sourceLabel})` }],
+      authUser?.username || 'khách',
+    )
+
     const notificationData = notification.toJSON()
     emitNewNotification(notificationData)
     emitNewRequest(request.toJSON())
@@ -731,8 +741,9 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
         }
 
         if (orderHoldsStock(resolvedShippingStatus)) {
-          await deductOrderStock(normalizedItems)
+          await deductOrderStock(normalizedItems, { orderId: request.id, by: req.user?.username || '', reason: 'import' })
         }
+        await recordOrderEvents(request.id, [{ type: 'created', to: invoiceCode, note: `Import từ Sheet: ${invoiceCode}` }], req.user?.username || '')
 
         if (createCashEntry && paidAmountValue > 0) {
           await maybeCreateIncomeEntry({
@@ -1036,9 +1047,10 @@ router.post('/trash/restore', requireAuth, async (req, res, next) => {
         shortages,
       })
     }
+    const by = req.user?.username || ''
     for (const order of toRestore) {
       if (orderHoldsStock(order.shippingStatus)) {
-        await deductOrderStock(order.toObject().items || [])
+        await deductOrderStock(order.toObject().items || [], { orderId: order.id, by })
       }
     }
     await CustomerRequest.updateMany(
@@ -1056,6 +1068,8 @@ router.post('/trash/restore', requireAuth, async (req, res, next) => {
       order.deletedAt = null
       queueOrderCalendarSync(order)
     }
+
+    await recordOrderEventForMany(restoredIds, { type: 'restored', note: 'Khôi phục từ thùng rác' }, by)
 
     res.json({
       success: true,
@@ -1110,6 +1124,17 @@ router.post('/trash/empty', requireAuth, async (req, res, next) => {
   }
 })
 
+/** Nhật ký thay đổi của đơn, mới nhất trước. */
+router.get('/:id/history', requireAuth, async (req, res, next) => {
+  try {
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200))
+    const events = await OrderEvent.find({ orderId: req.params.id }).sort({ at: -1, _id: -1 }).limit(limit)
+    res.json({ success: true, data: events.map((event) => event.toJSON()) })
+  } catch (error) {
+    next(error)
+  }
+})
+
 router.get('/:id', requireAuth, async (req, res, next) => {
   try {
     const includeDeleted = req.query.includeDeleted === '1'
@@ -1131,302 +1156,377 @@ router.get('/:id', requireAuth, async (req, res, next) => {
   }
 })
 
+const reply = (status, payload) => ({ status, payload })
+
+/**
+ * Logic sửa 1 đơn (dùng cho PATCH /:id và POST /bulk-update).
+ * Trả { status, payload } — không ghi thẳng vào res để gọi lặp được.
+ */
+async function patchOrder(orderId, body, by = '') {
+  const existing = await CustomerRequest.findOne({ id: orderId, ...ACTIVE_ORDER_FILTER })
+  if (!existing) {
+    return reply(404, { success: false, message: 'Không tìm thấy yêu cầu.' })
+  }
+  const previousDateKey = resolveOrderDateKey(existing)
+  const previousShippingStatus = existing.shippingStatus || 'pending'
+  // toObject(): spread subdoc mongoose làm mất productId/quantity → kho bị trừ/hoàn sai.
+  const before = existing.toObject()
+  const previousItems = before.items || []
+
+  const {
+    status,
+    shippingProvider,
+    shippingTrackingCode,
+    shippingStatus,
+    note,
+    deliveryRecipientName,
+    deliveryPhone,
+    deliveryAddress,
+    deliveryDate,
+    deliveryTimeSlot,
+    deliveryNote,
+    orderDate,
+    shipDate,
+    items,
+    addOnItems,
+    addOnAmount,
+    subtotal,
+    deposit,
+    shippingFee,
+    actualShippingFee,
+    incidentalAmount,
+    codAmount,
+    paidAmount,
+    paymentStatus,
+    paymentNote,
+    customerName,
+    customerPhone,
+    monthEndChecked,
+    createCashEntry,
+  } = body
+
+  const previousPaid = existing.paidAmount || 0
+  const wasCancelled = existing.status === 'cancelled' || existing.shippingStatus === 'cancelled'
+  // COD tự tính trước khi sửa: nếu COD đang lưu khác giá trị này thì là COD nhập tay → giữ.
+  const previousAutoCod = calcOrderTotals({
+    productsTotal: existing.productsTotal || calcSubtotal(previousItems),
+    addOnAmount: existing.addOnAmount,
+    deposit: existing.deposit,
+    shippingFee: existing.shippingFee,
+    actualShippingFee: existing.actualShippingFee,
+    incidentalAmount: existing.incidentalAmount,
+  }).codAmount
+  const codWasManual = (Number(existing.codAmount) || 0) !== previousAutoCod
+
+  if (status) {
+    const allowed = ['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
+    if (!allowed.includes(status)) {
+      return reply(400, { success: false, message: 'Trạng thái không hợp lệ.' })
+    }
+    existing.status = status
+  }
+
+  if (shippingProvider !== undefined) existing.shippingProvider = shippingProvider.trim()
+  if (shippingTrackingCode !== undefined) {
+    const trackingCodeValue = String(shippingTrackingCode ?? '').trim()
+    if (trackingCodeValue) {
+      const trackingDuplicates = await findTrackingDuplicates(trackingCodeValue, {
+        excludeId: existing.id,
+      })
+      if (trackingDuplicates.length) {
+        return reply(409, {
+          success: false,
+          code: 'DUPLICATE_TRACKING_CODE',
+          message: `Mã vận đơn “${trackingCodeValue}” đã tồn tại trên đơn khác. Vui lòng nhập mã khác.`,
+          duplicates: trackingDuplicates.map((order) => ({
+            id: order.id,
+            invoiceCode: order.invoiceCode || '',
+            customerName: order.customerName || '',
+            shippingTrackingCode: order.shippingTrackingCode || '',
+          })),
+        })
+      }
+    }
+    existing.shippingTrackingCode = trackingCodeValue
+  }
+
+  if (shippingStatus) {
+    const allowedShipping = ['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
+    if (!allowedShipping.includes(shippingStatus)) {
+      return reply(400, {
+        success: false,
+        message: 'Trạng thái vận chuyển không hợp lệ.',
+      })
+    }
+    existing.shippingStatus = shippingStatus
+  }
+  if (status === 'cancelled' || shippingStatus === 'cancelled') {
+    existing.status = 'cancelled'
+    existing.shippingStatus = 'cancelled'
+  } else if (status && existing.shippingStatus === 'cancelled') {
+    existing.shippingStatus = 'pending'
+  } else if (shippingStatus && existing.status === 'cancelled') {
+    existing.status = 'pending'
+  }
+
+  if (note !== undefined) existing.note = note.trim()
+  if (customerName !== undefined) existing.customerName = customerName.trim()
+  if (customerPhone !== undefined) existing.customerPhone = customerPhone.trim()
+  if (deliveryRecipientName !== undefined) {
+    existing.deliveryRecipientName = deliveryRecipientName.trim()
+  }
+  if (deliveryPhone !== undefined) existing.deliveryPhone = deliveryPhone.trim()
+  if (deliveryAddress !== undefined) existing.deliveryAddress = deliveryAddress.trim()
+  if (deliveryDate !== undefined) existing.deliveryDate = deliveryDate.trim()
+  if (deliveryTimeSlot !== undefined) existing.deliveryTimeSlot = deliveryTimeSlot.trim()
+  if (deliveryNote !== undefined) existing.deliveryNote = deliveryNote.trim()
+  if (orderDate !== undefined) existing.orderDate = parseShipDate(orderDate) || existing.orderDate
+  if (shipDate !== undefined) existing.shipDate = parseShipDate(shipDate)
+  if (paymentNote !== undefined) existing.paymentNote = paymentNote.trim()
+  if (monthEndChecked !== undefined) {
+    existing.monthEndChecked = monthEndChecked === true || monthEndChecked === 'true'
+  }
+
+  if (items !== undefined) {
+    existing.items = await normalizeItemsWithCatalog(items)
+  }
+
+  let normalizedAddOns
+  if (addOnItems !== undefined) {
+    try {
+      normalizedAddOns = normalizeAddOnItems(addOnItems)
+    } catch (error) {
+      return reply(400, { success: false, message: error.message })
+    }
+    const duplicate = await findCatalogAccessoryConflict(normalizedAddOns)
+    if (duplicate) return reply(409, { success: false, message: `Phụ kiện “${duplicate.name}” đã có trong danh mục. Hãy chọn phụ kiện có sẵn.` })
+    existing.addOnItems = normalizedAddOns
+  } else if (addOnAmount !== undefined) {
+    existing.addOnItems = []
+  }
+
+  const shouldRecalcMoney =
+    items !== undefined ||
+    addOnItems !== undefined ||
+    addOnAmount !== undefined ||
+    deposit !== undefined ||
+    shippingFee !== undefined ||
+    actualShippingFee !== undefined ||
+    incidentalAmount !== undefined ||
+    codAmount !== undefined ||
+    subtotal !== undefined
+
+  if (shouldRecalcMoney) {
+    const productsTotal =
+      items !== undefined ? calcSubtotal(existing.items) : existing.productsTotal || calcSubtotal(existing.items || [])
+    const money = calcOrderTotals({
+      productsTotal,
+      addOnAmount: normalizedAddOns !== undefined
+        ? sumAddOnItems(normalizedAddOns)
+        : addOnAmount !== undefined ? addOnAmount : existing.addOnAmount,
+      deposit: deposit !== undefined ? deposit : existing.deposit,
+      shippingFee: shippingFee !== undefined ? shippingFee : existing.shippingFee,
+      actualShippingFee:
+        actualShippingFee !== undefined ? actualShippingFee : existing.actualShippingFee,
+      incidentalAmount:
+        incidentalAmount !== undefined ? incidentalAmount : existing.incidentalAmount,
+      codAmount: codAmount !== undefined ? codAmount : undefined,
+    })
+    existing.productsTotal = money.productsTotal
+    existing.addOnAmount = money.addOnAmount
+    existing.subtotal =
+      subtotal !== undefined && items === undefined
+        ? Math.max(0, Number(subtotal) || 0)
+        : money.subtotal
+    existing.deposit = money.deposit
+    existing.shippingFee = money.shippingFee
+    existing.actualShippingFee = money.actualShippingFee
+    existing.incidentalAmount = money.incidentalAmount
+    if (codAmount !== undefined || !codWasManual) existing.codAmount = money.codAmount
+  }
+
+  if (paidAmount !== undefined) existing.paidAmount = Math.max(0, Number(paidAmount) || 0)
+
+  if (paymentStatus !== undefined) {
+    if (!PAYMENT_STATUSES.includes(paymentStatus)) {
+      return reply(400, { success: false, message: 'Trạng thái thanh toán không hợp lệ.' })
+    }
+    existing.paymentStatus = paymentStatus
+  } else if (shouldRecalcMoney || paidAmount !== undefined) {
+    existing.paymentStatus = inferPaymentStatus({
+      deposit: existing.deposit,
+      paidAmount: existing.paidAmount,
+      subtotal: existing.subtotal,
+    })
+  }
+
+  if (!existing.invoiceCode) {
+    existing.invoiceCode = fallbackInvoiceCode(existing.id)
+  }
+  if (!existing.deliveryRecipientName) {
+    existing.deliveryRecipientName = existing.customerName || 'Khách'
+  }
+  if (!existing.orderDate) {
+    existing.orderDate = existing.createdAt || new Date()
+  }
+  if (!existing.shipDate) {
+    existing.shipDate = parseFlexibleDate(existing.deliveryTimeSlot) ||
+      parseFlexibleDate(suggestOrderShipDate(existing.orderDate, parseFlexibleDate(existing.deliveryDate)))
+  }
+  if (!['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'].includes(existing.status)) {
+    existing.status = 'pending'
+  }
+  if (!['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled'].includes(existing.shippingStatus)) {
+    existing.shippingStatus = 'pending'
+  }
+  if (!PAYMENT_STATUSES.includes(existing.paymentStatus)) {
+    existing.paymentStatus = inferPaymentStatus({
+      deposit: existing.deposit,
+      paidAmount: existing.paidAmount,
+      subtotal: existing.subtotal,
+    })
+  }
+
+  const stockArgs = {
+    orderId: existing.id,
+    by,
+    previousShippingStatus,
+    nextShippingStatus: existing.shippingStatus || 'pending',
+    previousItems,
+    nextItems: existing.items || [],
+  }
+  try {
+    await syncOrderStockChange({
+      ...stockArgs,
+      confirmNegativeStock: body.confirmNegativeStock === true,
+      confirmColorFallback: body.confirmColorFallback === true,
+    })
+  } catch (stockError) {
+    if (['NEGATIVE_STOCK_CONFIRMATION_REQUIRED', 'COLOR_NOT_MATCHED'].includes(stockError.code)) {
+      return reply(409, {
+        success: false,
+        code: stockError.code,
+        message: stockError.message,
+        shortages: stockError.shortages || [],
+        mismatches: stockError.mismatches || [],
+      })
+    }
+    throw stockError
+  }
+
+  try {
+    await existing.save()
+  } catch (saveError) {
+    // Kho đã đổi mà đơn chưa lưu được → đảo kho về như cũ.
+    await syncOrderStockChange({
+      orderId: existing.id,
+      by,
+      previousShippingStatus: stockArgs.nextShippingStatus,
+      nextShippingStatus: previousShippingStatus,
+      previousItems: stockArgs.nextItems,
+      nextItems: previousItems,
+      confirmNegativeStock: true,
+      confirmColorFallback: true,
+    }).catch(() => null)
+    throw saveError
+  }
+
+  await recordOrderEvents(existing.id, diffOrderEvents(before, existing.toObject()), by)
+
+  const isCancelled = existing.status === 'cancelled' || existing.shippingStatus === 'cancelled'
+  if (isCancelled !== wasCancelled) await setOrderCashVoided([existing.id], isCancelled)
+
+  if (createCashEntry !== false && createCashEntry !== 'false') {
+    if (existing.paidAmount > previousPaid) {
+      await maybeCreateIncomeEntry({
+        order: existing,
+        amount: existing.paidAmount,
+        content: `Thu bổ sung đơn ${existing.invoiceCode}`,
+        existingDeposit: previousPaid,
+      })
+    } else if (existing.paidAmount < previousPaid) {
+      await CashEntry.create({
+        id: randomUUID(),
+        type: 'expense',
+        date: new Date(),
+        amount: previousPaid - existing.paidAmount,
+        content: `Hoàn tiền đơn ${existing.invoiceCode}`,
+        note: existing.invoiceCode,
+        counterparty: existing.customerName,
+        isDebt: false,
+        orderId: existing.id,
+        orderVoided: isCancelled,
+        createdAt: new Date(),
+      })
+    }
+  }
+
+  queueOrderCalendarSync(existing, { previousDateKey })
+
+  return reply(200, { success: true, data: existing.toJSON() })
+}
+
 router.patch('/:id', requireAuth, async (req, res, next) => {
   try {
-    const existing = await CustomerRequest.findOne({ id: req.params.id, ...ACTIVE_ORDER_FILTER })
-    if (!existing) {
-      return res.status(404).json({ success: false, message: 'Không tìm thấy yêu cầu.' })
-    }
-    const previousDateKey = resolveOrderDateKey(existing)
-    const previousShippingStatus = existing.shippingStatus || 'pending'
-    // toObject(): spread subdoc mongoose làm mất productId/quantity → kho bị trừ/hoàn sai.
-    const previousItems = existing.toObject().items || []
+    const result = await patchOrder(req.params.id, req.body || {}, req.user?.username || '')
+    res.status(result.status).json(result.payload)
+  } catch (error) {
+    next(error)
+  }
+})
 
-    const {
-      status,
-      shippingProvider,
-      shippingTrackingCode,
-      shippingStatus,
-      note,
-      deliveryRecipientName,
-      deliveryPhone,
-      deliveryAddress,
-      deliveryDate,
-      deliveryTimeSlot,
-      deliveryNote,
-      orderDate,
-      shipDate,
-      items,
-      addOnItems,
-      addOnAmount,
-      subtotal,
-      deposit,
-      shippingFee,
-      actualShippingFee,
-      incidentalAmount,
-      codAmount,
-      paidAmount,
-      paymentStatus,
-      paymentNote,
-      customerName,
-      customerPhone,
-      monthEndChecked,
-      createCashEntry,
-    } = req.body
+const BULK_UPDATE_MAX = 200
 
-    const previousPaid = existing.paidAmount || 0
-    const wasCancelled = existing.status === 'cancelled' || existing.shippingStatus === 'cancelled'
-    // COD tự tính trước khi sửa: nếu COD đang lưu khác giá trị này thì là COD nhập tay → giữ.
-    const previousAutoCod = calcOrderTotals({
-      productsTotal: existing.productsTotal || calcSubtotal(previousItems),
-      addOnAmount: existing.addOnAmount,
-      deposit: existing.deposit,
-      shippingFee: existing.shippingFee,
-      actualShippingFee: existing.actualShippingFee,
-      incidentalAmount: existing.incidentalAmount,
-    }).codAmount
-    const codWasManual = (Number(existing.codAmount) || 0) !== previousAutoCod
+/** Cập nhật hàng loạt: mỗi đơn đi qua đúng logic PATCH /:id (kho, cờ xác nhận, nhật ký). */
+router.post('/bulk-update', requireAuth, async (req, res, next) => {
+  try {
+    const ids = normalizeIdList(req.body?.ids)
+    if (!ids.length) return res.status(400).json({ success: false, message: 'Chưa chọn đơn để cập nhật.' })
+    if (ids.length > BULK_UPDATE_MAX) {
+      return res.status(400).json({ success: false, message: `Tối đa ${BULK_UPDATE_MAX} đơn mỗi lần.` })
+    }
+    const rawSet = req.body?.set && typeof req.body.set === 'object' ? req.body.set : {}
+    const set = {}
+    for (const key of ['status', 'shippingStatus', 'paymentStatus', 'monthEndChecked']) {
+      if (rawSet[key] !== undefined && rawSet[key] !== null && rawSet[key] !== '') set[key] = rawSet[key]
+    }
+    if (!Object.keys(set).length) {
+      return res.status(400).json({ success: false, message: 'Chưa chọn thông tin cần cập nhật.' })
+    }
+    const body = {
+      ...set,
+      confirmNegativeStock: req.body?.confirmNegativeStock === true,
+      confirmColorFallback: req.body?.confirmColorFallback === true,
+    }
+    const by = req.user?.username || ''
 
-    if (status) {
-      const allowed = ['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
-      if (!allowed.includes(status)) {
-        return res.status(400).json({ success: false, message: 'Trạng thái không hợp lệ.' })
-      }
-      existing.status = status
-    }
-
-    if (shippingProvider !== undefined) existing.shippingProvider = shippingProvider.trim()
-    if (shippingTrackingCode !== undefined) {
-      const trackingCodeValue = String(shippingTrackingCode ?? '').trim()
-      if (trackingCodeValue) {
-        const trackingDuplicates = await findTrackingDuplicates(trackingCodeValue, {
-          excludeId: existing.id,
-        })
-        if (trackingDuplicates.length) {
-          return res.status(409).json({
-            success: false,
-            code: 'DUPLICATE_TRACKING_CODE',
-            message: `Mã vận đơn “${trackingCodeValue}” đã tồn tại trên đơn khác. Vui lòng nhập mã khác.`,
-            duplicates: trackingDuplicates.map((order) => ({
-              id: order.id,
-              invoiceCode: order.invoiceCode || '',
-              customerName: order.customerName || '',
-              shippingTrackingCode: order.shippingTrackingCode || '',
-            })),
-          })
-        }
-      }
-      existing.shippingTrackingCode = trackingCodeValue
-    }
-
-    if (shippingStatus) {
-      const allowedShipping = ['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
-      if (!allowedShipping.includes(shippingStatus)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Trạng thái vận chuyển không hợp lệ.',
-        })
-      }
-      existing.shippingStatus = shippingStatus
-    }
-    if (status === 'cancelled' || shippingStatus === 'cancelled') {
-      existing.status = 'cancelled'
-      existing.shippingStatus = 'cancelled'
-    } else if (status && existing.shippingStatus === 'cancelled') {
-      existing.shippingStatus = 'pending'
-    } else if (shippingStatus && existing.status === 'cancelled') {
-      existing.status = 'pending'
-    }
-
-    if (note !== undefined) existing.note = note.trim()
-    if (customerName !== undefined) existing.customerName = customerName.trim()
-    if (customerPhone !== undefined) existing.customerPhone = customerPhone.trim()
-    if (deliveryRecipientName !== undefined) {
-      existing.deliveryRecipientName = deliveryRecipientName.trim()
-    }
-    if (deliveryPhone !== undefined) existing.deliveryPhone = deliveryPhone.trim()
-    if (deliveryAddress !== undefined) existing.deliveryAddress = deliveryAddress.trim()
-    if (deliveryDate !== undefined) existing.deliveryDate = deliveryDate.trim()
-    if (deliveryTimeSlot !== undefined) existing.deliveryTimeSlot = deliveryTimeSlot.trim()
-    if (deliveryNote !== undefined) existing.deliveryNote = deliveryNote.trim()
-    if (orderDate !== undefined) existing.orderDate = parseShipDate(orderDate) || existing.orderDate
-    if (shipDate !== undefined) existing.shipDate = parseShipDate(shipDate)
-    if (paymentNote !== undefined) existing.paymentNote = paymentNote.trim()
-    if (monthEndChecked !== undefined) {
-      existing.monthEndChecked = monthEndChecked === true || monthEndChecked === 'true'
-    }
-
-    if (items !== undefined) {
-      existing.items = await normalizeItemsWithCatalog(items)
-    }
-
-    let normalizedAddOns
-    if (addOnItems !== undefined) {
+    const results = []
+    for (const id of ids) {
       try {
-        normalizedAddOns = normalizeAddOnItems(addOnItems)
+        const { status, payload } = await patchOrder(id, body, by)
+        results.push(
+          payload.success
+            ? { id, ok: true, status, data: payload.data }
+            : {
+                id,
+                ok: false,
+                status,
+                code: payload.code,
+                message: payload.message,
+                shortages: payload.shortages,
+                mismatches: payload.mismatches,
+              },
+        )
       } catch (error) {
-        return res.status(400).json({ success: false, message: error.message })
-      }
-      const duplicate = await findCatalogAccessoryConflict(normalizedAddOns)
-      if (duplicate) return res.status(409).json({ success: false, message: `Phụ kiện “${duplicate.name}” đã có trong danh mục. Hãy chọn phụ kiện có sẵn.` })
-      existing.addOnItems = normalizedAddOns
-    } else if (addOnAmount !== undefined) {
-      existing.addOnItems = []
-    }
-
-    const shouldRecalcMoney =
-      items !== undefined ||
-      addOnItems !== undefined ||
-      addOnAmount !== undefined ||
-      deposit !== undefined ||
-      shippingFee !== undefined ||
-      actualShippingFee !== undefined ||
-      incidentalAmount !== undefined ||
-      codAmount !== undefined ||
-      subtotal !== undefined
-
-    if (shouldRecalcMoney) {
-      const productsTotal =
-        items !== undefined ? calcSubtotal(existing.items) : existing.productsTotal || calcSubtotal(existing.items || [])
-      const money = calcOrderTotals({
-        productsTotal,
-        addOnAmount: normalizedAddOns !== undefined
-          ? sumAddOnItems(normalizedAddOns)
-          : addOnAmount !== undefined ? addOnAmount : existing.addOnAmount,
-        deposit: deposit !== undefined ? deposit : existing.deposit,
-        shippingFee: shippingFee !== undefined ? shippingFee : existing.shippingFee,
-        actualShippingFee:
-          actualShippingFee !== undefined ? actualShippingFee : existing.actualShippingFee,
-        incidentalAmount:
-          incidentalAmount !== undefined ? incidentalAmount : existing.incidentalAmount,
-        codAmount: codAmount !== undefined ? codAmount : undefined,
-      })
-      existing.productsTotal = money.productsTotal
-      existing.addOnAmount = money.addOnAmount
-      existing.subtotal =
-        subtotal !== undefined && items === undefined
-          ? Math.max(0, Number(subtotal) || 0)
-          : money.subtotal
-      existing.deposit = money.deposit
-      existing.shippingFee = money.shippingFee
-      existing.actualShippingFee = money.actualShippingFee
-      existing.incidentalAmount = money.incidentalAmount
-      if (codAmount !== undefined || !codWasManual) existing.codAmount = money.codAmount
-    }
-
-    if (paidAmount !== undefined) existing.paidAmount = Math.max(0, Number(paidAmount) || 0)
-
-    if (paymentStatus !== undefined) {
-      if (!PAYMENT_STATUSES.includes(paymentStatus)) {
-        return res.status(400).json({ success: false, message: 'Trạng thái thanh toán không hợp lệ.' })
-      }
-      existing.paymentStatus = paymentStatus
-    } else if (shouldRecalcMoney || paidAmount !== undefined) {
-      existing.paymentStatus = inferPaymentStatus({
-        deposit: existing.deposit,
-        paidAmount: existing.paidAmount,
-        subtotal: existing.subtotal,
-      })
-    }
-
-    if (!existing.invoiceCode) {
-      existing.invoiceCode = fallbackInvoiceCode(existing.id)
-    }
-    if (!existing.deliveryRecipientName) {
-      existing.deliveryRecipientName = existing.customerName || 'Khách'
-    }
-    if (!existing.orderDate) {
-      existing.orderDate = existing.createdAt || new Date()
-    }
-    if (!existing.shipDate) {
-      existing.shipDate = parseFlexibleDate(existing.deliveryTimeSlot) ||
-        parseFlexibleDate(suggestOrderShipDate(existing.orderDate, parseFlexibleDate(existing.deliveryDate)))
-    }
-    if (!['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled'].includes(existing.status)) {
-      existing.status = 'pending'
-    }
-    if (!['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled'].includes(existing.shippingStatus)) {
-      existing.shippingStatus = 'pending'
-    }
-    if (!PAYMENT_STATUSES.includes(existing.paymentStatus)) {
-      existing.paymentStatus = inferPaymentStatus({
-        deposit: existing.deposit,
-        paidAmount: existing.paidAmount,
-        subtotal: existing.subtotal,
-      })
-    }
-
-    const stockArgs = {
-      previousShippingStatus,
-      nextShippingStatus: existing.shippingStatus || 'pending',
-      previousItems,
-      nextItems: existing.items || [],
-    }
-    try {
-      await syncOrderStockChange({
-        ...stockArgs,
-        confirmNegativeStock: req.body.confirmNegativeStock === true,
-        confirmColorFallback: req.body.confirmColorFallback === true,
-      })
-    } catch (stockError) {
-      if (['NEGATIVE_STOCK_CONFIRMATION_REQUIRED', 'COLOR_NOT_MATCHED'].includes(stockError.code)) {
-        return res.status(409).json({
-          success: false,
-          code: stockError.code,
-          message: stockError.message,
-          shortages: stockError.shortages || [],
-          mismatches: stockError.mismatches || [],
-        })
-      }
-      throw stockError
-    }
-
-    try {
-      await existing.save()
-    } catch (saveError) {
-      // Kho đã đổi mà đơn chưa lưu được → đảo kho về như cũ.
-      await syncOrderStockChange({
-        previousShippingStatus: stockArgs.nextShippingStatus,
-        nextShippingStatus: previousShippingStatus,
-        previousItems: stockArgs.nextItems,
-        nextItems: previousItems,
-        confirmNegativeStock: true,
-        confirmColorFallback: true,
-      }).catch(() => null)
-      throw saveError
-    }
-
-    const isCancelled = existing.status === 'cancelled' || existing.shippingStatus === 'cancelled'
-    if (isCancelled !== wasCancelled) await setOrderCashVoided([existing.id], isCancelled)
-
-    if (createCashEntry !== false && createCashEntry !== 'false') {
-      if (existing.paidAmount > previousPaid) {
-        await maybeCreateIncomeEntry({
-          order: existing,
-          amount: existing.paidAmount,
-          content: `Thu bổ sung đơn ${existing.invoiceCode}`,
-          existingDeposit: previousPaid,
-        })
-      } else if (existing.paidAmount < previousPaid) {
-        await CashEntry.create({
-          id: randomUUID(),
-          type: 'expense',
-          date: new Date(),
-          amount: previousPaid - existing.paidAmount,
-          content: `Hoàn tiền đơn ${existing.invoiceCode}`,
-          note: existing.invoiceCode,
-          counterparty: existing.customerName,
-          isDebt: false,
-          orderId: existing.id,
-          orderVoided: isCancelled,
-          createdAt: new Date(),
-        })
+        results.push({ id, ok: false, status: 500, message: error.message || 'Không cập nhật được đơn.' })
       }
     }
-
-    queueOrderCalendarSync(existing, { previousDateKey })
-
-    res.json({ success: true, data: existing.toJSON() })
+    const okCount = results.filter((item) => item.ok).length
+    res.json({
+      success: true,
+      message: `Đã cập nhật ${okCount}/${ids.length} đơn.`,
+      data: { okCount, failCount: ids.length - okCount, results },
+    })
   } catch (error) {
     next(error)
   }
@@ -1491,6 +1591,16 @@ router.post('/:id/payments', requireAuth, async (req, res, next) => {
       subtotal: updated.subtotal,
     })
     await updated.save()
+    await recordOrderEvents(
+      order.id,
+      [{
+        type: 'payment',
+        from: order.paidAmount || 0,
+        to: updated.paidAmount,
+        note: `${kind === 'refund' ? 'Hoàn tiền' : 'Thu tiền'} ${amount.toLocaleString('vi-VN')}đ${req.body?.method ? ` · ${String(req.body.method).trim()}` : ''}`,
+      }],
+      req.user?.username || '',
+    )
     res.status(201).json({ success: true, data: updated.toJSON() })
   } catch (error) {
     next(error)
@@ -1513,9 +1623,10 @@ router.post('/bulk-delete', requireAuth, async (req, res, next) => {
 
     const toDelete = await CustomerRequest.find({ id: { $in: ids }, ...ACTIVE_ORDER_FILTER }).lean()
     const activeIds = toDelete.map((order) => order.id)
+    const by = req.user?.username || ''
     for (const order of toDelete) {
       if (orderHoldsStock(order.shippingStatus)) {
-        await restoreOrderStock(order.items || [])
+        await restoreOrderStock(order.items || [], { orderId: order.id, by })
       }
     }
     const deletedAt = new Date()
@@ -1532,6 +1643,7 @@ router.post('/bulk-delete', requireAuth, async (req, res, next) => {
         { $set: { deletedAt, read: true } },
       ).catch(() => null)
       await setOrderCashVoided(activeIds, true)
+      await recordOrderEventForMany(activeIds, { type: 'deleted', note: 'Chuyển vào thùng rác' }, by)
     }
 
     res.json({
@@ -1555,8 +1667,9 @@ router.delete('/:id', requireAuth, async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' })
     }
 
+    const by = req.user?.username || ''
     if (orderHoldsStock(existing.shippingStatus)) {
-      await restoreOrderStock(existing.items || [])
+      await restoreOrderStock(existing.toObject().items || [], { orderId: existing.id, by })
     }
 
     queueOrderCalendarRemove(existing)
@@ -1565,6 +1678,7 @@ router.delete('/:id', requireAuth, async (req, res, next) => {
       { $set: { deletedAt, read: true } },
     ).catch(() => null)
     await setOrderCashVoided([existing.id], true)
+    await recordOrderEvents(existing.id, [{ type: 'deleted', note: 'Chuyển vào thùng rác' }], by)
 
     res.json({
       success: true,

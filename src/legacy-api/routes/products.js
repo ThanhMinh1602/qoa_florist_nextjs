@@ -6,6 +6,9 @@ import { Category } from '../models/Category.js'
 import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../models/CustomerRequest.js'
 import { findDuplicateName, nameKey, normalizeDisplayName } from '../../lib/name-key.js'
 import { buildInventoryOverview } from '../../lib/inventory-overview.js'
+import { isLowStock, lowStockShortBy } from '../../lib/alert-rules.js'
+import { StockMovement } from '../models/StockMovement.js'
+import { diffProductStock, recordStockMovements } from '../utils/orderStock.js'
 
 const router = Router()
 
@@ -268,6 +271,7 @@ function normalizeProductBody(body = {}) {
     sellPrice: sellPrice || listPrice,
     otherCost,
     soldCount: Math.max(0, Math.floor(Number(body.soldCount) || 0)),
+    minStock: Math.max(0, Math.trunc(Number(body.minStock) || 0)),
     stock,
     active: body.active !== false && body.active !== 'false',
   }
@@ -320,6 +324,7 @@ function serializeProduct(product, categoryMap = new Map()) {
     materials: product.materials || '',
     description: product.description || '',
     stock,
+    minStock: Number(product.minStock) || 0,
     categoryIds,
     categories,
     mainImage: images.find((image) => image.isMain)?.url || images[0]?.url || '',
@@ -360,6 +365,56 @@ router.get('/inventory-overview', async (req, res, next) => {
 
     const data = buildInventoryOverview(serializedProducts, orders)
     res.json({ success: true, data })
+  } catch (error) {
+    next(error)
+  }
+})
+
+/** SP sắp hết / âm kho (stock ≤ minStock hoặc < 0), ít còn nhất trước. */
+router.get('/low-stock', async (req, res, next) => {
+  try {
+    const products = await Product.find({ ...NOT_DELETED, active: true }).lean()
+    const low = products
+      .map((product) => serializeProduct(product))
+      .filter((product) => isLowStock(product))
+      .sort((a, b) => lowStockShortBy(b) - lowStockShortBy(a))
+    const categoryMap = await loadCategoryMap(low.flatMap((item) => item.categoryIds || []))
+    res.json({ success: true, data: low.map((product) => ({ ...product, ...attachCategories(product, categoryMap) })) })
+  } catch (error) {
+    next(error)
+  }
+})
+
+/** Sửa hàng loạt: bật/tắt bán, thêm vào danh mục, đặt giá bán. */
+router.post('/bulk-update', async (req, res, next) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))]
+    if (!ids.length) return res.status(400).json({ success: false, message: 'Chưa chọn sản phẩm.' })
+    const input = req.body?.set && typeof req.body.set === 'object' ? req.body.set : {}
+    const $set = {}
+    const update = {}
+    if (input.active !== undefined) $set.active = input.active === true || input.active === 'true'
+    if (input.sellPrice !== undefined && input.sellPrice !== '') {
+      const price = Number(input.sellPrice)
+      if (!Number.isFinite(price) || price < 0) return res.status(400).json({ success: false, message: 'Giá bán không hợp lệ.' })
+      $set.sellPrice = price
+    }
+    if (input.categoryId) {
+      const categoryId = String(input.categoryId).trim()
+      if (!(await Category.exists({ id: categoryId }))) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy danh mục.' })
+      }
+      update.$addToSet = { categoryIds: categoryId }
+    }
+    if (Object.keys($set).length) update.$set = $set
+    if (!Object.keys(update).length) return res.status(400).json({ success: false, message: 'Chưa chọn thông tin cần cập nhật.' })
+
+    const result = await Product.updateMany({ id: { $in: ids }, ...NOT_DELETED }, update)
+    res.json({
+      success: true,
+      message: `Đã cập nhật ${result.modifiedCount || 0} sản phẩm.`,
+      data: { matchedCount: result.matchedCount || 0, modifiedCount: result.modifiedCount || 0 },
+    })
   } catch (error) {
     next(error)
   }
@@ -424,6 +479,25 @@ router.get('/', async (req, res, next) => {
         hasMore: page * limit < total,
         totalPages,
       },
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.get('/:id/stock-movements', async (req, res, next) => {
+  try {
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100))
+    const page = Math.max(1, Number(req.query.page) || 1)
+    const filter = { productId: req.params.id }
+    const [total, rows] = await Promise.all([
+      StockMovement.countDocuments(filter),
+      StockMovement.find(filter).sort({ at: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+    ])
+    res.json({
+      success: true,
+      data: rows.map((row) => row.toJSON()),
+      pagination: { page, limit, total, hasMore: page * limit < total, totalPages: Math.max(1, Math.ceil(total / limit)) },
     })
   } catch (error) {
     next(error)
@@ -525,9 +599,16 @@ router.patch('/:id', async (req, res, next) => {
       }
     }
 
+    const stockBefore = existing.toObject()
     Object.assign(existing, payload)
     await existing.save()
     const lean = existing.toObject()
+    if (req.body.updateStock === true) {
+      const at = new Date()
+      await recordStockMovements(
+        diffProductStock(stockBefore, lean).map((move) => ({ ...move, productId: existing.id, reason: 'adjust', by: req.user?.username || '', at })),
+      )
+    }
     const categoryMap = await loadCategoryMap(lean.categoryIds || [])
     res.json({ success: true, data: serializeProduct(lean, categoryMap) })
   } catch (error) {
@@ -550,6 +631,7 @@ router.post('/:id/restock', async (req, res, next) => {
     // Dùng $inc nguyên tử để không đè tồn kho khi đơn hàng cùng lúc trừ/hoàn.
     let update
     let options = {}
+    let restocked = [] // [{ colorId, colorName, qty }]
 
     if (resolvedColors.length) {
       const byId = new Map(
@@ -582,15 +664,33 @@ router.post('/:id/restock', async (req, res, next) => {
       }
       update = { $inc: inc }
       options = { arrayFilters }
+      restocked = [...byId].map(([id, qty]) => ({ colorId: id, colorName: resolvedColors.find((color) => String(color.id) === id)?.name || '', qty }))
     } else {
       if (fallbackQty <= 0) {
         return res.status(400).json({ success: false, message: 'Nhập số lượng nhập kho lớn hơn 0.' })
       }
       update = { $inc: { stock: fallbackQty } }
+      restocked = [{ colorId: '', colorName: '', qty: fallbackQty }]
     }
 
     const updated = await Product.findOneAndUpdate({ id: existing.id, ...NOT_DELETED }, update, { ...options, new: true })
     const lean = updated.toObject()
+    const at = new Date()
+    await recordStockMovements(
+      restocked.map((item) => {
+        const color = item.colorId ? (lean.colors || []).find((c) => String(c.id) === item.colorId) : null
+        return {
+          productId: existing.id,
+          colorId: item.colorId,
+          colorName: item.colorName,
+          delta: item.qty,
+          reason: 'restock',
+          by: req.user?.username || '',
+          at,
+          balanceAfter: color ? color.stock : lean.stock,
+        }
+      }),
+    )
     const categoryMap = await loadCategoryMap(lean.categoryIds || [])
     res.json({ success: true, data: serializeProduct(lean, categoryMap) })
   } catch (error) {

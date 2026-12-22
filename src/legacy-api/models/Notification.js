@@ -29,6 +29,13 @@ const notificationSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    /** Khóa chống trùng cho cảnh báo tự động: `${type}:${referenceId}:${YYYY-MM-DD}` */
+    dedupeKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+      default: undefined,
+    },
     read: {
       type: Boolean,
       default: false,

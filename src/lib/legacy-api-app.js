@@ -9,6 +9,8 @@ import adminAssistantRouter from '../legacy-api/routes/adminAssistant'
 import cardsRouter from '../legacy-api/routes/cards'
 import cashbookRouter from '../legacy-api/routes/cashbook'
 import customRequestsRouter from '../legacy-api/routes/customRequests'
+import customersRouter from '../legacy-api/routes/customers'
+import reportsRouter from '../legacy-api/routes/reports'
 import googleCalendarRouter from '../legacy-api/routes/googleCalendar'
 import notificationsRouter from '../legacy-api/routes/notifications'
 import productsRouter from '../legacy-api/routes/products'
@@ -29,6 +31,8 @@ app.use('/api/admin-assistant', adminAssistantRouter)
 app.use('/api/cards', cardsRouter)
 app.use('/api/cashbook', cashbookRouter)
 app.use('/api/custom-requests', customRequestsRouter)
+app.use('/api/customers', customersRouter)
+app.use('/api/reports', reportsRouter)
 app.use('/api/google-calendar', googleCalendarRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/products', productsRouter)

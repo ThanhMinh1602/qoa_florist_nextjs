@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { CashEntry } from '../models/CashEntry.js'
+import { CASH_CATEGORIES } from '../../lib/report-math.js'
 
 const router = Router()
 
@@ -12,6 +13,18 @@ function parseDate(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? null : date
 }
+
+const cleanCategory = (value) => String(value ?? '').trim().slice(0, 60)
+
+/** Danh mục gợi ý + các danh mục đã dùng. */
+router.get('/categories', async (_req, res, next) => {
+  try {
+    const used = (await CashEntry.distinct('category')).map(cleanCategory).filter(Boolean)
+    res.json({ success: true, data: [...new Set([...CASH_CATEGORIES, ...used])] })
+  } catch (error) {
+    next(error)
+  }
+})
 
 router.get('/', async (req, res, next) => {
   try {
@@ -75,6 +88,7 @@ router.post('/', async (req, res, next) => {
       content,
       note,
       counterparty,
+      category,
       isDebt,
       orderId,
     } = req.body
@@ -99,6 +113,7 @@ router.post('/', async (req, res, next) => {
       content: trimmedContent,
       note: note?.trim() ?? '',
       counterparty: counterparty?.trim() ?? '',
+      category: cleanCategory(category),
       isDebt: Boolean(isDebt),
       orderId: orderId?.trim() ?? '',
       createdAt: new Date(),
@@ -117,7 +132,7 @@ router.patch('/:id', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy bút toán.' })
     }
 
-    const { type, date, amount, content, note, counterparty, isDebt, orderId } = req.body
+    const { type, date, amount, content, note, counterparty, category, isDebt, orderId } = req.body
 
     if (type !== undefined) {
       if (type !== 'income' && type !== 'expense') {
@@ -136,6 +151,7 @@ router.patch('/:id', async (req, res, next) => {
     if (content !== undefined) entry.content = content.trim()
     if (note !== undefined) entry.note = note.trim()
     if (counterparty !== undefined) entry.counterparty = counterparty.trim()
+    if (category !== undefined) entry.category = cleanCategory(category)
     if (isDebt !== undefined) entry.isDebt = Boolean(isDebt)
     if (orderId !== undefined) entry.orderId = orderId.trim()
 

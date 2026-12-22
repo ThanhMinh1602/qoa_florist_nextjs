@@ -66,6 +66,13 @@ function NotificationBell({ mobile = false, compact = false }) {
     }
 
     setIsOpen(false)
+    // Cảnh báo kho trỏ tới sản phẩm/kho, không phải đơn.
+    if (notification.type === 'low_stock') {
+      navigate(notification.referenceId && notification.referenceId !== 'summary'
+        ? `/admin/products/${notification.referenceId}`
+        : '/admin/products/inventory')
+      return
+    }
     navigate(`/admin/manage?highlight=${notification.referenceId}`)
   }
 

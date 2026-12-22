@@ -45,3 +45,11 @@ export function bulkDeleteCategoriesApi(ids) {
     body: JSON.stringify({ ids }),
   })
 }
+
+/** ids theo thứ tự mới → sortOrder. */
+export function reorderCategoriesApi(ids) {
+  return apiRequest('/categories/reorder', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  })
+}

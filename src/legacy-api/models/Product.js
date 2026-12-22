@@ -95,6 +95,12 @@ const productSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    /** Ngưỡng báo sắp hết hàng (0 = không đặt) */
+    minStock: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     active: {
       type: Boolean,
       default: true,

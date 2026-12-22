@@ -39,6 +39,13 @@ const cashEntrySchema = new mongoose.Schema(
       default: '',
       trim: true,
     },
+    /** Danh mục thu/chi (free text, gợi ý: CASH_CATEGORIES) */
+    category: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 60,
+    },
     isDebt: {
       type: Boolean,
       default: false,

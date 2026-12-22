@@ -1,4 +1,5 @@
 import { Product } from '../models/Product.js'
+import { StockMovement } from '../models/StockMovement.js'
 
 /**
  * Kho chỉ bị trừ khi đơn đã «chốt» giao từ Đã lên đơn trở đi.
@@ -141,29 +142,74 @@ export async function getStockShortages(items, creditItems = []) {
   return shortages
 }
 
-/** direction: -1 trừ kho, +1 hoàn kho */
-export async function adjustOrderStock(items, direction = -1) {
-  const sign = direction >= 0 ? 1 : -1
-  const quantities = quantitiesByProductColor(items)
-  if (!quantities.size) return
+/** Chênh lệch tồn giữa 2 bản SP (sửa tay trong form) → danh sách biến động theo màu / tổng. */
+export function diffProductStock(before = {}, after = {}) {
+  const beforeColors = Array.isArray(before.colors) ? before.colors : []
+  const afterColors = Array.isArray(after.colors) ? after.colors : []
+  if (beforeColors.length && afterColors.length) {
+    const old = new Map(beforeColors.map((color) => [color.id, colorStock(color)]))
+    return afterColors
+      .map((color) => ({
+        colorId: color.id,
+        colorName: color.name || '',
+        delta: colorStock(color) - (old.get(color.id) || 0),
+        balanceAfter: colorStock(color),
+      }))
+      .filter((move) => move.delta !== 0)
+  }
+  const delta = (Number(after.stock) || 0) - (Number(before.stock) || 0)
+  return delta ? [{ colorId: '', colorName: '', delta, balanceAfter: Number(after.stock) || 0 }] : []
+}
 
-  const productIds = [...new Set([...quantities.keys()].map((key) => key.split('||')[0]))]
+/** Ghi lịch sử biến động kho — best-effort, không bao giờ ném. */
+export async function recordStockMovements(rows) {
+  if (!rows?.length) return
+  try {
+    await StockMovement.insertMany(rows, { ordered: false })
+  } catch (error) {
+    console.warn('stock movement write failed', error?.message)
+  }
+}
+
+/** Map mapKey -> độ lệch có dấu (sign × SL). */
+export function deltasFromItems(items, sign) {
+  const deltas = new Map()
+  for (const [mapKey, quantity] of quantitiesByProductColor(items)) deltas.set(mapKey, sign * quantity)
+  return deltas
+}
+
+/** Cộng gộp các map độ lệch, bỏ dòng bằng 0 (đổi SL đơn đang giữ kho chỉ ra phần chênh). */
+export function mergeDeltas(...maps) {
+  const total = new Map()
+  for (const map of maps) for (const [key, delta] of map) total.set(key, (total.get(key) || 0) + delta)
+  for (const [key, delta] of total) if (delta === 0) total.delete(key)
+  return total
+}
+
+/**
+ * Áp độ lệch tồn kho + ghi StockMovement.
+ * ctx: { orderId, by, reason } — reason mặc định: 'order' (trừ) / 'order_cancel' (hoàn).
+ */
+export async function applyStockDeltas(deltas, ctx = {}) {
+  if (!deltas.size) return
+
+  const productIds = [...new Set([...deltas.keys()].map((key) => key.split('||')[0]))]
   const products = await Product.find({ id: { $in: productIds }, deletedAt: null })
     .select('id colors')
     .lean()
   const byId = new Map(products.map((product) => [product.id, product]))
 
   const ops = []
-  for (const [mapKey, quantity] of quantities) {
-    const delta = sign * quantity
+  const moves = []
+  for (const [mapKey, delta] of deltas) {
     const [productId, colorKey] = mapKey.split('||')
     const product = byId.get(productId)
     if (!product) continue
 
     const colors = Array.isArray(product.colors) ? product.colors : []
     if (colors.length) {
-      const colorIndex = resolveColorIndex(colors, colorKey)
-      const colorId = colors[colorIndex]?.id
+      const color = colors[resolveColorIndex(colors, colorKey)]
+      const colorId = color?.id
       if (colorId) {
         ops.push({
           updateOne: {
@@ -177,6 +223,7 @@ export async function adjustOrderStock(items, direction = -1) {
             arrayFilters: [{ 'color.id': colorId }],
           },
         })
+        moves.push({ productId, colorId, colorName: color.name || '', delta })
         continue
       }
     }
@@ -187,17 +234,47 @@ export async function adjustOrderStock(items, direction = -1) {
         update: { $inc: { stock: delta } },
       },
     })
+    moves.push({ productId, colorId: '', colorName: '', delta })
   }
 
-  if (ops.length) await Product.bulkWrite(ops)
+  if (!ops.length) return
+  await Product.bulkWrite(ops)
+
+  try {
+    const after = await Product.find({ id: { $in: productIds }, deletedAt: null }).select('id stock colors').lean()
+    const afterById = new Map(after.map((product) => [product.id, product]))
+    const at = new Date()
+    await recordStockMovements(
+      moves.map((move) => {
+        const product = afterById.get(move.productId)
+        const color = move.colorId ? (product?.colors || []).find((item) => item.id === move.colorId) : null
+        const balanceAfter = color ? colorStock(color) : Number.isFinite(Number(product?.stock)) ? product.stock : null
+        return {
+          ...move,
+          reason: ctx.reason || (move.delta < 0 ? 'order' : 'order_cancel'),
+          orderId: ctx.orderId || '',
+          by: ctx.by || '',
+          at,
+          balanceAfter,
+        }
+      }),
+    )
+  } catch (error) {
+    console.warn('stock movement build failed', error?.message)
+  }
 }
 
-export async function deductOrderStock(items) {
-  return adjustOrderStock(items, -1)
+/** direction: -1 trừ kho, +1 hoàn kho */
+export async function adjustOrderStock(items, direction = -1, ctx = {}) {
+  return applyStockDeltas(deltasFromItems(items, direction >= 0 ? 1 : -1), ctx)
 }
 
-export async function restoreOrderStock(items) {
-  return adjustOrderStock(items, 1)
+export async function deductOrderStock(items, ctx = {}) {
+  return adjustOrderStock(items, -1, ctx)
+}
+
+export async function restoreOrderStock(items, ctx = {}) {
+  return adjustOrderStock(items, 1, ctx)
 }
 
 /**
@@ -211,6 +288,8 @@ export async function syncOrderStockChange({
   nextItems = [],
   confirmNegativeStock = false,
   confirmColorFallback = false,
+  orderId = '',
+  by = '',
 }) {
   const wasHeld = orderHoldsStock(previousShippingStatus)
   const willHold = orderHoldsStock(nextShippingStatus)
@@ -241,8 +320,14 @@ export async function syncOrderStockChange({
     }
   }
 
-  if (wasHeld) await restoreOrderStock(previousItems)
-  if (willHold) await deductOrderStock(nextItems)
+  // Gộp hoàn + trừ thành một lần áp độ lệch: lịch sử chỉ thấy phần chênh thật.
+  await applyStockDeltas(
+    mergeDeltas(
+      wasHeld ? deltasFromItems(previousItems, 1) : new Map(),
+      willHold ? deltasFromItems(nextItems, -1) : new Map(),
+    ),
+    { orderId, by },
+  )
 
   return { applied: wasHeld || willHold, shortages }
 }
