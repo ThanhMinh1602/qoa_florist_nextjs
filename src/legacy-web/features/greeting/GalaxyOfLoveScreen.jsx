@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Html, OrbitControls, Stars } from '@react-three/drei'
+import { OrbitControls, Stars } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { AnimatePresence, motion } from 'framer-motion'
 import * as THREE from 'three'
@@ -1180,28 +1180,81 @@ function FloatingLoveText({ text, position, onSelect }) {
 
   return (
     <group ref={groupRef} position={position}>
-      <Html center transform distanceFactor={9} zIndexRange={[80, 0]} sprite>
-        <button
-          type="button"
-          className="galaxy-love-text"
-          onClick={(event) => {
-            event.stopPropagation()
-            onSelect?.(text)
-          }}
-        >
-          {text === 'Me Encantas' ? (
-            <>
-              <span className="galaxy-love-text__heart" aria-hidden>
-                ♥
-              </span>
-              {text}
-            </>
-          ) : (
-            text
-          )}
-        </button>
-      </Html>
+      <LoveTextSprite text={text} onSelect={onSelect} />
     </group>
+  )
+}
+
+// Chữ bay vẽ bằng sprite + canvas thay cho drei <Html>: gỡ cảnh (đổi chủ đề trong preview) với <Html>
+// gây lỗi removeChild trên React 19. Kích thước khớp bản cũ (24px, distanceFactor 9 → 9/400 đơn vị/px).
+const LOVE_TEXT_PX = 4 // vẽ canvas gấp 4 lần cho nét
+const LOVE_TEXT_WORLD_PER_PX = 9 / 400
+function LoveTextSprite({ text, onSelect }) {
+  const spriteRef = useRef(null)
+  const [hovered, setHovered] = useState(false)
+  const fontSpec = '700 24px "Dancing Script"'
+  const [fontReady, setFontReady] = useState(() => Boolean(document.fonts?.check?.(fontSpec)))
+  useEffect(() => {
+    if (fontReady || !document.fonts?.load) return undefined
+    let alive = true
+    document.fonts.load(fontSpec).then(() => alive && setFontReady(true)).catch(() => {})
+    return () => { alive = false }
+  }, [fontReady])
+  const { texture, width, height } = useMemo(() => {
+    const withHeart = text === 'Me Encantas'
+    const fontPx = 24 * LOVE_TEXT_PX
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    const font = `700 ${fontPx}px "Dancing Script", "Segoe Script", cursive`
+    ctx.font = font
+    const pad = 28 * LOVE_TEXT_PX / 4
+    canvas.width = Math.ceil(ctx.measureText(text).width + pad * 2 + 40)
+    canvas.height = Math.ceil(fontPx * 1.15 + (withHeart ? fontPx * 0.55 : 0) + pad * 2)
+    ctx.font = font
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    const cx = canvas.width / 2
+    if (withHeart) {
+      ctx.font = `${Math.round(fontPx * 0.45)}px sans-serif`
+      ctx.fillStyle = '#ff7eb9'
+      ctx.shadowColor = 'rgba(255, 80, 160, 0.9)'
+      ctx.shadowBlur = 10 * LOVE_TEXT_PX / 2
+      ctx.fillText('♥', cx, pad + fontPx * 0.42)
+      ctx.font = font
+    }
+    const baseline = canvas.height - pad - fontPx * 0.22
+    ctx.fillStyle = '#ffffff'
+    ctx.shadowColor = 'rgba(255, 120, 180, 0.75)'
+    ctx.shadowBlur = 24 * LOVE_TEXT_PX / 2
+    ctx.fillText(text, cx, baseline)
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.95)'
+    ctx.shadowBlur = 10 * LOVE_TEXT_PX / 2
+    ctx.fillText(text, cx, baseline)
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    const k = LOVE_TEXT_WORLD_PER_PX / LOVE_TEXT_PX
+    return { texture: tex, width: canvas.width * k, height: canvas.height * k }
+  }, [text, fontReady])
+  useEffect(() => () => texture.dispose(), [texture])
+  useEffect(() => {
+    if (!hovered) return undefined
+    document.body.style.cursor = 'pointer'
+    return () => { document.body.style.cursor = '' }
+  }, [hovered])
+  const s = hovered ? 1.1 : 1
+  return (
+    <sprite
+      ref={spriteRef}
+      scale={[width * s, height * s, 1]}
+      onClick={(event) => {
+        event.stopPropagation()
+        onSelect?.(text)
+      }}
+      onPointerOver={(event) => { event.stopPropagation(); setHovered(true) }}
+      onPointerOut={() => setHovered(false)}
+    >
+      <spriteMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+    </sprite>
   )
 }
 

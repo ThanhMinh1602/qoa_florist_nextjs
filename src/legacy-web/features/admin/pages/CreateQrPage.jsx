@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AdminPageHeader from '../components/AdminPageHeader'
-import { Button, Card, CardHeader, Select } from '../../../components/ui'
+import { Button, Card, CardHeader } from '../../../components/ui'
 import MobileFrame from '../../../components/common/MobileFrame'
 import TopicGreetingScreen from '../../greeting/TopicGreetingScreen'
+import TopicPicker from '../../greeting/TopicPicker'
 import { CollapsiblePreview } from '../../../components/mobile/CollapsiblePreview'
 import { TOPICS } from '../../../constants/topics'
 import { getEmptyFormValues, getTopicQrForm, normalizePhraseList } from '../../../constants/topicQrForms'
@@ -71,12 +72,11 @@ function CreateQrPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader title="1. Chọn chủ đề" subtitle={selectedTopic?.description} />
-            <Select
-              aria-label="Chủ đề thiệp"
+            <TopicPicker
+              className="mt-4"
+              topics={availableTopics}
               value={topicId}
-              onChange={(event) => handleTopicSelect(event.target.value)}
-              options={availableTopics.map((topic) => ({ value: topic.id, label: topic.name }))}
-              inputClassName="!h-11"
+              onChange={handleTopicSelect}
             />
           </Card>
 

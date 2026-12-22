@@ -1,0 +1,441 @@
+/* Khung chung thiệp 3D — xem GreetingStage.jsx. --accent do topic truyền vào. */
+
+.gstage {
+  --paper: color-mix(in oklab, var(--accent) 12%, #f6e7df);
+  --paper-shade: color-mix(in oklab, var(--accent) 22%, #ead2c7);
+  --ink-soft: color-mix(in oklab, var(--accent) 40%, #ffffff);
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #05040a;
+  color: #fff;
+  font-family: var(--font-display, system-ui, sans-serif);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gstage--preview {
+  width: 100%;
+  height: 100%;
+}
+
+.gstage__scene {
+  position: absolute;
+  inset: 0;
+}
+
+.gstage__loading {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 45% at 50% 42%, color-mix(in oklab, var(--accent) 28%, transparent), transparent 70%);
+  animation: gstage-breathe 2.4s ease-in-out infinite;
+}
+
+/* ---------- Phong bì mở thiệp ---------- */
+
+.gstage-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background:
+    radial-gradient(70% 50% at 50% 45%, color-mix(in oklab, var(--accent) 18%, transparent), transparent 75%),
+    rgba(7, 4, 12, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.gstage-intro__tap {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4rem;
+  padding: env(safe-area-inset-top) 1.5rem env(safe-area-inset-bottom);
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.gstage-intro__tap:focus-visible {
+  outline: none;
+}
+
+.gstage-intro__tap:focus-visible .gstage-envelope {
+  outline: 2px solid var(--ink-soft);
+  outline-offset: 8px;
+}
+
+.gstage-intro__to {
+  max-width: 18ch;
+  font-family: 'Dancing Script', 'Segoe Script', cursive;
+  font-size: clamp(2rem, 8vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: 0 0 24px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+
+.gstage-intro__hint {
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.gstage-envelope {
+  position: relative;
+  width: min(68vw, 280px);
+  aspect-ratio: 1.5;
+  border-radius: 6px;
+  background: var(--paper-shade);
+  box-shadow:
+    0 28px 60px rgba(0, 0, 0, 0.5),
+    0 2px 0 rgba(255, 255, 255, 0.35) inset;
+  perspective: 900px;
+}
+
+.gstage-envelope__letter {
+  position: absolute;
+  inset: 7% 7% 10%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 0 8%;
+  border-radius: 4px;
+  background: #fffaf6;
+  color: color-mix(in oklab, var(--accent) 75%, #2a0d14);
+  font-family: 'Dancing Script', 'Segoe Script', cursive;
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+}
+
+.gstage-envelope__letter span {
+  /* chỉ thấy khi lá thư trượt lên khỏi túi */
+  transform: translateY(-28%);
+}
+
+.gstage-envelope__pocket {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 6px;
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.28), transparent 40%),
+    var(--paper);
+  clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%);
+}
+
+.gstage-envelope__flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 58%;
+  background: linear-gradient(180deg, var(--paper-shade), color-mix(in oklab, var(--paper-shade) 85%, #000));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: 50% 0;
+}
+
+/* Nắp lật xong thì lùi ra sau lá thư */
+.gstage-envelope__flap.is-open {
+  z-index: 0;
+  transition: z-index 0s 0.35s;
+}
+
+.gstage-envelope__seal {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  z-index: 4;
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: -1.75rem 0 0 -1.75rem;
+  place-items: center;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in oklab, var(--accent) 55%, #fff) 0%,
+    var(--accent) 45%,
+    color-mix(in oklab, var(--accent) 60%, #000) 100%
+  );
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--accent) 80%, #000) inset,
+    0 6px 14px rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.92);
+  font-family: 'Dancing Script', 'Segoe Script', cursive;
+  font-size: 1.6rem;
+  font-weight: 700;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- Thẻ lời chúc ---------- */
+
+.gstage-card {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  z-index: 15;
+  max-width: 27rem;
+  max-height: 46%;
+  margin: 0 auto;
+  padding: 0.75rem 1.1rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1.4rem;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.gstage-card.is-collapsed {
+  padding-bottom: 0.6rem;
+}
+
+.gstage-card__handle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  text-align: left;
+}
+
+.gstage-card__to {
+  font-family: 'Dancing Script', 'Segoe Script', cursive;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+
+.gstage-card__message {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.93);
+  white-space: pre-wrap;
+}
+
+.gstage-card__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: var(--ink-soft);
+  animation: gstage-blink 0.9s steps(1) infinite;
+}
+
+.gstage-card__lines {
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.gstage-card__line {
+  min-height: 2.6em;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.gstage-card__dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 0.4rem;
+}
+
+.gstage-card__dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  transition: background 0.3s, transform 0.3s;
+}
+
+.gstage-card__dots span.is-on {
+  background: var(--ink-soft);
+  transform: scale(1.3);
+}
+
+.gstage-card__sign {
+  margin: 0.5rem 0 0;
+  font-family: 'Dancing Script', 'Segoe Script', cursive;
+  font-size: 1.35rem;
+  font-weight: 600;
+  text-align: right;
+  color: var(--ink-soft);
+}
+
+.gstage-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.gstage-chip {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.gstage-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.gstage-chip:focus-visible,
+.gstage-mute:focus-visible,
+.gstage-card__handle:focus-visible {
+  outline: 2px solid var(--ink-soft);
+  outline-offset: 2px;
+}
+
+.gstage-card__note {
+  margin: 0.55rem 0 0;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.gstage--preview .gstage-card {
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  max-height: 50%;
+  padding: 0.6rem 0.85rem 0.75rem;
+}
+
+.gstage--preview .gstage-card__to {
+  font-size: 1.3rem;
+}
+
+.gstage--preview .gstage-card__message {
+  font-size: 0.8rem;
+}
+
+.gstage--preview .gstage-card__line {
+  font-size: 0.75rem;
+}
+
+.gstage-mute {
+  position: absolute;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  right: 0.75rem;
+  z-index: 25;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: rgba(10, 8, 18, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  cursor: pointer;
+}
+
+/* ---------- Nền 2D (không có WebGL / scene lỗi) ---------- */
+
+.gstage-fallback {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 60% at 50% 110%, color-mix(in oklab, var(--accent) 45%, transparent), transparent 70%),
+    linear-gradient(180deg, #0b0614, #1a0b18);
+}
+
+.gstage-fallback__glow {
+  position: absolute;
+  left: 15%;
+  top: 18%;
+  width: 55vmin;
+  height: 55vmin;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--accent) 40%, transparent);
+  filter: blur(60px);
+  animation: gstage-drift 14s ease-in-out infinite alternate;
+}
+
+.gstage-fallback__glow--b {
+  left: auto;
+  right: 5%;
+  top: 40%;
+  background: color-mix(in oklab, var(--accent) 25%, #ffb26b 30%);
+  animation-duration: 18s;
+}
+
+.gstage-fallback__name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 30%;
+  margin: 0;
+  padding: 0 1.5rem;
+  font-family: 'Dancing Script', 'Segoe Script', cursive;
+  font-size: clamp(2.4rem, 11vw, 4rem);
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 0 30px color-mix(in oklab, var(--accent) 80%, transparent);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 1.2s ease, transform 1.2s ease;
+}
+
+.gstage-fallback__name.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes gstage-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes gstage-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes gstage-drift {
+  to {
+    transform: translate(12%, -10%) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gstage *,
+  .gstage *::before,
+  .gstage *::after {
+    animation: none !important;
+    transition-duration: 0.2s !important;
+  }
+}

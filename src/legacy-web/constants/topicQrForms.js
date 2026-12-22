@@ -58,12 +58,82 @@ export function cardToFormValues(card) {
       phone: card.phone || '',
     }
   }
-  return {
+  const values = {
     label: card.label || '',
     senderName: card.senderName || '',
     recipientName: card.recipientName || '',
     phone: card.phone || '',
     message: card.message || '',
+  }
+  if (TOPIC_QR_FORMS[card.topicId]?.scene) {
+    values.messages = normalizePhraseList(card.messages, 10).join('\n')
+    values.keywords = phrasesToBracket(card.keywords)
+    values.music = card.music || ''
+  }
+  return values
+}
+
+/**
+ * Form chung cho thiệp 3D (GreetingStage). `extraFields` chèn trước ô nhạc.
+ * scene: true → CardsContext gửi kèm messages/keywords/music.
+ */
+function sceneForm({ title, hint, message, extraFields = [] }) {
+  return {
+    title,
+    hint,
+    scene: true,
+    defaults: {
+      label: '',
+      recipientName: '',
+      senderName: '',
+      phone: '',
+      message,
+      messages: '',
+      keywords: '[]',
+      music: '',
+    },
+    fields: [
+      {
+        name: 'label',
+        label: 'Tên gợi nhớ',
+        required: true,
+        placeholder: 'VD: Hoa hồng cho Mai — 20/10',
+        help: 'Chỉ shop thấy — dùng để tìm QR trong danh sách.',
+      },
+      { name: 'recipientName', label: 'Người nhận', required: true, placeholder: 'VD: Mai Anh' },
+      { name: 'senderName', label: 'Người gửi', required: false, placeholder: 'VD: Anh Minh' },
+      {
+        name: 'phone',
+        label: 'SĐT (tuỳ chọn)',
+        required: false,
+        type: 'tel',
+        placeholder: '0901 234 567',
+        help: 'Không hiện trên thiệp — chỉ để tra cứu.',
+      },
+      {
+        name: 'message',
+        label: 'Lời chúc chính',
+        required: true,
+        type: 'textarea',
+        placeholder: 'Lời chúc hiện từng chữ sau hiệu ứng...',
+      },
+      {
+        name: 'messages',
+        label: 'Lời nhắn thêm (tuỳ chọn)',
+        required: false,
+        type: 'textarea',
+        placeholder: 'Mỗi dòng một câu, tối đa 10 dòng',
+        help: 'Hiện lần lượt bên dưới lời chúc chính, mỗi câu ~3 giây.',
+      },
+      ...extraFields,
+      {
+        name: 'music',
+        label: 'Nhạc nền',
+        required: false,
+        type: 'music',
+        help: 'Nhạc phát khi người nhận chạm mở thiệp.',
+      },
+    ],
   }
 }
 
@@ -169,6 +239,53 @@ export const TOPIC_QR_FORMS = {
     ],
   },
 }
+
+TOPIC_QR_FORMS.rose_bloom = sceneForm({
+  title: 'Hoa hồng nở',
+  hint: 'Nụ hồng 3D nở dần, sương lấp lánh; tên người nhận kết từ hạt sáng rồi hiện lời chúc.',
+  message: 'Gửi em một đoá hồng — mong mỗi ngày của em đều nở rộ như thế này.',
+})
+TOPIC_QR_FORMS.petal_rain = sceneForm({
+  title: 'Mưa cánh hoa',
+  hint: 'Hàng nghìn cánh hoa bay; chạm mở thiệp → xoáy thành trái tim, rồi thành tên người nhận.',
+  message: 'Cảm ơn vì đã luôn ở đây. Chúc bạn một ngày dịu dàng như cánh hoa.',
+})
+TOPIC_QR_FORMS.starry_sky = sceneForm({
+  title: 'Bầu trời sao',
+  hint: 'Các vì sao nối thành chòm sao mang tên người nhận; keyword thành những ngôi sao có tên.',
+  message: 'Giữa hàng tỉ vì sao, mình vẫn tìm thấy bạn.',
+  extraFields: [
+    {
+      name: 'keywords',
+      label: 'Tên các ngôi sao (tuỳ chọn)',
+      required: false,
+      type: 'phraseList',
+      maxItems: 6,
+      placeholder: '[Kỷ niệm đầu][Đà Lạt 2024]',
+      help: 'Mỗi cụm trong một cặp [ ] thành một ngôi sao nhỏ có tên. Tối đa 6.',
+    },
+  ],
+})
+TOPIC_QR_FORMS.fireworks = sceneForm({
+  title: 'Pháo hoa',
+  hint: 'Pháo hoa bung nở trên trời đêm, rồi hiện lời chúc.',
+  message: 'Chúc mừng! Mong mọi điều rực rỡ nhất đến với bạn.',
+})
+TOPIC_QR_FORMS.lanterns = sceneForm({
+  title: 'Đèn lồng ước nguyện',
+  hint: 'Đèn lồng bay lên mang theo lời ước, rồi hiện lời chúc.',
+  message: 'Gửi lên trời một điều ước: mong bạn luôn bình an và hạnh phúc.',
+})
+TOPIC_QR_FORMS.giftbox = sceneForm({
+  title: 'Hộp quà bất ngờ',
+  hint: 'Hộp quà 3D mở nắp, bung điều bất ngờ, rồi hiện lời chúc.',
+  message: 'Một món quà nhỏ cho một người rất đặc biệt.',
+})
+TOPIC_QR_FORMS.cake = sceneForm({
+  title: 'Bánh kem thổi nến',
+  hint: 'Bánh kem 3D với nến lung linh, thổi nến rồi hiện lời chúc.',
+  message: 'Chúc mừng sinh nhật! Thổi nến và ước một điều thật lớn nhé.',
+})
 
 export function getTopicQrForm(topicId) {
   return TOPIC_QR_FORMS[topicId] || null

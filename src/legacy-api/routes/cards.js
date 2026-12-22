@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { requireAuth, getOptionalUser } from '../middleware/requireAuth.js'
 import { Card } from '../models/Card.js'
+import { validateTopicPayload } from '../utils/cardPayload.js'
 
 const router = Router()
 
@@ -77,70 +78,6 @@ function buildFilter(query) {
   return filter
 }
 
-function normalizePhraseList(value, max) {
-  if (Array.isArray(value)) {
-    return value.map((item) => String(item ?? '').trim()).filter(Boolean).slice(0, max)
-  }
-  const str = String(value ?? '')
-  const bracketMatches = [...str.matchAll(/\[([^\]]*)\]/g)].map((match) => match[1].trim())
-  if (bracketMatches.length > 0) {
-    return bracketMatches.filter(Boolean).slice(0, max)
-  }
-  return str
-    .split(/\n+/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .slice(0, max)
-}
-
-/** Validate theo chủ đề — mở rộng khi thêm anim mới */
-function validateTopicPayload(topicId, body) {
-  const label = body.label?.trim()
-  if (!label) {
-    return {
-      ok: false,
-      message:
-        topicId === 'galaxy_love'
-          ? 'Vui lòng nhập tên khách hàng.'
-          : 'Vui lòng nhập tên gợi nhớ cho QR.',
-    }
-  }
-
-  if (topicId === 'birthday') {
-    if (!body.recipientName?.trim() || !body.message?.trim()) {
-      return { ok: false, message: 'Sinh nhật cần tên người nhận và lời chúc.' }
-    }
-    return { ok: true, label }
-  }
-
-  if (topicId === 'galaxy_love') {
-    const keywords = normalizePhraseList(body.keywords, 6)
-    const messages = normalizePhraseList(body.messages, 10)
-    if (keywords.length === 0) {
-      return { ok: false, message: 'Nhập ít nhất 1 keyword bay quanh ngân hà (tối đa 6).' }
-    }
-    if (messages.length === 0) {
-      return { ok: false, message: 'Nhập ít nhất 1 lời nhắn trong ngân hà (tối đa 10).' }
-    }
-    return {
-      ok: true,
-      label,
-      keywords,
-      messages,
-      music: String(body.music ?? '').trim(),
-      recipientName: label,
-      message: messages.join('\n'),
-      senderName: '',
-    }
-  }
-
-  if (!body.recipientName?.trim() || !body.message?.trim()) {
-    return { ok: false, message: 'Vui lòng nhập đủ thông tin thiệp theo chủ đề.' }
-  }
-
-  return { ok: true, label }
-}
-
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const filter = buildFilter(req.query)
@@ -170,30 +107,24 @@ router.get('/:id', async (req, res, next) => {
 
 router.post('/', requireAuth, async (req, res, next) => {
   try {
-    const { topicId, senderName, recipientName, phone, message } = req.body
+    const { topicId, phone } = req.body
     if (!topicId?.trim()) {
       return res.status(400).json({ success: false, message: 'Thiếu chủ đề thiệp.' })
     }
 
-    const validated = validateTopicPayload(topicId, req.body)
+    const validated = validateTopicPayload(topicId.trim(), req.body)
     if (!validated.ok) {
       return res.status(400).json({ success: false, message: validated.message })
     }
 
-    const isGalaxy = topicId.trim() === 'galaxy_love'
     const code = await createUniqueCardCode()
     const card = await Card.create({
       id: randomUUID(),
       code,
       label: validated.label,
       topicId: topicId.trim(),
-      senderName: isGalaxy ? '' : (senderName?.trim() ?? ''),
-      recipientName: isGalaxy ? validated.recipientName : recipientName.trim(),
       phone: phone?.trim() ?? '',
-      message: isGalaxy ? validated.message : (message?.trim() ?? ''),
-      keywords: isGalaxy ? validated.keywords : [],
-      messages: isGalaxy ? validated.messages : [],
-      music: isGalaxy ? validated.music : '',
+      ...validated.fields,
       createdAt: new Date(),
     })
 
@@ -232,30 +163,12 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       return res.status(400).json({ success: false, message: validated.message })
     }
 
-    const isGalaxy = topicId === 'galaxy_love'
-    const updates = isGalaxy
-      ? {
-          label: validated.label,
-          topicId,
-          senderName: '',
-          recipientName: validated.recipientName,
-          phone: String(merged.phone ?? '').trim(),
-          message: validated.message,
-          keywords: validated.keywords,
-          messages: validated.messages,
-          music: validated.music,
-        }
-      : {
-          label: validated.label,
-          topicId,
-          senderName: String(merged.senderName ?? '').trim(),
-          recipientName: String(merged.recipientName ?? '').trim(),
-          phone: String(merged.phone ?? '').trim(),
-          message: String(merged.message ?? '').trim(),
-          keywords: [],
-          messages: [],
-          music: '',
-        }
+    const updates = {
+      label: validated.label,
+      topicId,
+      phone: String(merged.phone ?? '').trim(),
+      ...validated.fields,
+    }
 
     const card = await Card.findOneAndUpdate({ id: req.params.id }, updates, {
       new: true,
@@ -263,6 +176,21 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     }).lean()
 
     res.json({ success: true, data: card })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.post('/bulk-delete', requireAuth, async (req, res, next) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))]
+    if (!ids.length) return res.status(400).json({ success: false, message: 'Chưa chọn thiệp để xóa.' })
+    const result = await Card.deleteMany({ id: { $in: ids } })
+    res.json({
+      success: true,
+      message: `Đã xóa ${result.deletedCount || 0} thiệp.`,
+      data: { deletedCount: result.deletedCount || 0 },
+    })
   } catch (error) {
     next(error)
   }

@@ -13,6 +13,7 @@ import {
 import { useCards } from '../../../context/CardsContext'
 import TopicGreetingScreen from '../../greeting/TopicGreetingScreen'
 import TopicQrForm from '../../admin/components/TopicQrForm'
+import TopicPicker from '../../greeting/TopicPicker'
 import { getAuthToken } from '../../../utils/authStorage'
 import { getMusicName } from '../../../constants/galaxyMusic'
 import { Input } from '../../../components/ui'
@@ -65,6 +66,7 @@ function buildRequestNote(topicName, data) {
 function CreateCardPage() {
   const availableTopics = useMemo(() => TOPICS.filter((topic) => topic.available), [])
   const [topicId, setTopicId] = useState(availableTopics[0]?.id ?? 'birthday')
+  const selectedTopic = availableTopics.find((topic) => topic.id === topicId)
   const formConfig = getTopicQrForm(topicId)
   const publicFields = useMemo(() => toPublicFields(formConfig?.fields || []), [formConfig])
   const [formData, setFormData] = useState(() => getEmptyFormValues(topicId))
@@ -293,26 +295,10 @@ function CreateCardPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.06, ease: easeOut }}
         >
-          <div className="flex flex-wrap gap-2">
-            {availableTopics.map((topic) => {
-              const selected = topic.id === topicId
-              return (
-                <button
-                  key={topic.id}
-                  type="button"
-                  onClick={() => handleTopicSelect(topic.id)}
-                  className={[
-                    'rounded-full px-4 py-2 text-sm font-semibold transition',
-                    selected
-                      ? 'bg-primary text-on-primary'
-                      : 'border border-line-strong bg-surface-container-lowest text-on-surface-variant hover:text-primary',
-                  ].join(' ')}
-                >
-                  {topic.name}
-                </button>
-              )
-            })}
-          </div>
+          <TopicPicker topics={availableTopics} value={topicId} onChange={handleTopicSelect} />
+          {selectedTopic?.description ? (
+            <p className="mt-3 text-sm text-on-surface-variant">{selectedTopic.description}</p>
+          ) : null}
 
           {formConfig ? (
             <div className="mt-8">

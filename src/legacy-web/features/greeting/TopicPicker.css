@@ -1,0 +1,115 @@
+.topic-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.625rem;
+}
+
+.topic-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.3rem 0.3rem 0.55rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 1rem;
+  background: var(--color-surface-container-lowest);
+  color: var(--color-on-surface-variant);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
+}
+
+.topic-tile:hover {
+  color: var(--color-on-surface);
+}
+
+.topic-tile:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.topic-tile.is-selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+  color: var(--color-on-surface);
+}
+
+.topic-tile__thumb {
+  position: relative;
+  display: grid;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  isolation: isolate;
+}
+
+/* Lớp gradient to hơn khung, xoay chậm → thumbnail "sống" mà chỉ dùng compositor */
+.topic-tile__thumb::before {
+  content: '';
+  position: absolute;
+  inset: -35%;
+  z-index: -1;
+  background: var(--thumb);
+  background-size: cover;
+  animation: topic-thumb-drift 22s linear infinite;
+  animation-play-state: paused;
+}
+
+.topic-tile:hover .topic-tile__thumb::before,
+.topic-tile.is-selected .topic-tile__thumb::before {
+  animation-play-state: running;
+}
+
+.topic-tile__icon {
+  font-size: 1.6rem;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.topic-tile.is-selected .topic-tile__icon {
+  animation: topic-icon-float 3s ease-in-out infinite;
+}
+
+.topic-tile__badge {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.4rem;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+
+.topic-tile__name {
+  padding: 0 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@keyframes topic-thumb-drift {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.12);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes topic-icon-float {
+  50% {
+    transform: translateY(-3px) scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topic-tile__thumb::before,
+  .topic-tile.is-selected .topic-tile__icon {
+    animation: none;
+  }
+}

@@ -6,7 +6,17 @@ import {
   fetchCards as fetchCardsApi,
   updateCardApi,
 } from '../api/cardsApi'
-import { normalizePhraseList } from '../constants/topicQrForms'
+import { getTopicQrForm, normalizePhraseList } from '../constants/topicQrForms'
+
+/** Thiệp 3D (GreetingStage): gửi kèm lời nhắn phụ, keyword, nhạc. */
+function sceneExtras(topicId, { keywords, messages, music }) {
+  if (!getTopicQrForm(topicId)?.scene) return {}
+  return {
+    keywords: normalizePhraseList(keywords, 6),
+    messages: normalizePhraseList(messages, 10),
+    music: String(music ?? '').trim(),
+  }
+}
 
 const CardsContext = createContext(null)
 
@@ -95,6 +105,7 @@ export function CardsProvider({ children }) {
           recipientName: trimmedRecipient,
           phone,
           message: trimmedMessage,
+          ...sceneExtras(topicId, { keywords, messages, music }),
         })
 
         setCards((previous) => [result.data, ...previous])
@@ -172,6 +183,7 @@ export function CardsProvider({ children }) {
           recipientName: trimmedRecipient,
           phone: phone?.trim() ?? '',
           message: trimmedMessage,
+          ...sceneExtras(resolvedTopic, { keywords, messages, music }),
         })
         setCards((previous) => previous.map((card) => (card.id === id ? result.data : card)))
         return { success: true, card: result.data }
