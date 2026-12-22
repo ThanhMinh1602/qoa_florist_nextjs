@@ -35,12 +35,12 @@ function HowToOrderSection({ index = '05' }) {
   ]
 
   return (
-    <Section id="cach-dat">
+    <Section id="cach-dat" spacing="sm">
       <Container>
         <Eyebrow index={index}>Cách đặt hoa</Eyebrow>
         <DisplayHeading className="mt-5 max-w-3xl" text="Ba bước, nhắn là xong." />
 
-        <RevealGroup as="ol" stagger={0.14} className="mt-12 grid gap-12 md:grid-cols-3 md:gap-8 lg:mt-16 lg:gap-12">
+        <RevealGroup as="ol" stagger={0.14} className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8 lg:mt-16 lg:gap-12">
           {steps.map((step, i) => (
             <RevealItem as="li" key={step.title} y={20}>
               <motion.span

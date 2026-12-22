@@ -4,6 +4,7 @@ import { Container, Eyebrow, Section } from '../../../components/public/layout'
 import { DisplayHeading } from '../../../components/public/DisplayHeading'
 import { PrimaryCTA } from '../../../components/public/CTA'
 import { Reveal } from '../../../components/public/Reveal'
+import { Botanical } from '../../../components/public/Botanical'
 import { LANDING_COPY_DEFAULTS } from '../../../constants/landingCopy'
 import { EFFECTS, getEffectById } from '../../../constants/effects'
 import { OCCASIONS, defaultHeadline, getOccasionById } from '../../../constants/occasions'
@@ -49,7 +50,7 @@ function StagePreview({ item }) {
  * "Thiệp QR 3D": khung điện thoại chạy thật 3 hiệu ứng (GreetingStage preview — im lặng, không intro), luân phiên.
  * Chỉ mount WebGL khi khung ở gần màn hình; ra khỏi màn hình thì gỡ để nhả GPU. Reduced-motion: không tự chuyển.
  */
-function QrShowcaseSection({ index = '03', copy = LANDING_COPY_DEFAULTS }) {
+function QrShowcaseSection({ copy = LANDING_COPY_DEFAULTS }) {
   const frameRef = useRef(null)
   const [inView, setInView] = useState(false)
   const [active, setActive] = useState(0)
@@ -78,10 +79,17 @@ function QrShowcaseSection({ index = '03', copy = LANDING_COPY_DEFAULTS }) {
 
   return (
     <Section id="custom-card" tone="ink" className="overflow-hidden">
-      <Container>
+      {/* Quầng màu của hiệu ứng đang chạy + nét cành lá — nền đổi màu theo thiệp */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 right-[-10%] h-[42rem] w-[42rem] -translate-y-1/2 rounded-full opacity-45 blur-[90px] transition-[background] duration-1000 max-lg:top-[68%] max-lg:right-1/2 max-lg:h-[30rem] max-lg:w-[30rem] max-lg:translate-x-1/2"
+        style={{ background: currentEffect?.thumb }}
+      />
+      <Botanical className="absolute bottom-0 left-[-1.5rem] h-72 text-paper/15 sm:h-96" />
+      <Container className="relative">
         <div className="grid items-center gap-14 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-6 xl:col-span-5">
-            <Eyebrow index={index} tone="paper">
+            <Eyebrow tone="paper">
               {copy.customCardTitle}
             </Eyebrow>
             <DisplayHeading tone="paper" className="mt-5" text={copy.customCardHeading} />
@@ -100,6 +108,22 @@ function QrShowcaseSection({ index = '03', copy = LANDING_COPY_DEFAULTS }) {
           </div>
 
           <div className="flex flex-col items-center lg:col-span-6 xl:col-span-6 xl:col-start-7">
+            <div className="relative">
+            {/* Hai thiệp nghiêng phía sau: màu của hai hiệu ứng còn lại */}
+            {[1, 2].map((offset) => {
+              const effect = getEffectById(SHOWCASE[(active + offset) % SHOWCASE.length].effectId)
+              return (
+                <div
+                  key={offset}
+                  aria-hidden="true"
+                  className={[
+                    'absolute inset-0 rounded-[2.25rem] opacity-60 ring-1 ring-paper/10 transition-[background,transform] duration-1000 ease-atelier',
+                    offset === 1 ? 'translate-x-[18%] translate-y-[4%] rotate-[9deg] scale-[0.9]' : '-translate-x-[18%] translate-y-[6%] -rotate-[9deg] scale-[0.86]',
+                  ].join(' ')}
+                  style={{ background: effect?.thumb }}
+                />
+              )
+            })}
             <div
               ref={frameRef}
               role="img"
@@ -122,6 +146,7 @@ function QrShowcaseSection({ index = '03', copy = LANDING_COPY_DEFAULTS }) {
                   )}
                 </motion.div>
               </AnimatePresence>
+            </div>
             </div>
 
             <p className="mt-6 text-xs text-paper/55">{copy.customCardEyebrow}</p>

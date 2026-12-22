@@ -89,6 +89,71 @@ export async function resolveUploadedImages(images) {
   })
 }
 
+/** ISO / Date → giá trị ô datetime-local (giờ máy). */
+export function toLocalDateTimeInput(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
+/** Ô datetime-local (giờ máy) → ISO, rỗng → null. */
+export function fromLocalDateTimeInput(value) {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+}
+
+/**
+ * Upload mọi ảnh mới (file) của banner + banner khuyến mãi trong một lần, trả bản sạch để gửi API
+ * (ảnh { url, publicId }, lịch dạng ISO). Ảnh đã lưu giữ nguyên.
+ */
+export async function resolveBannerUploads(banners = [], promos = []) {
+  const slots = []
+  for (const banner of banners) {
+    if (banner.image) slots.push(banner.image)
+    if (banner.mobileImage) slots.push(banner.mobileImage)
+  }
+  for (const promo of promos) if (promo.image) slots.push(promo.image)
+
+  const resolved = await resolveUploadedImages(slots.map((image, index) => ({ ...image, id: String(index) })))
+  const byRef = new Map(slots.map((image, index) => [image, { url: resolved[index].url, publicId: resolved[index].publicId || '' }]))
+  const clean = (image) => (image ? byRef.get(image) : null)
+
+  return {
+    banners: banners
+      .filter((banner) => banner.image)
+      .map((banner) => ({
+        id: banner.id,
+        image: clean(banner.image),
+        mobileImage: clean(banner.mobileImage),
+        eyebrow: banner.eyebrow.trim(),
+        title: banner.title.trim(),
+        subtitle: banner.subtitle.trim(),
+        ctaText: banner.ctaText.trim(),
+        ctaLink: banner.ctaLink.trim(),
+        ctaText2: banner.ctaText2.trim(),
+        ctaLink2: banner.ctaLink2.trim(),
+        align: banner.align,
+        theme: banner.theme,
+        active: banner.active,
+        startAt: fromLocalDateTimeInput(banner.startAt),
+        endAt: fromLocalDateTimeInput(banner.endAt),
+      })),
+    promoBanners: promos
+      .filter((promo) => promo.image)
+      .map((promo) => ({
+        id: promo.id,
+        image: clean(promo.image),
+        title: promo.title.trim(),
+        subtitle: promo.subtitle.trim(),
+        ctaText: promo.ctaText.trim(),
+        ctaLink: promo.ctaLink.trim(),
+        active: promo.active,
+      })),
+  }
+}
+
 export function reorderList(list, fromId, toId) {
   if (!fromId || !toId || fromId === toId) return list
   const fromIndex = list.findIndex((item) => item.id === fromId)
@@ -158,7 +223,7 @@ export const SETTINGS_MENU_ITEMS = [
     to: 'hero',
     icon: 'view_carousel',
     title: 'Banner / Hero',
-    description: 'Ảnh slideshow, tiêu đề, phụ đề và nút CTA.',
+    description: 'Slider đầu trang, thanh thông báo, banner khuyến mãi.',
   },
   {
     to: 'sections',

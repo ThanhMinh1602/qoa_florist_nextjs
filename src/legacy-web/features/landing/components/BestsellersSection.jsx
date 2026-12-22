@@ -39,11 +39,11 @@ function BestsellersSection({ index = '02', title, products = [], isLoading = fa
   const showRail = !isLoading && !error && products.length > 0
 
   return (
-    <Section id="featured" className="pt-6 sm:pt-8 lg:pt-10">
+    <Section id="featured" spacing="sm" className="!pt-0">
       <Container className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
           <Eyebrow index={index}>Bộ sưu tập</Eyebrow>
-          <DisplayHeading className="mt-5" text={title} />
+          <DisplayHeading className="mt-4" text={title} />
         </div>
         <div className="flex items-center gap-2">
           <Link
@@ -74,7 +74,7 @@ function BestsellersSection({ index = '02', title, products = [], isLoading = fa
         </div>
       </Container>
 
-      <div className="mt-10 lg:mt-14">
+      <div className="mt-8 lg:mt-12">
         {error ? (
           <Container>
             <p className="rounded-md border border-hairline bg-linen px-4 py-3 text-sm text-ink" role="alert">

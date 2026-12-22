@@ -19,6 +19,7 @@ export function Container({ as: Tag = 'div', size = 'default', className = '', c
 const TONE = {
   paper: '',
   linen: 'grain bg-linen',
+  blush: 'grain bg-blush',
   ink: 'grain bg-ink text-paper',
 }
 

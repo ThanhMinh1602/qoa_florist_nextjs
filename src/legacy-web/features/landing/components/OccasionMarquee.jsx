@@ -15,7 +15,7 @@ function Bloom({ className = '' }) {
 /** Dải tên các dịp tặng chạy ngang (trang trí — danh sách bấm được nằm ở section Dịp tặng ngay dưới). */
 function OccasionMarquee() {
   return (
-    <div className="grain border-y border-hairline bg-linen py-5 sm:py-7">
+    <div className="grain border-b border-hairline bg-linen py-4 sm:py-5">
       <Marquee speed={70}>
         {OCCASIONS.map((occasion) => (
           <span key={occasion.id} className="flex items-center">

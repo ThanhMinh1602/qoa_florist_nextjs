@@ -3,6 +3,11 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { SiteSettings } from '../models/SiteSettings.js'
 import { deleteCloudinaryImage } from '../config/cloudinary.js'
+import {
+  bannerPublicIds,
+  mergeBannerSettings,
+  normalizeAnnouncement,
+} from '../utils/landingBanners.js'
 
 const router = Router()
 const LANDING_KEY = 'landing'
@@ -81,9 +86,10 @@ function collectPublicIds(images = []) {
   ]
 }
 
-function collectAllPublicIds(heroImages = [], priceTiers = []) {
+function collectAllPublicIds(heroImages = [], priceTiers = [], banners = [], promoBanners = []) {
   const tierImages = (priceTiers || []).flatMap((tier) => tier.images || [])
-  return collectPublicIds([...heroImages, ...tierImages])
+  // Ảnh dùng chung giữa hero/banner/promo vẫn còn trong nextIds → không bị xóa
+  return [...new Set([...collectPublicIds([...heroImages, ...tierImages]), ...bannerPublicIds(banners, promoBanners)])]
 }
 
 async function deleteRemovedImages(previousIds = [], nextIds = []) {
@@ -93,11 +99,16 @@ async function deleteRemovedImages(previousIds = [], nextIds = []) {
   await Promise.allSettled(removedIds.map((publicId) => deleteCloudinaryImage(publicId)))
 }
 
+const plain = (value) => (value?.toObject ? value.toObject() : value)
+
 function serializeLanding(doc) {
   return {
     heroImages: doc.heroImages || [],
     heroAutoPlayMs: doc.heroAutoPlayMs || 5000,
     priceTiers: normalizePriceTiers(doc.priceTiers),
+    banners: plain(doc.banners) || [],
+    promoBanners: plain(doc.promoBanners) || [],
+    announcement: normalizeAnnouncement(plain(doc.announcement)),
     ...normalizeCopy(doc),
   }
 }
@@ -154,13 +165,20 @@ router.put('/landing', requireAuth, async (req, res, next) => {
         : Number.isFinite(autoPlay) && autoPlay >= 2000 && autoPlay <= 30000 ? autoPlay : 5000
 
     const copy = normalizeCopy(req.body, existing)
+    const existingBanners = plain(existing.banners) || []
+    const existingPromos = plain(existing.promoBanners) || []
+    const { banners, promoBanners, announcement } = mergeBannerSettings(req.body, {
+      banners: existingBanners,
+      promoBanners: existingPromos,
+      announcement: plain(existing.announcement),
+    })
 
-    const previousIds = collectAllPublicIds(existing.heroImages, existing.priceTiers)
-    const nextIds = collectAllPublicIds(heroImages, priceTiers)
+    const previousIds = collectAllPublicIds(existing.heroImages, existing.priceTiers, existingBanners, existingPromos)
+    const nextIds = collectAllPublicIds(heroImages, priceTiers, banners, promoBanners)
 
     const doc = await SiteSettings.findOneAndUpdate(
       { key: LANDING_KEY },
-      { $set: { heroImages, heroAutoPlayMs, priceTiers, ...copy } },
+      { $set: { heroImages, heroAutoPlayMs, priceTiers, banners, promoBanners, announcement, ...copy } },
       { new: true, upsert: true, setDefaultsOnInsert: true },
     )
 

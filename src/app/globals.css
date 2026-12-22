@@ -200,6 +200,10 @@
   --color-petal: #94485a;
   --color-petal-deep: #763846;
   --color-petal-soft: #f3e2e5;
+  /* Hồng phấn như màu hoa kẽm trong ảnh sản phẩm — nền section nhẹ. Rêu: nét cành lá trang trí. */
+  --color-blush: #f4e3df;
+  --color-blush-deep: #ead0ca;
+  --color-moss: #5b6648;
   --color-hairline: rgb(44 26 18 / 0.14);
 
   --font-editorial: var(--font-fraunces), 'Iowan Old Style', Georgia, serif;
@@ -345,6 +349,49 @@
   }
 }
 
+/* Slider banner trang chủ: crossfade + Ken Burns theo slide; thanh tiến trình chính là bộ đếm giờ (onAnimationEnd → slide sau) */
+.hero-slide {
+  transition: opacity 1.2s var(--ease-atelier);
+}
+
+.hero-kenburns {
+  animation: hero-kenburns 8s cubic-bezier(0.33, 0, 0.2, 1) both;
+}
+
+@keyframes hero-kenburns {
+  from {
+    transform: scale(1.14);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+
+.hero-progress {
+  animation: hero-progress 6s linear forwards;
+}
+
+@keyframes hero-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Dải thông báo trên header: thu gọn khi cuộn (grid 1fr → 0fr, không giật layout vì header cố định) */
+.announce-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.45s var(--ease-atelier), opacity 0.3s ease;
+}
+
+.announce-collapse[data-hidden] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
 /* 404: nét cành hoa tự vẽ */
 .stem-draw {
   stroke-dasharray: 1;
@@ -377,8 +424,14 @@
 
   .marquee__track,
   .ken-burns,
+  .hero-kenburns,
   .fade-rise {
     animation: none;
+  }
+
+  .hero-slide,
+  .announce-collapse {
+    transition: none;
   }
 
   .stem-draw {

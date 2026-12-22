@@ -9,6 +9,7 @@ import { Container } from '../public/layout'
 import { PrimaryCTA, SecondaryCTA } from '../public/CTA'
 import { useShopContact } from '../public/contact'
 import { atelierEase } from '../public/motion'
+import AnnouncementBar from '../public/AnnouncementBar'
 import WishlistDrawer from '../../features/shop/components/WishlistDrawer'
 import { useWishlist } from '../../features/shop/hooks/useWishlist'
 
@@ -98,9 +99,11 @@ function MenuGlyph({ open }) {
 /**
  * Header public "Atelier hoa": trong suốt ở đỉnh trang → kính mờ + gạch mảnh khi cuộn.
  * Mobile/iPad dọc (< lg): menu toàn màn hình, link xếp lần lượt.
- * @param {{ variant?: 'hero' | 'page', activeId?: string, scrollSections?: string[] }} props — props cũ giữ để tương thích
+ * variant="hero" (trang chủ): nằm đè lên banner tràn viền — chữ sáng khi banner tối (`heroTone="dark"`), thành kính mờ khi cuộn.
+ * `announcement` ({ text, link, active }): dải thông báo phía trên, thu gọn khi cuộn / khi khách đóng.
+ * @param {{ variant?: 'hero' | 'page', heroTone?: 'dark' | 'light', announcement?: object, activeId?: string }} props
  */
-function SiteHeader({ activeId }) {
+function SiteHeader({ activeId, variant = 'page', heroTone = 'dark', announcement }) {
   const location = useLocation()
   const contact = useShopContact()
   const scrolled = useScrolled()
@@ -109,6 +112,10 @@ function SiteHeader({ activeId }) {
   const isHome = location.pathname === '/'
   const occasionsInView = useOccasionsInView(isHome)
   const wishlist = useWishlist()
+
+  // Đè lên banner tối, chưa cuộn → chữ màu giấy
+  const onDark = variant === 'hero' && heroTone !== 'light' && !scrolled
+  const ink = onDark ? 'text-paper' : 'text-ink'
 
   useScrollLock(menuOpen)
   useFocusTrap(sheetRef, menuOpen)
@@ -168,6 +175,7 @@ function SiteHeader({ activeId }) {
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)]">
+        {announcement?.active && announcement.text ? <AnnouncementBar announcement={announcement} collapsed={scrolled} /> : null}
         <div
           aria-hidden="true"
           className={[
@@ -175,7 +183,7 @@ function SiteHeader({ activeId }) {
             scrolled ? 'opacity-100' : 'opacity-0',
           ].join(' ')}
         />
-        <Container size="wide" className="relative flex h-(--site-header-h) items-center gap-2 sm:gap-3">
+        <Container size="wide" className={['relative flex h-(--site-header-h) items-center gap-2 transition-colors duration-500 sm:gap-3', ink].join(' ')}>
           <Link to="/" className="-ml-1 flex min-h-11 shrink-0 items-center gap-2.5 rounded-full px-1" aria-label={`${contact.brand} — trang chủ`}>
             <img
               src={logoSrc}
@@ -185,7 +193,7 @@ function SiteHeader({ activeId }) {
                 scrolled ? 'scale-90' : 'scale-100',
               ].join(' ')}
             />
-            <span className="font-editorial hidden text-[1.125rem] leading-none tracking-[-0.01em] text-ink min-[385px]:inline sm:text-[1.25rem] lg:text-[1.375rem]">
+            <span className="font-editorial hidden text-[1.125rem] leading-none tracking-[-0.01em] min-[385px]:inline sm:text-[1.25rem] lg:text-[1.375rem]">
               {contact.brand}
             </span>
           </Link>
@@ -202,7 +210,7 @@ function SiteHeader({ activeId }) {
                       aria-current={isActive ? 'page' : undefined}
                       className={[
                         'group relative inline-flex h-11 items-center px-3.5 text-[0.9375rem] transition-colors duration-300',
-                        isActive ? 'text-ink' : 'text-ink/70 hover:text-ink',
+                        isActive ? '' : 'opacity-75 hover:opacity-100',
                       ].join(' ')}
                     >
                       {item.label}
@@ -225,9 +233,9 @@ function SiteHeader({ activeId }) {
               type="button"
               onClick={wishlist.open}
               aria-label={wishlist.count ? `Đã thích, ${wishlist.count} mẫu` : 'Đã thích'}
-              className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-ink/[0.05]"
+              className={['relative flex h-11 w-11 items-center justify-center rounded-full transition-colors', onDark ? 'hover:bg-paper/10' : 'hover:bg-ink/[0.05]'].join(' ')}
             >
-              <MaterialIcon name="favorite" filled={wishlist.count > 0} className={['text-[1.375rem]', wishlist.count ? 'text-petal' : ''].join(' ')} />
+              <MaterialIcon name="favorite" filled={wishlist.count > 0} className={['text-[1.375rem]', wishlist.count ? (onDark ? 'text-petal-soft' : 'text-petal') : ''].join(' ')} />
               {wishlist.count ? (
                 <span
                   aria-hidden="true"
@@ -237,12 +245,12 @@ function SiteHeader({ activeId }) {
                 </span>
               ) : null}
             </button>
-            <PrimaryCTA size="sm" href={contact.messengerHref} onClick={contact.onMessengerClick} className="ml-1 px-4 sm:px-5">
+            <PrimaryCTA size="sm" tone={onDark ? 'paper' : 'ink'} href={contact.messengerHref} onClick={contact.onMessengerClick} className="ml-1 px-4 sm:px-5">
               Đặt hoa
             </PrimaryCTA>
             <button
               type="button"
-              className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink lg:hidden"
+              className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full lg:hidden"
               aria-label="Mở menu"
               aria-expanded={menuOpen}
               aria-controls="site-menu"
