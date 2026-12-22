@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchVtpEventsApi } from '../../../api/vtpApi'
+import { Badge } from '../../../components/ui'
 import { formatMoney } from '../../../utils/money'
 
 function fmt(value) {
@@ -22,25 +23,25 @@ export default function VtpTimeline({ orderId, trackingCode }) {
 
   if (!trackingCode || !data?.events?.length) return null
   return (
-    <section className="rounded-xl bg-surface-container-lowest p-3 text-sm text-on-surface">
+    <section className="rounded-panel border border-line bg-surface-container-lowest p-3 text-body text-on-surface">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="font-medium">Hành trình Viettel Post</span>
         {data.codMismatch && (
-          <span className="rounded-full bg-error-container px-2 py-0.5 text-[11px] font-medium text-on-error-container">
+          <Badge tone="danger">
             COD lệch: VTP {formatMoney(data.codMismatch.reported)} / đơn {formatMoney(data.codMismatch.expected)}
-          </span>
+          </Badge>
         )}
       </div>
-      <ol className="space-y-2 border-l border-outline-variant/40 pl-3">
+      <ol className="space-y-2.5 border-l border-line-strong pl-3">
         {data.events.map((e, i) => (
           <li key={`${e.statusCode}-${e.statusDate}-${i}`} className="relative">
-            <span className={`absolute -left-[17px] top-1.5 h-2 w-2 rounded-full ${i === 0 ? 'bg-primary' : 'bg-outline-variant'}`} />
+            <span className={`absolute -left-[17px] top-1.5 h-2 w-2 rounded-full ${i === 0 ? 'bg-accent' : 'bg-warm-400'}`} />
             <div className="flex justify-between gap-2">
               <span className={i === 0 ? 'font-medium' : ''}>{e.label}</span>
-              <span className="shrink-0 text-xs text-on-surface-variant">{fmt(e.statusDate)}</span>
+              <span className="shrink-0 font-num text-caption text-warm-600">{fmt(e.statusDate)}</span>
             </div>
             {(e.location || e.reason || e.note) && (
-              <div className="text-xs text-on-surface-variant">
+              <div className="text-dense text-warm-600">
                 {[e.location, e.reason, e.note].filter(Boolean).join(' · ')}
               </div>
             )}

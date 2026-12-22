@@ -117,6 +117,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     request,
     isEditing,
     onUpdated,
+    compact = false,
   },
   ref,
 ) {
@@ -324,8 +325,8 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
   )
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-12">
-      <div className="min-w-0 space-y-4 lg:col-span-5">
+    <div className={compact ? 'grid gap-4' : 'grid items-start gap-4 lg:grid-cols-12'}>
+      <div className={compact ? 'min-w-0 space-y-4' : 'min-w-0 space-y-4 lg:col-span-5'}>
       <Card>
         <CardHeading icon="person" title={customerName.trim() || 'Khách hàng'} trailing={
           <span className="rounded-md bg-surface-container-low px-2 py-1 font-mono text-xs font-semibold text-on-surface-variant">#{getInvoiceCode(request)}</span>
@@ -515,7 +516,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
       </Card>
       </div>
 
-      <div className="min-w-0 space-y-4 lg:col-span-7">
+      <div className={compact ? 'min-w-0 space-y-4' : 'min-w-0 space-y-4 lg:col-span-7'}>
         <Card className="min-w-0">
           <CardHeading icon="shopping_bag" title="Sản phẩm" trailing={!isEditing ? (
             <span className="rounded-md bg-surface-container-low px-2 py-0.5 text-[13px] font-medium text-on-surface-variant">{items.length} mặt hàng</span>

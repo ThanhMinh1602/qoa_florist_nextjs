@@ -15,8 +15,8 @@ function ImageListEditor({
 }) {
   return (
     <div className="space-y-3">
-      <label className="btn-glass inline-flex min-h-11 cursor-pointer">
-        <MaterialIcon name="upload" className="text-lg" />
+      <label className="inline-flex h-10 cursor-pointer select-none items-center gap-2 rounded-xl border border-line-strong bg-surface-container-lowest px-4 text-sm font-semibold text-primary transition-colors hover:border-primary/30 hover:bg-surface-container-low focus-within:ring-[3px] focus-within:ring-primary/12">
+        <MaterialIcon name="upload" className="text-[1.15rem]" />
         Thêm ảnh
         <input
           type="file"
@@ -28,9 +28,9 @@ function ImageListEditor({
       </label>
 
       {images.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line-strong bg-surface-container-low px-4 py-8 text-center">
+        <div className="rounded-panel border border-dashed border-line-strong bg-warm-50 px-4 py-8 text-center">
           <MaterialIcon name="image" className="text-3xl text-outline" />
-          <p className="mt-2 text-sm text-on-surface-variant">{emptyLabel}</p>
+          <p className="mt-2 text-body text-warm-600">{emptyLabel}</p>
         </div>
       ) : (
         <ul className="space-y-3">
@@ -43,7 +43,7 @@ function ImageListEditor({
               onDrop={(event) => onDrop(event, image.id)}
               onDragEnd={onDragEnd}
               className={[
-                'flex items-center gap-3 rounded-xl border bg-surface-container-lowest p-2 transition',
+                'flex items-center gap-3 rounded-field border bg-surface-container-lowest p-2 transition-[border-color,opacity]',
                 dragId === image.id ? 'border-primary/50 opacity-60' : 'border-line',
               ].join(' ')}
             >

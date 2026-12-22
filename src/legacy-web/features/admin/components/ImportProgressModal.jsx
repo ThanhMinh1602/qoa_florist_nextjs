@@ -23,7 +23,7 @@ function ImportProgressModal({
           <div
             className={[
               'flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
-              isError ? 'bg-red-50 text-red-600' : isDone ? 'bg-emerald-50 text-emerald-700' : 'bg-primary/10 text-primary',
+              isError ? 'bg-danger-soft text-danger' : isDone ? 'bg-success-soft text-success' : 'bg-primary-fixed text-primary',
             ].join(' ')}
           >
             <MaterialIcon
@@ -50,7 +50,7 @@ function ImportProgressModal({
           <div
             className={[
               'h-full rounded-full transition-[width] duration-300 ease-out',
-              isError ? 'bg-red-500' : isDone ? 'bg-emerald-500' : 'bg-primary',
+              isError ? 'bg-danger' : isDone ? 'bg-success' : 'bg-primary',
             ].join(' ')}
             style={{ width: `${percent}%` }}
           />

@@ -3,16 +3,18 @@ import { Link } from 'react-router-dom'
 import { QRCodeCanvas } from 'qrcode.react'
 import { buildGreetingUrl, isPublicBaseUrlUnreachable } from '../../../constants/app'
 import { getTopicById } from '../../../constants/topics'
+import { getEffectById } from '../../../constants/effects'
+import { resolveCardTheme } from '../../../constants/occasions'
 import { downloadQrImage } from '../../../utils/downloadQr'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { Button } from '../../../components/ui'
+import { Button, useToast } from '../../../components/ui'
 import { QR_BG_COLOR, QR_FG_COLOR, qrHeartImageSettings } from '../../../constants/qrStyle'
 
 /** Cảnh báo khi QR trỏ về localhost/LAN/preview — khách quét bằng điện thoại sẽ không mở được. */
 export function PublicUrlWarning({ className = '' }) {
   if (!isPublicBaseUrlUnreachable()) return null
   return (
-    <div role="alert" className={`flex items-start gap-2 rounded-xl border border-warning/25 bg-warning-soft px-3.5 py-3 text-sm text-warning ${className}`}>
+    <div role="alert" className={`flex items-start gap-2 rounded-field border border-warning-line bg-warning-soft px-3.5 py-3 text-body text-warning ${className}`}>
       <MaterialIcon name="warning" className="mt-0.5 shrink-0 text-lg" />
       <p>
         <strong>QR này sẽ không mở được trên điện thoại khách.</strong>{' '}
@@ -25,35 +27,42 @@ export function PublicUrlWarning({ className = '' }) {
 function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
   const canvasRef = useRef(null)
   const [copied, setCopied] = useState(false)
+  const toast = useToast()
   const topic = getTopicById(card.topicId)
+  const { effectId } = resolveCardTheme(card)
+  const effectName = effectId !== card.topicId ? getEffectById(effectId)?.name : ''
   const greetingUrl = buildGreetingUrl(card.id)
 
   function handleCopyUrl() {
-    navigator.clipboard.writeText(greetingUrl).then(() => {
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2000)
-    })
+    navigator.clipboard.writeText(greetingUrl).then(
+      () => {
+        setCopied(true)
+        toast.success('Đã sao chép link QR')
+        window.setTimeout(() => setCopied(false), 2000)
+      },
+      () => toast.error('Không sao chép được link', { description: 'Trình duyệt chặn quyền clipboard.' }),
+    )
   }
 
   function handleDownloadQr() {
     const name = card.label || card.recipientName || ''
     const slug = name ? name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') : card.id
-    downloadQrImage(canvasRef.current, `qoa-qr-${slug || card.id}.png`, name)
+    if (downloadQrImage(canvasRef.current, `qoa-qr-${slug || card.id}.png`, name)) toast.success('Đã tải ảnh QR')
   }
 
   return (
     <div
       className={
         embedded
-          ? 'rounded-2xl border border-line bg-surface-container-low p-4'
-          : 'mt-8 rounded-2xl border border-success/20 bg-success-soft/60 p-5 sm:p-6'
+          ? 'rounded-panel border border-line bg-warm-50 p-4'
+          : 'mt-8 rounded-panel border border-success-line bg-success-soft/60 p-5 sm:p-6'
       }
     >
       {!embedded ? (
         <div className="flex items-start gap-3">
           <MaterialIcon name="check_circle" className="text-2xl text-success" filled />
           <div>
-            <h4 className="text-lg font-semibold text-on-surface">Đã tạo thiệp & mã QR</h4>
+            <h4 className="text-title-sm font-semibold text-on-surface">Đã tạo thiệp & mã QR</h4>
             <p className="mt-1 text-sm text-on-surface-variant">
               {card.label ? (
                 <>
@@ -61,8 +70,8 @@ function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
                   {' · '}
                 </>
               ) : null}
-              Chủ đề: <span className="font-medium">{topic?.name ?? card.topicId}</span>
-              {card.topicId === 'galaxy_love' ? (
+              Chủ đề: <span className="font-medium">{topic?.name ?? card.topicId}{effectName ? ` · ${effectName}` : ''}</span>
+              {effectId === 'galaxy_love' ? (
                 <>
                   {' — '}
                   {(card.keywords || []).filter(Boolean).slice(0, 3).join(' · ') || 'Galaxy'}
@@ -77,7 +86,7 @@ function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
           </div>
         </div>
       ) : (
-        <h4 className="text-sm font-semibold text-on-surface">Mã QR thiệp</h4>
+        <h4 className="text-body font-semibold text-on-surface">Mã QR thiệp</h4>
       )}
 
       <PublicUrlWarning className="mt-4" />
@@ -88,7 +97,7 @@ function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
           embedded ? 'mt-4' : 'mt-6',
         ].join(' ')}
       >
-        <div className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-line sm:p-5">
+        <div className="rounded-panel bg-white p-3 shadow-e1 ring-1 ring-line sm:p-4">
           <QRCodeCanvas
             ref={canvasRef}
             value={greetingUrl}
@@ -103,24 +112,22 @@ function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
 
         <div className="w-full flex-1 space-y-3">
           <div>
-            <p className="text-[13px] font-medium text-on-surface-variant">ID thiệp</p>
+            <p className="text-dense text-warm-600">ID thiệp</p>
             <p className="mt-1 break-all font-mono text-sm text-on-surface">{card.id}</p>
           </div>
 
           <div>
-            <p className="text-[13px] font-medium text-on-surface-variant">
-              Link quét QR
-            </p>
-            <p className="mt-1 break-all text-sm text-primary">{greetingUrl}</p>
+            <p className="text-dense text-warm-600">Link quét QR</p>
+            <p className="mt-1 break-all text-body text-primary">{greetingUrl}</p>
           </div>
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button variant="secondary" size="lg" icon={copied ? 'check' : 'content_copy'} onClick={handleCopyUrl}>
+            <Button variant="secondary" icon={copied ? 'check' : 'content_copy'} onClick={handleCopyUrl}>
               {copied ? 'Đã sao chép!' : 'Sao chép link'}
             </Button>
-            <Button size="lg" icon="download" onClick={handleDownloadQr}>Tải ảnh QR</Button>
+            <Button icon="download" onClick={handleDownloadQr}>Tải ảnh QR</Button>
             {!embedded ? (
-              <Button as={Link} to="/admin/qr" variant="secondary" size="lg">Danh sách QR</Button>
+              <Button as={Link} to="/admin/qr" variant="secondary">Danh sách QR</Button>
             ) : null}
           </div>
         </div>

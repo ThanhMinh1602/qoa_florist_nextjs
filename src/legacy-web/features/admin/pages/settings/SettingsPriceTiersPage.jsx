@@ -4,12 +4,12 @@ import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { deleteUploadedImageApi } from '../../../../api/uploadsApi'
 import LoadingOverlay from '../../../../components/common/LoadingOverlay'
 import { PRICE_TIERS, getPriceTierWithImages } from '../../../../constants/priceTiers'
-import { useDialog } from '../../../../context/DialogContext'
 import { useLandingSettings } from '../../../../hooks/swr'
 import PriceTierCard from '../../../landing/components/priceTiers/PriceTierCard'
 import ImageListEditor from '../../components/settings/ImageListEditor'
 import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
-import { Button } from '../../../../components/ui'
+import { Button, useToast } from '../../../../components/ui'
+import { IME_CONTROL } from '../../components/ImeField'
 import {
   buildLandingPayload,
   mergeSavedSettings,
@@ -23,7 +23,7 @@ import {
 } from '../../components/settings/settingsHelpers'
 
 function SettingsPriceTiersPage() {
-  const { alert } = useDialog()
+  const toast = useToast()
   const {
     settings,
     isLoading,
@@ -122,16 +122,12 @@ function SettingsPriceTiersPage() {
       setTiers(hydrateTierState(nextSettings.priceTiers))
       await mutateSettings(nextSettings, { revalidate: false })
       setIsSaving(false)
-      await alert({
-        title: 'Đã lưu',
-        message: 'Giới thiệu theo mức giá đã được cập nhật.',
-        variant: 'success',
-      })
+      toast.success('Đã lưu', { description: 'Giới thiệu theo mức giá đã được cập nhật.' })
     } catch (err) {
       const message = err.message || 'Không lưu được cài đặt.'
       setError(message)
       setIsSaving(false)
-      await alert({ title: 'Lưu thất bại', message, variant: 'error' })
+      toast.error('Lưu thất bại', { description: message })
     }
   }
 
@@ -148,7 +144,7 @@ function SettingsPriceTiersPage() {
   )
 
   const saveButton = (
-    <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={isSaving} disabled={isLoading}>
+    <Button onClick={handleSave} loading={isSaving} disabled={isLoading}>
       {isSaving ? 'Đang lưu...' : 'Lưu mức giá'}
     </Button>
   )
@@ -160,7 +156,7 @@ function SettingsPriceTiersPage() {
       actions={saveButton}
     >
       {error ? (
-        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
+        <p className="mb-4 rounded-field bg-danger-soft px-4 py-3 text-body text-danger" role="alert">
           {error}
         </p>
       ) : null}
@@ -194,7 +190,7 @@ function SettingsPriceTiersPage() {
                       value={tier.description}
                       onChange={(event) => updateTierDescription(tier.id, event.target.value)}
                       placeholder={meta?.description || ''}
-                      className="input-glass mt-1.5 resize-y"
+                      className={`${IME_CONTROL} mt-1.5 min-h-20 resize-y px-3 py-2.5 leading-relaxed`}
                     />
                   </label>
 

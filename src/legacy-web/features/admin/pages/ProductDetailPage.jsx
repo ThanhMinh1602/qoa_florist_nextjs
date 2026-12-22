@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import LoadingOverlay from '../../../components/common/LoadingOverlay'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { Button } from '../../../components/ui'
+import { Button, Tabs, useToast } from '../../../components/ui'
 import {
   createProductApi,
   deleteProductApi,
@@ -10,10 +10,12 @@ import {
 } from '../../../api/productsApi'
 import { createCategoryApi } from '../../../api/categoriesApi'
 import { deleteUploadedImageApi } from '../../../api/uploadsApi'
-import { useDialog } from '../../../context/DialogContext'
 import { useAdminCategories, useProducts } from '../../../hooks/swr'
-import { formatMoney } from '../../../utils/money'
+import { MoneyText } from '../../../components/ui'
 import { findDuplicateName } from '../../../../lib/name-key'
+import CatalogConfirmModal from '../components/CatalogConfirmModal'
+import ProductStockHistory from '../components/ProductStockHistory'
+import { AnimatedNumber, ColorStockChips, StockBadges, productTotalStock } from '../components/productStock'
 import ProductFormDialog, {
   EMPTY_FORM,
   codeFromProductName,
@@ -32,7 +34,9 @@ function ProductDetailPage() {
   const { productId } = useParams()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { alert, confirm } = useDialog()
+  const toast = useToast()
+  const [tab, setTab] = useState('info')
+  const [confirmState, setConfirmState] = useState(null)
   const { products, isLoading, mutate: mutateProducts } = useProducts()
   const { categories, mutate: mutateCategories } = useAdminCategories()
 
@@ -262,47 +266,36 @@ function ProductDetailPage() {
     } catch (err) {
       setIsBusy(false)
       setFormError(err.message || 'Không thể lưu sản phẩm.')
-      await alert({
-        title: isCreate ? 'Không thể thêm sản phẩm' : 'Không thể cập nhật',
-        message: err.message || 'Không thể lưu sản phẩm.',
-        variant: 'error',
+      toast.error(isCreate ? 'Không thể thêm sản phẩm' : 'Không thể cập nhật', {
+        description: err.message || 'Không thể lưu sản phẩm.',
       })
     }
   }
 
-  async function handleDelete() {
+  function handleDelete() {
     if (isBusy || isCreate || !product) return
-    const ok = await confirm({
-      title: 'Xóa sản phẩm',
-      message: `Xóa mềm “${product.name}”? Sản phẩm sẽ biến mất khỏi danh sách quản lý và shop (không xóa vĩnh viễn).`,
-      confirmLabel: 'Xóa',
-      variant: 'danger',
+    setConfirmState({
+      title: 'Xoá sản phẩm?',
+      message: `“${product.name}” sẽ biến mất khỏi danh sách quản lý và shop (xoá mềm, không xoá vĩnh viễn).`,
+      confirmLabel: 'Xoá',
+      onConfirm: async () => {
+        setIsBusy(true)
+        try {
+          await deleteProductApi(product.id)
+          await mutateProducts()
+          revokeFormMedia(form)
+          removedPublicIdsRef.current = []
+          setConfirmState(null)
+          navigate('/admin/products', {
+            state: { notice: { title: 'Đã xoá sản phẩm', message: `“${product.name}” đã được xoá mềm.` } },
+          })
+        } catch (err) {
+          toast.error('Không thể xoá', { description: err.message || 'Không thể xoá sản phẩm.' })
+        } finally {
+          setIsBusy(false)
+        }
+      },
     })
-    if (!ok) return
-
-    setBusyMessage('Đang xóa sản phẩm...')
-    setIsBusy(true)
-    await new Promise((resolve) => setTimeout(resolve, 80))
-    try {
-      await deleteProductApi(product.id)
-      await mutateProducts()
-      revokeFormMedia(form)
-      removedPublicIdsRef.current = []
-      setIsBusy(false)
-      await alert({
-        title: 'Đã xóa',
-        message: `“${product.name}” đã được xóa mềm.`,
-        variant: 'success',
-      })
-      navigate('/admin/products')
-    } catch (err) {
-      setIsBusy(false)
-      await alert({
-        title: 'Không thể xóa',
-        message: err.message || 'Không thể xóa sản phẩm.',
-        variant: 'error',
-      })
-    }
   }
 
   const showForm = isCreate || isEditing
@@ -312,8 +305,8 @@ function ProductDetailPage() {
 
   const deleteButton =
     !isCreate && product ? (
-      <Button variant="danger" icon="delete" onClick={() => void handleDelete()} disabled={isBusy} title="Xóa sản phẩm">
-        Xóa
+      <Button variant="danger" icon="delete" onClick={handleDelete} disabled={isBusy} title="Xoá sản phẩm">
+        Xoá
       </Button>
     ) : null
 
@@ -367,11 +360,14 @@ function ProductDetailPage() {
                       {headerTitle}
                     </h2>
                     {!isCreate && product && !showForm ? (
-                      <p className="mt-1 text-sm tabular-nums text-on-surface-variant">
-                        {formatMoney(product.sellPrice)}
-                        <span className="mx-1.5 text-outline">·</span>
-                        {product.active !== false ? 'Đang bán' : 'Đã ẩn'}
-                      </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-on-surface-variant">
+                        <MoneyText value={product.sellPrice} className="font-semibold text-on-surface" />
+                        <span>
+                          Tồn <AnimatedNumber from={0} value={productTotalStock(product)} className={productTotalStock(product) < 0 ? 'font-semibold text-danger' : 'font-semibold text-on-surface'} />
+                        </span>
+                        <StockBadges product={product} />
+                        <ColorStockChips product={product} max={6} />
+                      </div>
                     ) : null}
                     {showForm ? (
                       <p className="mt-1 text-[13px] text-on-surface-variant">
@@ -391,7 +387,23 @@ function ProductDetailPage() {
             </div>
           </header>
 
+          {!isCreate && product ? (
+            <div className="shrink-0 px-4 sm:px-5 lg:px-6">
+              <Tabs
+                label="Chi tiết sản phẩm"
+                value={tab}
+                onChange={setTab}
+                items={[
+                  { value: 'info', label: 'Thông tin' },
+                  { value: 'history', label: 'Lịch sử kho' },
+                ]}
+              />
+            </div>
+          ) : null}
+
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 lg:p-6">
+            {!isCreate && product && tab === 'history' ? <ProductStockHistory productId={product.id} /> : null}
+            <div className={tab === 'history' && !isCreate ? 'hidden' : undefined}>
             {formReady && (isCreate || product) ? (
               <ProductFormDialog
                 mode="embedded"
@@ -420,9 +432,11 @@ function ProductDetailPage() {
                 title={headerTitle}
               />
             ) : null}
+            </div>
           </div>
         </section>
       </div>
+      <CatalogConfirmModal state={confirmState} busy={isBusy} onClose={() => !isBusy && setConfirmState(null)} />
       <LoadingOverlay open={isBusy} message={busyMessage} />
     </div>
   )

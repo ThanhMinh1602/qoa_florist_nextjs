@@ -1,396 +1,337 @@
-import { ImeInput } from '../../../components/common/ImeTextField'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useSWRConfig } from 'swr'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import LoadingOverlay from '../../../components/common/LoadingOverlay'
 import {
   activateProductApi,
-  bulkDeleteProductsApi,
   deactivateProductApi,
   deleteProductApi,
-  fetchProductsApi,
   restockProductApi,
 } from '../../../api/productsApi'
-import { useDialog } from '../../../context/DialogContext'
-import { useProducts } from '../../../hooks/swr'
-import { formatMoney } from '../../../utils/money'
-import { formatProductStockLabel } from '../../../utils/productColors'
-import { cloudinaryUrl } from '../../../utils/cloudinaryUrl'
+import { useAdminCategories, useProducts } from '../../../hooks/swr'
+import { swrKeys } from '../../../hooks/swr/keys'
 import { useIsLgUp } from '../../../hooks/useMediaQuery'
-import ProductColorSwatches from '../components/ProductColorSwatches'
-import AdminTablePagination from '../components/AdminTablePagination'
-import AdminFloatingMenu from '../components/AdminFloatingMenu'
+import { easings, springs } from '../../../lib/motion'
+import {
+  Button,
+  DataTable,
+  DropdownMenu,
+  EmptyState,
+  FilterChip,
+  IconButton,
+  Input,
+  MoneyText,
+  Segmented,
+  Skeleton,
+  Toolbar,
+  cx,
+  normalizeVi,
+  useToast,
+} from '../../../components/ui'
 import AdminPageHeader from '../components/AdminPageHeader'
-import { Badge, Button, Card, EmptyState, IconButton, Skeleton, Table, Td, Th, Toolbar, Tr } from '../../../components/ui'
+import CatalogConfirmModal from '../components/CatalogConfirmModal'
+import ProductBulkBar from '../components/ProductBulkBar'
 import QuickRestockDialog from '../components/QuickRestockDialog'
+import {
+  AnimatedNumber,
+  ColorStockChips,
+  LOW_STOCK_SWR_KEY,
+  ProductThumb,
+  StockBadges,
+  productImage,
+  productMenuItems,
+  productTotalStock,
+  stockState,
+} from '../components/productStock'
 import ProductsListMobile, { ProductsListMobileSkeleton } from '../mobile/ProductsListMobile'
+import { cloudinaryUrl } from '../../../utils/cloudinaryUrl'
 
-const PAGE_SIZE = 10
-const SEARCH_DEBOUNCE_MS = 300
-const SCROLL_TOGGLE_DELTA = 8
+const PAGE_SIZE = 48
+const VIEW_KEY = 'qoa.products.view'
 
-function buildPageButtons(totalPages, safePage) {
-  const pages = Array.from({ length: totalPages }, (_, index) => index + 1).filter((page) => {
-    if (totalPages <= 5) return true
-    if (page === 1 || page === totalPages) return true
-    return Math.abs(page - safePage) <= 1
-  })
-  return pages.reduce((acc, page, index, list) => {
-    if (index > 0 && page - list[index - 1] > 1) acc.push('…')
-    acc.push(page)
-    return acc
-  }, [])
+const STATUS_FILTERS = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'active', label: 'Đang bán' },
+  { value: 'hidden', label: 'Đã ẩn' },
+]
+
+const SORTS = [
+  { value: 'default', label: 'Mặc định', icon: 'sort' },
+  { value: 'name', label: 'Tên A → Z', icon: 'sort_by_alpha' },
+  { value: 'stockAsc', label: 'Tồn ít → nhiều', icon: 'inventory' },
+  { value: 'priceDesc', label: 'Giá cao → thấp', icon: 'sell' },
+  { value: 'soldDesc', label: 'Bán chạy', icon: 'trending_up' },
+]
+
+const SORTERS = {
+  name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi', { sensitivity: 'base' }),
+  stockAsc: (a, b) => productTotalStock(a) - productTotalStock(b),
+  priceDesc: (a, b) => (Number(b.sellPrice) || 0) - (Number(a.sellPrice) || 0),
+  soldDesc: (a, b) => (Number(b.soldCount) || 0) - (Number(a.soldCount) || 0),
 }
 
-const actionBtnClass =
-  'inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-surface-container-lowest text-xs font-semibold transition hover:border-primary/30 hover:bg-surface-container-low disabled:opacity-50'
-
-
-function ProductMoreMenu({ product, disabled, onRestock, onHide, onShow, onDelete }) {
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef(null)
-
-  return (
-    <div className="relative shrink-0" ref={rootRef}>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
-        className={`${actionBtnClass} text-on-surface-variant`}
-        title="Thêm"
-        aria-label="Thêm thao tác"
-        aria-expanded={open}
-        aria-haspopup="menu"
-      >
-        <MaterialIcon name="more_vert" className="text-base" />
-      </button>
-      <AdminFloatingMenu open={open} anchorRef={rootRef} onClose={() => setOpen(false)} className="min-w-[10rem]">
-          <button
-            type="button"
-            role="menuitem"
-            disabled={disabled}
-            onClick={() => {
-              setOpen(false)
-              onRestock?.(product)
-            }}
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
-          >
-            <MaterialIcon name="add_box" className="text-base text-primary" />
-            Nhập kho
-          </button>
-          {product.active ? (
-            <button
-              type="button"
-              role="menuitem"
-              disabled={disabled}
-              onClick={() => {
-                setOpen(false)
-                onHide(product)
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
-            >
-              <MaterialIcon name="visibility_off" className="text-base text-on-surface-variant" />
-              Ẩn sản phẩm
-            </button>
-          ) : (
-            <button
-              type="button"
-              role="menuitem"
-              disabled={disabled}
-              onClick={() => {
-                setOpen(false)
-                onShow(product)
-              }}
-              className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
-            >
-              <MaterialIcon name="visibility" className="text-base text-success" />
-              Hiện sản phẩm
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            disabled={disabled}
-            onClick={() => {
-              setOpen(false)
-              onDelete(product)
-            }}
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
-          >
-            <MaterialIcon name="delete" className="text-base" />
-            Xóa sản phẩm
-          </button>
-      </AdminFloatingMenu>
-    </div>
-  )
-}
-
-function ProductActionButtons({ product, disabled, onRestock, onToggleActive, onDelete }) {
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onRestock?.(product)}
-        className={`${actionBtnClass} text-primary`}
-        title="Nhập kho"
-        aria-label={`Nhập kho ${product.name}`}
-      >
-        <MaterialIcon name="add_box" className="text-base" />
-      </button>
-      <ProductMoreMenu
-        product={product}
-        disabled={disabled}
-        onRestock={onRestock}
-        onHide={(item) => onToggleActive(item, false)}
-        onShow={(item) => onToggleActive(item, true)}
-        onDelete={onDelete}
-      />
-    </div>
-  )
-}
-
-function ProductThumb({ product }) {
-  const src = product.mainImage || product.images?.find((image) => image.isMain)?.url || product.images?.[0]?.url
-  if (!src) {
-    return (
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-container text-outline">
-        <MaterialIcon name="image" className="text-lg" />
-      </div>
-    )
+function readView() {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'grid'
+  } catch {
+    return 'grid'
   }
+}
+
+/* ───────── Thẻ lưới ───────── */
+
+function ProductCard({ product, index, selected, onToggle, onRestock, onToggleActive, onDelete, onOpen, busy }) {
+  const total = productTotalStock(product)
+  const state = stockState(product)
+  const hidden = product.active === false
+  const src = productImage(product)
+  const to = `/admin/products/${product.id}`
+
   return (
-    <img
-      src={cloudinaryUrl(src, { width: 80 })}
-      alt=""
-      className="h-11 w-11 shrink-0 rounded-lg bg-surface-container object-cover"
-      loading="lazy"
-      decoding="async"
-    />
+    <motion.article
+      layout="position"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      whileHover={{ y: -3, transition: { duration: 0.18, ease: easings.standard } }}
+      transition={{
+        layout: springs.layout,
+        y: { duration: 0.28, ease: easings.emphasized, delay: Math.min(index, 12) * 0.03 },
+        opacity: { duration: 0.28, delay: Math.min(index, 12) * 0.03 },
+        default: { duration: 0.2 },
+      }}
+      className={cx(
+        'group relative flex flex-col overflow-hidden rounded-panel border bg-surface-container-lowest shadow-e1 transition-[box-shadow,border-color] duration-(--motion-base) hover:shadow-e2',
+        selected ? 'border-primary/50 ring-2 ring-primary/15' : 'border-line',
+      )}
+    >
+      <Link to={to} className="relative block aspect-[4/5] overflow-hidden bg-warm-100" aria-label={`Mở ${product.name}`}>
+        {src ? (
+          <img
+            src={cloudinaryUrl(src, { width: 480 })}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className={cx(
+              'h-full w-full object-cover transition-transform duration-500 ease-standard group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100',
+              hidden && 'opacity-55 saturate-50',
+            )}
+          />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center text-warm-400">
+            <MaterialIcon name="local_florist" className="text-[2.5rem]" />
+          </span>
+        )}
+      </Link>
+
+      <label
+        className={cx(
+          'absolute left-2 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/85 shadow-e1 backdrop-blur-sm transition-opacity duration-(--motion-fast)',
+          selected ? 'opacity-100' : 'max-lg:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100',
+        )}
+      >
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-primary"
+          checked={selected}
+          disabled={busy}
+          onChange={() => onToggle(product.id)}
+          aria-label={`Chọn ${product.name}`}
+        />
+      </label>
+      <StockBadges product={product} className="pointer-events-none absolute right-2 top-2 flex-col items-end" />
+
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <div className="min-w-0">
+          <Link to={to} className="line-clamp-2 text-body font-medium leading-snug text-on-surface hover:text-primary">
+            {product.name}
+          </Link>
+          {product.code ? <p className="mt-0.5 truncate font-num text-caption text-warm-600">{product.code}</p> : null}
+        </div>
+
+        <div className="flex items-baseline justify-between gap-2">
+          <MoneyText value={product.sellPrice} className="text-body font-semibold text-on-surface" />
+          <span className="whitespace-nowrap text-caption text-warm-600">
+            Tồn{' '}
+            <AnimatedNumber
+              from={0}
+              value={total}
+              className={cx('text-body font-semibold', state === 'negative' ? 'text-danger' : state === 'low' ? 'text-warning' : 'text-on-surface')}
+            />
+          </span>
+        </div>
+
+        <ColorStockChips product={product} />
+
+        <div className="mt-auto flex items-center gap-1.5 pt-1">
+          <Button size="sm" variant="secondary" icon="add_box" className="flex-1" disabled={busy} onClick={() => onRestock(product)}>
+            Nhập kho
+          </Button>
+          <DropdownMenu
+            label={`Thao tác ${product.name}`}
+            align="end"
+            items={productMenuItems(product, { onOpen, onRestock, onToggleActive, onDelete })}
+            trigger={(props) => <IconButton icon="more_vert" label="Thêm thao tác" size="sm" variant="secondary" disabled={busy} {...props} />}
+          />
+        </div>
+      </div>
+    </motion.article>
   )
 }
+
+function GridSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6" aria-hidden>
+      {Array.from({ length: 10 }).map((_, i) => (
+        <div key={i} className="overflow-hidden rounded-panel border border-line bg-surface-container-lowest">
+          <Skeleton className="aspect-[4/5] w-full rounded-none" />
+          <div className="space-y-2 p-3">
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-3 w-1/3" />
+            <Skeleton className="h-6 w-2/3" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* ───────── Trang ───────── */
 
 function ProductsPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const lowStockOnly = new URLSearchParams(location.search).get('stock') === 'low'
-  const { alert, confirm } = useDialog()
-  const {
-    products,
-    isLoading,
-    error: productsError,
-    mutate: mutateProducts,
-  } = useProducts()
-  const [isBusy, setIsBusy] = useState(false)
-  const [busyMessage, setBusyMessage] = useState('Đang xử lý...')
+  const toast = useToast()
+  const isLgUp = useIsLgUp()
+  const { mutate: globalMutate } = useSWRConfig()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const lowOnly = searchParams.get('stock') === 'low'
+  const { products, isLoading, error, mutate: mutateProducts } = useProducts()
+  const { categories } = useAdminCategories()
+
+  const [view, setView] = useState(readView)
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('all')
+  const [categoryId, setCategoryId] = useState('')
+  const [sort, setSort] = useState('default')
+  const [shown, setShown] = useState(PAGE_SIZE)
+  const [selectedIds, setSelectedIds] = useState([])
+  const [busy, setBusy] = useState(false)
   const [restockProduct, setRestockProduct] = useState(null)
   const [restockBusy, setRestockBusy] = useState(false)
   const [restockError, setRestockError] = useState('')
-  const [search, setSearch] = useState('')
-  const [desktopPage, setDesktopPage] = useState(1)
-  const [selectedIds, setSelectedIds] = useState([])
-  const isLgUp = useIsLgUp()
-  const error = productsError?.message || ''
+  const [confirmState, setConfirmState] = useState(null)
 
-  const [page, setPage] = useState(1)
-  const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [pagedProducts, setPagedProducts] = useState([])
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(1)
-  const [isLoadingPage, setIsLoadingPage] = useState(true)
-  const [pageError, setPageError] = useState('')
-  const [mobileReloadToken, setMobileReloadToken] = useState(0)
-  const loadSeqRef = useRef(0)
-  const listScrollRef = useRef(null)
-  const skipScrollOnMount = useRef(true)
-  const lastScrollTopRef = useRef(0)
-  const [toolsOpen, setToolsOpen] = useState(true)
-
+  // Thông báo từ trang chi tiết (lưu xong quay lại danh sách).
   useEffect(() => {
     const notice = location.state?.notice
     if (!notice) return
-    navigate(location.pathname, { replace: true, state: null })
-    void alert({
-      title: notice.title || 'Thành công',
-      message: notice.message || '',
-      variant: notice.variant || 'success',
-    })
-  }, [alert, location.pathname, location.state, navigate])
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    toast.success(notice.title || 'Đã lưu', notice.message ? { description: notice.message } : undefined)
+  }, [location.pathname, location.search, location.state, navigate, toast])
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const next = search.trim()
-      setDebouncedSearch(next)
-      setPage(1)
-    }, SEARCH_DEBOUNCE_MS)
-    return () => window.clearTimeout(timer)
-  }, [search])
-
-  const loadMobileProducts = useCallback(async () => {
-    if (isLgUp) return
-    const seq = ++loadSeqRef.current
-    setIsLoadingPage(true)
-    setPageError('')
+  function changeView(next) {
+    setView(next)
     try {
-      const result = await fetchProductsApi({
-        page,
-        limit: PAGE_SIZE,
-        q: debouncedSearch,
-        stock: lowStockOnly ? 'low' : undefined,
-      })
-      if (seq !== loadSeqRef.current) return
-      const rows = Array.isArray(result.data) ? result.data : []
-      setPagedProducts(rows)
-      const pagination = result.pagination || {}
-      const nextTotal = pagination.total != null ? Number(pagination.total) : rows.length
-      const nextTotalPages =
-        pagination.totalPages != null
-          ? Math.max(1, Number(pagination.totalPages))
-          : Math.max(1, Math.ceil(nextTotal / PAGE_SIZE))
-      setTotal(Number.isFinite(nextTotal) ? nextTotal : rows.length)
-      setTotalPages(Number.isFinite(nextTotalPages) ? nextTotalPages : 1)
-      if (page > nextTotalPages) setPage(nextTotalPages)
-    } catch (err) {
-      if (seq !== loadSeqRef.current) return
-      setPageError(err.message || 'Không thể tải danh sách.')
-    } finally {
-      if (seq === loadSeqRef.current) setIsLoadingPage(false)
+      localStorage.setItem(VIEW_KEY, next)
+    } catch {
+      // chỉ là tuỳ chọn hiển thị
     }
-  }, [isLgUp, page, debouncedSearch, lowStockOnly])
+  }
 
-  useEffect(() => {
-    void loadMobileProducts()
-  }, [loadMobileProducts, mobileReloadToken])
-
-  const load = useCallback(async () => {
-    await mutateProducts()
-    setMobileReloadToken((token) => token + 1)
-  }, [mutateProducts])
-
-  const safePage = Math.min(page, totalPages)
-  const pageFrom = total ? (safePage - 1) * PAGE_SIZE + 1 : 0
-  const pageTo = Math.min(safePage * PAGE_SIZE, total)
-  const pageButtons = useMemo(
-    () => buildPageButtons(totalPages, safePage),
-    [totalPages, safePage],
-  )
-
-  useEffect(() => {
-    if (isLgUp || skipScrollOnMount.current) {
-      skipScrollOnMount.current = false
-      return
-    }
-    listScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
-    setToolsOpen(true)
-    lastScrollTopRef.current = 0
-  }, [safePage, isLgUp])
-
-  useEffect(() => {
-    if (isLgUp) {
-      setToolsOpen(true)
-      return undefined
-    }
-    const el = listScrollRef.current
-    if (!el) return undefined
-    const onScroll = () => {
-      const top = el.scrollTop
-      const delta = top - lastScrollTopRef.current
-      lastScrollTopRef.current = top
-      if (top <= 12) {
-        setToolsOpen(true)
-        return
-      }
-      if (delta > SCROLL_TOGGLE_DELTA) setToolsOpen(false)
-      else if (delta < -SCROLL_TOGGLE_DELTA) setToolsOpen(true)
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [isLgUp, isLoadingPage])
+  function toggleLow() {
+    const next = new URLSearchParams(searchParams)
+    if (lowOnly) next.delete('stock')
+    else next.set('stock', 'low')
+    setSearchParams(next, { replace: true })
+  }
 
   const filtered = useMemo(() => {
-    const keyword = search.trim().toLowerCase()
-    const inventory = lowStockOnly
-      ? products.filter((item) => {
-          if (!item.active) return false
-          if (Number(item.stock) <= 5) return true
-          return (item.colors || []).some((color) => Number(color.stock) <= 5)
-        })
-      : products
-    if (!keyword) return inventory
-    return inventory.filter((item) =>
-      [item.code, item.name, item.description, ...(item.categories || []).map((c) => c.name)]
-        .join(' ')
-        .toLowerCase()
-        .includes(keyword),
-    )
-  }, [products, search, lowStockOnly])
+    const q = normalizeVi(search.trim())
+    const list = products.filter((item) => {
+      if (status === 'active' && item.active === false) return false
+      if (status === 'hidden' && item.active !== false) return false
+      if (lowOnly && !(item.active !== false && stockState(item) !== 'ok')) return false
+      if (categoryId && !(item.categoryIds || []).includes(categoryId)) return false
+      if (!q) return true
+      return normalizeVi([item.code, item.name, ...(item.categories || []).map((c) => c.name)].join(' ')).includes(q)
+    })
+    return SORTERS[sort] ? [...list].sort(SORTERS[sort]) : list
+  }, [products, search, status, lowOnly, categoryId, sort])
 
-  const desktopPageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const desktopSafePage = Math.min(desktopPage, desktopPageCount)
-  const desktopProducts = filtered.slice((desktopSafePage - 1) * PAGE_SIZE, desktopSafePage * PAGE_SIZE)
-  const desktopIds = desktopProducts.map((item) => item.id)
+  useEffect(() => setShown(PAGE_SIZE), [search, status, lowOnly, categoryId, sort])
 
-  const mobileList = isLgUp ? filtered : pagedProducts
-  const mobileIds = useMemo(() => mobileList.map((item) => item.id), [mobileList])
-  const allMobileSelected =
-    mobileIds.length > 0 && mobileIds.every((id) => selectedIds.includes(id))
+  const visible = filtered.slice(0, shown)
+  const allVisibleSelected = visible.length > 0 && visible.every((item) => selectedIds.includes(item.id))
+  const activeCategory = categories.find((item) => item.id === categoryId)
+  const hasFilters = Boolean(search || status !== 'all' || lowOnly || categoryId)
+  const useTable = view === 'table' && isLgUp
 
-  const allFilteredSelected =
-    desktopIds.length > 0 && desktopIds.every((id) => selectedIds.includes(id))
-  const selectedCount = selectedIds.length
+  async function refresh() {
+    await Promise.all([mutateProducts(), globalMutate(swrKeys.inventoryOverview), globalMutate(LOW_STOCK_SWR_KEY)])
+  }
+
+  function clearFilters() {
+    setSearch('')
+    setStatus('all')
+    setCategoryId('')
+    if (lowOnly) toggleLow()
+  }
 
   function toggleSelect(id) {
-    setSelectedIds((previous) =>
-      previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id],
-    )
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
   }
 
-  function toggleSelectAllMobile() {
-    setSelectedIds((previous) => {
-      if (allMobileSelected) {
-        return previous.filter((id) => !mobileIds.includes(id))
-      }
-      return [...new Set([...previous, ...mobileIds])]
+  function toggleSelectVisible() {
+    const ids = visible.map((item) => item.id)
+    setSelectedIds((prev) => (allVisibleSelected ? prev.filter((id) => !ids.includes(id)) : [...new Set([...prev, ...ids])]))
+  }
+
+  const openProduct = (product) => navigate(`/admin/products/${product.id}`)
+
+  async function handleToggleActive(product, active) {
+    if (busy) return
+    setBusy(true)
+    try {
+      await (active ? activateProductApi : deactivateProductApi)(product.id)
+      await refresh()
+      toast.success(active ? `Đã hiện “${product.name}”` : `Đã ẩn “${product.name}”`, {
+        action: { label: 'Hoàn tác', onClick: () => handleToggleActive(product, !active) },
+      })
+    } catch (err) {
+      toast.error('Không thể cập nhật', { description: err.message || 'Thử lại sau.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function askDelete(product) {
+    setConfirmState({
+      title: 'Xoá sản phẩm?',
+      message: `“${product.name}” sẽ biến mất khỏi danh sách quản lý và shop (xoá mềm, không xoá vĩnh viễn).`,
+      confirmLabel: 'Xoá',
+      onConfirm: async () => {
+        setBusy(true)
+        try {
+          await deleteProductApi(product.id)
+          setSelectedIds((prev) => prev.filter((id) => id !== product.id))
+          setConfirmState(null)
+          await refresh()
+          toast.success(`Đã xoá “${product.name}”`)
+        } catch (err) {
+          toast.error('Không thể xoá', { description: err.message || 'Thử lại sau.' })
+        } finally {
+          setBusy(false)
+        }
+      },
     })
-  }
-
-  function toggleSelectAllFiltered() {
-    setSelectedIds((previous) => {
-      if (allFilteredSelected) {
-        return previous.filter((id) => !desktopIds.includes(id))
-      }
-      return [...new Set([...previous, ...desktopIds])]
-    })
-  }
-
-  function clearSelection() {
-    setSelectedIds([])
-  }
-
-
-
-
-
-  function openCreate() {
-    if (isBusy) return
-    navigate('/admin/products/new')
-  }
-
-  function openEdit(product) {
-    if (isBusy) return
-    navigate(`/admin/products/${product.id}`)
   }
 
   function openRestock(product) {
-    if (isBusy || restockBusy) return
+    if (busy || restockBusy) return
     setRestockError('')
     setRestockProduct(product)
-  }
-
-  function closeRestock() {
-    if (restockBusy) return
-    setRestockProduct(null)
-    setRestockError('')
   }
 
   async function handleRestock(payload) {
@@ -399,13 +340,10 @@ function ProductsPage() {
     setRestockError('')
     try {
       await restockProductApi(restockProduct.id, payload)
+      const name = restockProduct.name
       setRestockProduct(null)
-      await load()
-      await alert({
-        title: 'Đã nhập kho',
-        message: `Đã cộng tồn cho “${restockProduct.name}”.`,
-        variant: 'success',
-      })
+      await refresh()
+      toast.success('Đã nhập kho', { description: `Đã cộng tồn cho “${name}”.` })
     } catch (err) {
       setRestockError(err.message || 'Không thể nhập kho.')
     } finally {
@@ -413,538 +351,245 @@ function ProductsPage() {
     }
   }
 
-  async function handleDeactivate(product) {
-    if (isBusy) return
-    const ok = await confirm({
-      title: 'Ẩn sản phẩm',
-      message: `Ẩn “${product.name}”? Sản phẩm vẫn còn trong danh sách, chỉ không hiện trên shop.`,
-      confirmLabel: 'Ẩn',
-      variant: 'danger',
-    })
-    if (!ok) return
-    try {
-      await deactivateProductApi(product.id)
-      await load()
-    } catch (err) {
-      await alert({
-        title: 'Không thể cập nhật',
-        message: err.message || 'Không thể cập nhật.',
-        variant: 'error',
-      })
-    }
-  }
-
-  async function handleActivate(product) {
-    if (isBusy) return
-    try {
-      await activateProductApi(product.id)
-      await load()
-    } catch (err) {
-      await alert({
-        title: 'Không thể cập nhật',
-        message: err.message || 'Không thể cập nhật.',
-        variant: 'error',
-      })
-    }
-  }
-
-  async function handleDelete(product) {
-    if (isBusy) return
-    const ok = await confirm({
-      title: 'Xóa sản phẩm',
-      message: `Xóa mềm “${product.name}”? Sản phẩm sẽ biến mất khỏi danh sách quản lý và shop (không xóa vĩnh viễn).`,
-      confirmLabel: 'Xóa',
-      variant: 'danger',
-    })
-    if (!ok) return
-
-
-    setBusyMessage('Đang xóa sản phẩm...')
-    setIsBusy(true)
-    await new Promise((resolve) => setTimeout(resolve, 80))
-    try {
-      await deleteProductApi(product.id)
-      setSelectedIds((previous) => previous.filter((id) => id !== product.id))
-      await load()
-      setIsBusy(false)
-      await alert({
-        title: 'Đã xóa',
-        message: `“${product.name}” đã được xóa mềm.`,
-        variant: 'success',
-      })
-    } catch (err) {
-      setIsBusy(false)
-      await alert({
-        title: 'Không thể xóa',
-        message: err.message || 'Không thể xóa.',
-        variant: 'error',
-      })
-    }
-  }
-
-  async function handleBulkDelete() {
-    if (isBusy || selectedIds.length === 0) return
-    const ok = await confirm({
-      title: 'Xóa nhiều sản phẩm',
-      message: `Xóa mềm ${selectedIds.length} sản phẩm đã chọn? Chúng sẽ biến mất khỏi danh sách quản lý và shop.`,
-      confirmLabel: `Xóa ${selectedIds.length} sản phẩm`,
-      variant: 'danger',
-    })
-    if (!ok) return
-
-
-    const ids = [...selectedIds]
-    setBusyMessage(`Đang xóa ${ids.length} sản phẩm...`)
-    setIsBusy(true)
-    await new Promise((resolve) => setTimeout(resolve, 80))
-    try {
-      const result = await bulkDeleteProductsApi(ids)
-      clearSelection()
-      await load()
-      setIsBusy(false)
-      await alert({
-        title: 'Đã xóa',
-        message: result.message || `Đã xóa mềm ${ids.length} sản phẩm.`,
-        variant: 'success',
-      })
-    } catch (err) {
-      setIsBusy(false)
-      await alert({
-        title: 'Không thể xóa',
-        message: err.message || 'Không thể xóa.',
-        variant: 'error',
-      })
-    }
-  }
-
-
-  // Mobile: shell giống đơn hàng — header / list / pagination
-  if (!isLgUp) {
-    const iconBtn =
-      'inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line-strong text-primary hover:bg-surface-container-low'
-    const showTools = toolsOpen
-    const listError = pageError || error
-
-    return (
-      <>
-        <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-          <header className="shrink-0 border-b border-line bg-surface-container-lowest">
-            <div className="flex items-center gap-2 px-3 py-2">
-              <h2 className="min-w-0 flex-1 truncate font-display text-base text-primary">
-                Sản phẩm
-              </h2>
-              <Link to="/admin/categories" className={iconBtn} title="Danh mục" aria-label="Danh mục">
-                <MaterialIcon name="category" className="text-lg" />
-              </Link>
-              <Link to="/admin/accessories" className={iconBtn} title="Phụ kiện" aria-label="Phụ kiện">
-                <MaterialIcon name="redeem" className="text-lg" />
-              </Link>
-              <button
-                type="button"
-                onClick={openCreate}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary-container"
-                title="Thêm sản phẩm"
-                aria-label="Thêm sản phẩm"
-              >
-                <MaterialIcon name="add" className="text-lg" />
-              </button>
+  const columns = useMemo(
+    () => [
+      {
+        key: 'name',
+        header: 'Sản phẩm',
+        minWidth: 280,
+        sortable: true,
+        hideable: false,
+        render: (p) => (
+          <div className="flex min-w-0 items-center gap-2.5 py-1">
+            <ProductThumb product={p} size={36} />
+            <div className="min-w-0">
+              <p className="truncate font-medium text-on-surface">{p.name}</p>
+              <p className="font-num text-caption text-warm-600">{p.code || '—'}</p>
             </div>
-
-            <div
-              className={[
-                'grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-                showTools
-                  ? 'grid-rows-[1fr] opacity-100'
-                  : 'pointer-events-none grid-rows-[0fr] opacity-0',
-              ].join(' ')}
-              aria-hidden={!showTools}
-            >
-              <div className="min-h-0 overflow-hidden">
-                <div className="space-y-1.5 border-t border-line px-2 pb-2 pt-1.5">
-                  {selectedCount > 0 ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-on-surface-variant">{selectedCount} chọn</span>
-                      <button
-                        type="button"
-                        onClick={clearSelection}
-                        className="min-h-10 rounded-lg px-3 text-xs text-on-surface-variant hover:bg-surface-container-low"
-                      >
-                        Bỏ
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleBulkDelete()}
-                        className="min-h-10 rounded-lg bg-danger-soft px-3 text-xs font-semibold text-danger disabled:opacity-50"
-                      >
-                        Xóa
-                      </button>
-                    </div>
-                  ) : null}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <ImeInput
-                      type="search"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Mã / tên sản phẩm…"
-                      tabIndex={showTools ? 0 : -1}
-                      aria-label="Tìm mã hoặc tên sản phẩm"
-                      className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12"
-                    />
-                    <Link to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'} aria-pressed={lowStockOnly}
-                      className={`inline-flex h-11 items-center rounded-xl px-3 text-xs font-semibold ${lowStockOnly ? 'bg-primary text-on-primary' : 'border border-line-strong text-primary'}`}>
-                      Sắp hết hàng
-                    </Link>
-                    {pagedProducts.length > 0 ? (
-                      <label className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-xs text-on-surface-variant">
-                        <input
-                          type="checkbox"
-                          className="h-5 w-5 accent-primary"
-                          checked={allMobileSelected}
-                          onChange={toggleSelectAllMobile}
-                        />
-                        Tất cả
-                      </label>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </header>
-
-          {listError ? (
-            <p
-              className="mx-2 mt-2 shrink-0 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger"
-              role="alert"
-            >
-              {listError}
-            </p>
-          ) : null}
-
-          <div
-            ref={listScrollRef}
-            data-scroll-lock-scrollable
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-2 touch-pan-y [-webkit-overflow-scrolling:touch]"
-            aria-busy={isLoadingPage || undefined}
-          >
-            {isLoadingPage ? (
-              <ProductsListMobileSkeleton rows={8} />
-            ) : (
-              <ProductsListMobile
-                products={pagedProducts}
-                selectedIds={selectedIds}
-                onToggleSelect={toggleSelect}
-                onSelect={openEdit}
-                onRestock={openRestock}
-                onHide={handleDeactivate}
-                onShow={handleActivate}
-                onDelete={handleDelete}
-                busy={isBusy || restockBusy}
-              />
-            )}
           </div>
+        ),
+      },
+      {
+        key: 'categories',
+        header: 'Danh mục',
+        minWidth: 160,
+        sortValue: (p) => (p.categories || []).map((c) => c.name).join(', '),
+        sortable: true,
+        render: (p) => <span className="line-clamp-1 text-warm-600">{(p.categories || []).map((c) => c.name).join(', ') || '—'}</span>,
+      },
+      { key: 'sellPrice', header: 'Giá bán', numeric: true, sortable: true, minWidth: 112, render: (p) => <MoneyText value={p.sellPrice} className="font-medium" /> },
+      { key: 'costPrice', header: 'Giá vốn', numeric: true, sortable: true, defaultHidden: true, minWidth: 112, render: (p) => <MoneyText value={p.costPrice} /> },
+      { key: 'profit', header: 'Lợi nhuận', numeric: true, sortable: true, defaultHidden: true, minWidth: 112, render: (p) => <MoneyText value={p.profit} className="text-success" /> },
+      { key: 'soldCount', header: 'Đã bán', numeric: true, sortable: true, minWidth: 80, render: (p) => <span className="font-num">{p.soldCount || 0}</span> },
+      {
+        key: 'stock',
+        header: 'Tồn kho',
+        minWidth: 220,
+        sortable: true,
+        sortValue: productTotalStock,
+        render: (p) => (
+          <div className="flex flex-wrap items-center gap-1.5 py-1">
+            <span className={cx('w-8 font-num font-semibold tabular-nums', productTotalStock(p) < 0 && 'text-danger')}>{productTotalStock(p)}</span>
+            <StockBadges product={p} />
+            <ColorStockChips product={p} max={3} />
+          </div>
+        ),
+      },
+      {
+        key: 'actions',
+        header: <span className="sr-only">Thao tác</span>,
+        menuLabel: 'Thao tác',
+        hideable: false,
+        align: 'right',
+        width: 88,
+        render: (p) => (
+          <div className="flex items-center justify-end gap-1">
+            <IconButton icon="add_box" label={`Nhập kho ${p.name}`} size="sm" disabled={busy} onClick={() => openRestock(p)} className="text-primary" />
+            <DropdownMenu
+              label={`Thao tác ${p.name}`}
+              align="end"
+              items={productMenuItems(p, { onOpen: openProduct, onRestock: openRestock, onToggleActive: handleToggleActive, onDelete: askDelete })}
+              trigger={(props) => <IconButton icon="more_vert" label="Thêm thao tác" size="sm" disabled={busy} {...props} />}
+            />
+          </div>
+        ),
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [busy, restockBusy],
+  )
 
-          {total > 0 ? (
-            <div className="relative z-10 mt-auto shrink-0 glass-chrome border-t">
-              <div className="flex items-center justify-between gap-2 px-2 py-2">
-                <p className="text-xs tabular-nums text-on-surface-variant">
-                  {pageFrom}–{pageTo}/{total}
-                </p>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={safePage <= 1 || isLoadingPage}
-                    onClick={() => setPage((current) => Math.max(1, current - 1))}
-                    className="h-11 min-w-11 rounded-xl border border-line-strong px-3 text-sm disabled:opacity-40"
-                  >
-                    ‹
-                  </button>
-                  {pageButtons.map((item, index) =>
-                    item === '…' ? (
-                      <span key={`gap-${index}`} className="px-0.5 text-xs text-outline">
-                        …
-                      </span>
-                    ) : (
-                      <button
-                        key={item}
-                        type="button"
-                        disabled={isLoadingPage}
-                        onClick={() => setPage(item)}
-                        className={[
-                          'h-11 min-w-11 rounded-xl px-2 text-sm font-medium tabular-nums',
-                          item === safePage
-                            ? 'bg-primary text-on-primary'
-                            : 'border border-line-strong text-on-surface',
-                        ].join(' ')}
-                      >
-                        {item}
-                      </button>
-                    ),
-                  )}
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages || isLoadingPage}
-                    onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                    className="h-11 min-w-11 rounded-xl border border-line-strong px-3 text-sm disabled:opacity-40"
-                  >
-                    ›
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        <QuickRestockDialog
-          open={Boolean(restockProduct)}
-          product={restockProduct}
-          busy={restockBusy}
-          error={restockError}
-          onClose={closeRestock}
-          onSubmit={handleRestock}
-        />
-        <LoadingOverlay open={isBusy} message={busyMessage} />
-      </>
-    )
-  }
+  const manageMenu = [
+    { label: 'Tồn kho & ưu tiên', icon: 'inventory_2', onSelect: () => navigate('/admin/products/inventory') },
+    { label: 'Danh mục', icon: 'category', onSelect: () => navigate('/admin/categories') },
+    { label: 'Phụ kiện', icon: 'redeem', onSelect: () => navigate('/admin/accessories') },
+  ]
+  const categoryMenu = [
+    { label: 'Mọi danh mục', icon: categoryId ? undefined : 'check', onSelect: () => setCategoryId('') },
+    ...categories.map((item) => ({ label: item.name, icon: categoryId === item.id ? 'check' : undefined, onSelect: () => setCategoryId(item.id) })),
+  ]
+  const sortMenu = SORTS.map((item) => ({ label: item.label, icon: sort === item.value ? 'check' : item.icon, onSelect: () => setSort(item.value) }))
 
   return (
     <div className="flex flex-1 flex-col">
       <AdminPageHeader
-        title="Quản lý sản phẩm"
+        title="Sản phẩm"
+        subtitle={isLoading ? undefined : `${products.length} sản phẩm`}
         actions={
           <>
-            <Button as={Link} to="/admin/categories" variant="secondary" icon="category">Danh mục</Button>
-            <Button as={Link} to="/admin/accessories" variant="secondary" icon="redeem">Phụ kiện</Button>
-            <Button icon="add" onClick={openCreate}>Thêm sản phẩm</Button>
+            {isLgUp ? (
+              <>
+                <Button as={Link} to="/admin/products/inventory" variant="secondary" icon="inventory_2">Tồn kho & ưu tiên</Button>
+                <Button as={Link} to="/admin/categories" variant="secondary" icon="category">Danh mục</Button>
+                <Button as={Link} to="/admin/accessories" variant="secondary" icon="redeem">Phụ kiện</Button>
+              </>
+            ) : (
+              <DropdownMenu label="Quản lý" align="end" items={manageMenu} trigger={(props) => <IconButton icon="tune" label="Quản lý kho & danh mục" variant="secondary" {...props} />} />
+            )}
+            <Button icon="add" onClick={() => navigate('/admin/products/new')}>Thêm sản phẩm</Button>
           </>
         }
       />
 
-      <div className="flex flex-1 flex-col gap-4 px-4 pb-4 lg:px-8 lg:pb-8">
-        <Toolbar>
-          <ImeInput
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-6 lg:px-8">
+        <Toolbar
+          sticky
+          end={
+            <Segmented
+              size="sm"
+              label="Kiểu hiển thị"
+              value={view}
+              onChange={changeView}
+              options={[
+                { value: 'grid', icon: 'grid_view', ariaLabel: 'Lưới' , label: isLgUp ? 'Lưới' : undefined },
+                { value: 'table', icon: isLgUp ? 'table_rows' : 'view_agenda', ariaLabel: isLgUp ? 'Bảng' : 'Danh sách', label: isLgUp ? 'Bảng' : undefined },
+              ]}
+            />
+          }
+        >
+          <Input
+            icon="search"
             type="search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setDesktopPage(1)
-            }}
             aria-label="Tìm mã hoặc tên sản phẩm"
-            placeholder="Tìm mã, tên..."
-            className="h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none transition hover:border-primary/30 focus:border-primary focus:ring-[3px] focus:ring-primary/12 sm:w-72"
+            placeholder="Tìm mã, tên, danh mục…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="w-full sm:w-72"
           />
-          <Button
-            as={Link}
-            to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'}
-            variant={lowStockOnly ? 'primary' : 'secondary'}
-            icon="warning"
-            aria-pressed={lowStockOnly}
-          >
-            Sắp hết hàng
-          </Button>
-          <Button as={Link} to="/admin/products/inventory" variant="secondary" icon="inventory_2">Tồn &amp; ưu tiên</Button>
-          {selectedCount > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-              <Badge tone="brand">Đã chọn {selectedCount}</Badge>
-              <Button variant="ghost" onClick={clearSelection}>Bỏ chọn</Button>
-              <Button variant="danger" icon="delete" onClick={handleBulkDelete}>Xóa đã chọn</Button>
-            </div>
-          ) : null}
+          <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+            {STATUS_FILTERS.map((item) => (
+              <FilterChip key={item.value} selected={status === item.value} onClick={() => setStatus(item.value)}>{item.label}</FilterChip>
+            ))}
+            <FilterChip selected={lowOnly} icon="warning" onClick={toggleLow}>Sắp hết</FilterChip>
+            <DropdownMenu
+              label="Lọc theo danh mục"
+              items={categoryMenu}
+              trigger={(props) => <FilterChip menu selected={Boolean(categoryId)} {...props}>{activeCategory ? activeCategory.name : 'Danh mục'}</FilterChip>}
+            />
+            <DropdownMenu
+              label="Sắp xếp"
+              items={sortMenu}
+              trigger={(props) => <FilterChip menu icon="swap_vert" {...props}>{SORTS.find((item) => item.value === sort)?.label}</FilterChip>}
+            />
+          </div>
         </Toolbar>
 
         {error ? (
-          <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
-            {error}
-          </p>
+          <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{error.message || 'Không tải được sản phẩm.'}</p>
         ) : null}
 
         {isLoading ? (
-          <div className="space-y-2">
-            {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-14 rounded-xl" />)}
-          </div>
+          useTable ? <Skeleton className="h-64 w-full rounded-panel" /> : isLgUp || view === 'grid' ? <GridSkeleton /> : <ProductsListMobileSkeleton />
         ) : filtered.length === 0 ? (
           <EmptyState
-            icon="inventory_2"
-            title="Chưa có sản phẩm"
-            action={<Button icon="add" onClick={openCreate}>Thêm sản phẩm</Button>}
+            icon={hasFilters ? 'search_off' : 'inventory_2'}
+            title={hasFilters ? 'Không có sản phẩm khớp bộ lọc' : 'Chưa có sản phẩm'}
+            description={hasFilters ? 'Bỏ bớt bộ lọc hoặc đổi từ khoá để xem thêm.' : 'Thêm sản phẩm đầu tiên để bắt đầu bán.'}
+            action={hasFilters ? <Button variant="secondary" onClick={clearFilters}>Xoá bộ lọc</Button> : <Button icon="add" onClick={() => navigate('/admin/products/new')}>Thêm sản phẩm</Button>}
           />
-        ) : isLgUp ? (
-          <Table dense>
-            <thead>
-              <tr>
-                <Th className="w-10">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-primary"
-                    checked={allFilteredSelected}
-                    onChange={toggleSelectAllFiltered}
-                    aria-label="Chọn tất cả"
-                  />
-                </Th>
-                <Th>Ảnh</Th>
-                <Th>Mã</Th>
-                <Th>Tên</Th>
-                <Th>Danh mục</Th>
-                <Th numeric>Giá vốn</Th>
-                <Th numeric>Giá bán</Th>
-                <Th numeric>Lợi nhuận</Th>
-                <Th numeric>Đã bán</Th>
-                <Th>Tồn kho</Th>
-                <Th><span className="sr-only">Thao tác</span></Th>
-              </tr>
-            </thead>
-            <tbody>
-              {desktopProducts.map((product) => {
-                const checked = selectedIds.includes(product.id)
-                const negative = Number(product.stock) < 0
-                return (
-                  <Tr
-                    key={product.id}
-                    tabIndex={0}
-                    onClick={() => openEdit(product)}
-                    onKeyDown={(e) => {
-                      if (e.target !== e.currentTarget) return
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        openEdit(product)
-                      }
-                    }}
-                    className={[!product.active ? 'opacity-55' : '', checked ? 'bg-primary/5' : ''].join(' ')}
-                  >
-                    <Td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 accent-primary"
-                        checked={checked}
-                        onChange={() => toggleSelect(product.id)}
-                        aria-label={`Chọn ${product.name}`}
-                      />
-                    </Td>
-                    <Td><ProductThumb product={product} /></Td>
-                    <Td className="whitespace-nowrap font-mono text-xs font-semibold">{product.code}</Td>
-                    <Td>
-                      <p className="font-medium text-on-surface">
-                        {product.name}
-                        {!product.active ? <Badge className="ml-2">Đã ẩn</Badge> : null}
-                      </p>
-                      <ProductColorSwatches colors={product.colors} className="max-w-xs" />
-                    </Td>
-                    <Td className="max-w-[180px] text-xs text-on-surface-variant">
-                      {(product.categories || []).length
-                        ? product.categories.map((item) => item.name).join(', ')
-                        : '—'}
-                    </Td>
-                    <Td numeric>{formatMoney(product.costPrice)}</Td>
-                    <Td numeric className="font-medium">{formatMoney(product.sellPrice)}</Td>
-                    <Td numeric className="text-success">{formatMoney(product.profit)}</Td>
-                    <Td numeric>{product.soldCount || 0}</Td>
-                    <Td className="max-w-[220px]" title={formatProductStockLabel(product)}>
-                      {negative ? (
-                        <Badge tone="danger" dot>Tồn âm</Badge>
-                      ) : null}
-                      <span className={`line-clamp-2 whitespace-normal text-xs font-semibold tabular-nums ${negative ? 'mt-1 block text-danger' : 'text-on-surface'}`}>
-                        {formatProductStockLabel(product)}
-                      </span>
-                    </Td>
-                    <Td className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                      <ProductActionButtons
-                        product={product}
-                        disabled={isBusy || restockBusy}
-                        onRestock={openRestock}
-                        onToggleActive={(item, active) =>
-                          active ? handleActivate(item) : handleDeactivate(item)
-                        }
-                        onDelete={handleDelete}
-                      />
-                    </Td>
-                  </Tr>
-                )
-              })}
-            </tbody>
-          </Table>
+        ) : useTable ? (
+          <DataTable
+            id="products"
+            label="Danh sách sản phẩm"
+            columns={columns}
+            rows={filtered}
+            selectable
+            selectedKeys={selectedIds}
+            onSelectionChange={setSelectedIds}
+            stickyFirstColumn
+            maxHeight="calc(100dvh - 15rem)"
+            onRowOpen={openProduct}
+            rowClassName={(p) => (p.active === false ? 'opacity-60' : '')}
+            toolbar={<span className="text-body text-warm-600">{filtered.length} sản phẩm</span>}
+            bulkActions={(rows) => (
+              <ProductBulkBar variant="inline" ids={rows.map((r) => r.id)} categories={categories} onClear={() => setSelectedIds([])} onDone={refresh} />
+            )}
+            empty={{ title: 'Không có sản phẩm khớp bộ lọc' }}
+          />
         ) : (
-          <div className="space-y-3">
+          <>
             <div className="flex items-center justify-between gap-2">
-              <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface-container-lowest px-3 text-sm text-on-surface">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-primary"
-                  checked={allFilteredSelected}
-                  onChange={toggleSelectAllFiltered}
-                />
-                Chọn tất cả ({filtered.length})
+              <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-dense text-warm-700">
+                <input type="checkbox" className="h-4 w-4 accent-primary" checked={allVisibleSelected} onChange={toggleSelectVisible} />
+                Chọn {visible.length} sản phẩm đang hiện
               </label>
-              <IconButton icon="add" label="Thêm sản phẩm" variant="primary" onClick={openCreate} />
+              <span className="text-dense text-warm-600">{filtered.length} sản phẩm</span>
             </div>
-            {filtered.map((product) => {
-              const checked = selectedIds.includes(product.id)
-              const negative = Number(product.stock) < 0
-              return (
-                <Card
-                  key={product.id}
-                  padding="sm"
-                  className={[!product.active ? 'opacity-60' : '', checked ? 'border-primary/40 bg-primary/5' : ''].join(' ')}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      className="h-5 w-5 shrink-0 accent-primary"
-                      checked={checked}
-                      onChange={() => toggleSelect(product.id)}
-                      aria-label={`Chọn ${product.name}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => openEdit(product)}
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
-                    >
-                      <ProductThumb product={product} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-on-surface">{product.name}</p>
-                        <ProductColorSwatches colors={product.colors} />
-                        <p className="mt-0.5 text-sm font-semibold tabular-nums text-primary">{formatMoney(product.sellPrice)}</p>
-                        <p className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${negative ? 'text-danger' : 'text-on-surface-variant'}`}>
-                          {negative ? <Badge tone="danger" dot>Tồn âm</Badge> : null}
-                          Tồn: {formatProductStockLabel(product)}
-                        </p>
-                        {!product.active ? <p className="mt-0.5 text-xs font-medium text-on-surface-variant">Đã ẩn</p> : null}
-                      </div>
-                    </button>
-                    <ProductMoreMenu
+            {view === 'grid' || isLgUp ? (
+              <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                <AnimatePresence mode="popLayout" initial>
+                  {visible.map((product, index) => (
+                    <ProductCard
+                      key={product.id}
                       product={product}
-                      disabled={isBusy || restockBusy}
+                      index={index}
+                      selected={selectedIds.includes(product.id)}
+                      onToggle={toggleSelect}
                       onRestock={openRestock}
-                      onHide={handleDeactivate}
-                      onShow={handleActivate}
-                      onDelete={handleDelete}
+                      onToggleActive={handleToggleActive}
+                      onDelete={askDelete}
+                      onOpen={openProduct}
+                      busy={busy || restockBusy}
                     />
-                  </div>
-                </Card>
-              )
-            })}
-          </div>
+                  ))}
+                </AnimatePresence>
+              </div>
+            ) : (
+              <ProductsListMobile
+                products={visible}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                onRestock={openRestock}
+                onToggleActive={handleToggleActive}
+                onDelete={askDelete}
+                onOpen={openProduct}
+                busy={busy || restockBusy}
+              />
+            )}
+            {filtered.length > visible.length ? (
+              <div className="flex justify-center pt-1">
+                <Button variant="secondary" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+                  Hiện thêm {Math.min(PAGE_SIZE, filtered.length - visible.length)} sản phẩm
+                </Button>
+              </div>
+            ) : null}
+          </>
         )}
-      </div>
 
-      {isLgUp && !isLoading && filtered.length > 0 ? (
-        <div className="glass-chrome sticky bottom-0 z-10 mt-auto border-t px-4 py-3 lg:px-8">
-          <AdminTablePagination page={desktopSafePage} total={filtered.length} pageSize={PAGE_SIZE} onPageChange={setDesktopPage} />
-        </div>
-      ) : null}
+        {!useTable ? <ProductBulkBar ids={selectedIds} categories={categories} onClear={() => setSelectedIds([])} onDone={refresh} /> : null}
+      </div>
 
       <QuickRestockDialog
         open={Boolean(restockProduct)}
         product={restockProduct}
         busy={restockBusy}
         error={restockError}
-        onClose={closeRestock}
+        onClose={() => !restockBusy && setRestockProduct(null)}
         onSubmit={handleRestock}
       />
-      <LoadingOverlay open={isBusy} message={busyMessage} />
+      <CatalogConfirmModal state={confirmState} busy={busy} onClose={() => !busy && setConfirmState(null)} />
     </div>
   )
 }
 
 export default ProductsPage
-

@@ -1,18 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { AnimatePresence, motion } from 'framer-motion'
 import { ImeTextarea } from '../../../components/common/ImeTextField'
 import { fetchAccessoriesApi } from '../../../api/accessoriesApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { Button } from '../../../components/ui'
-import { useScrollLock } from '../../../hooks/useScrollLock'
-import { modalEnter, overlayFade } from '../../../lib/motion'
+import { Button, Modal, Tabs } from '../../../components/ui'
 import { getAuthToken } from '../../../utils/authStorage'
 import { parseQuickOrderFill, QUICK_ORDER_SAMPLE } from '../../../utils/quickOrderFill'
 
 const textareaClass = 'w-full resize-y rounded-xl border border-line-strong bg-surface-container-lowest px-3 py-2.5 text-[13px] leading-6 text-on-surface outline-none placeholder:text-outline/60 focus:border-primary/40 focus:ring-2 focus:ring-primary/15'
 
-function QuickFillOrderButton({ products = [], onApply, className = '' }) {
+function QuickFillOrderButton({ products = [], onApply, className = '', variant = 'secondary', size = 'md' }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState('ai')
   const [aiInput, setAiInput] = useState('')
@@ -30,7 +26,6 @@ function QuickFillOrderButton({ products = [], onApply, className = '' }) {
   const aiInputRef = useRef(null)
   const formInputRef = useRef(null)
   const requestRef = useRef(null)
-  useScrollLock(open)
   const aiBlocks = aiText.trim().split(/\n\s*\n/u).filter(Boolean)
   const activeOrderIndex = Math.min(selectedOrderIndex, Math.max(0, aiBlocks.length - 1))
 
@@ -46,14 +41,7 @@ function QuickFillOrderButton({ products = [], onApply, className = '' }) {
   useEffect(() => {
     if (!open) return undefined
     const frame = requestAnimationFrame(() => (tab === 'ai' ? aiInputRef : formInputRef).current?.focus())
-    function onKeyDown(event) {
-      if (event.key === 'Escape' && !event.isComposing) close()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      cancelAnimationFrame(frame)
-      document.removeEventListener('keydown', onKeyDown)
-    }
+    return () => cancelAnimationFrame(frame)
   }, [open, tab])
 
   function close() {
@@ -153,35 +141,32 @@ function QuickFillOrderButton({ products = [], onApply, className = '' }) {
   }
 
   return <>
-    <Button ref={triggerRef} variant="secondary" icon="auto_fix_high" className={className} onClick={() => { setErrors([]); setTab('ai'); setOpen(true) }}>
+    <Button ref={triggerRef} variant={variant} size={size} icon="auto_fix_high" className={className} onClick={() => { setErrors([]); setTab('ai'); setOpen(true) }}>
       Điền nhanh
     </Button>
-    {typeof document !== 'undefined' && createPortal(
-      <AnimatePresence>
-        {open && <motion.div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" {...overlayFade}>
-          <button type="button" className="absolute inset-0 bg-on-surface/45 backdrop-blur-sm" aria-label="Đóng điền nhanh" onClick={close} />
-          <motion.div role="dialog" aria-modal="true" aria-labelledby="quick-fill-order-title" {...modalEnter}
-            className="relative z-10 flex max-h-[min(92dvh,48rem)] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl glass-popover sm:rounded-2xl">
-            <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-              <div>
-                <h2 id="quick-fill-order-title" className="font-display text-lg text-primary">Điền nhanh đơn hàng</h2>
-                <p className="mt-0.5 text-xs text-on-surface-variant">Nhập thông tin, xem lại kết quả rồi điền vào đơn.</p>
-              </div>
-              <button type="button" onClick={close} aria-label="Đóng" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container">
-                <MaterialIcon name="close" className="text-xl" />
-              </button>
-            </header>
-            <div role="tablist" aria-label="Cách điền nhanh" className="flex shrink-0 gap-1 border-b border-line px-4 pt-2 sm:px-5">
-              <button type="button" role="tab" aria-selected={tab === 'ai'} onClick={() => switchTab('ai')}
-                className={`inline-flex items-center gap-1.5 rounded-t-xl border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${tab === 'ai' ? 'border-primary bg-primary/5 text-primary' : 'border-transparent text-on-surface-variant hover:bg-surface-container-low'}`}>
-                <MaterialIcon name="auto_awesome" className="text-lg" />Dùng AI
-              </button>
-              <button type="button" role="tab" aria-selected={tab === 'form'} onClick={() => switchTab('form')}
-                className={`inline-flex items-center gap-1.5 rounded-t-xl border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${tab === 'form' ? 'border-primary bg-primary/5 text-primary' : 'border-transparent text-on-surface-variant hover:bg-surface-container-low'}`}>
-                <MaterialIcon name="edit_note" className="text-lg" />Nhập theo form
-              </button>
-            </div>
-            <div data-scroll-lock-scrollable className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5">
+    <Modal
+      open={open}
+      onClose={close}
+      size="lg"
+      title="Điền nhanh đơn hàng"
+      description="Nhập thông tin, xem lại kết quả rồi điền vào đơn."
+      footer={
+        <>
+          <Button variant="secondary" onClick={close}>Hủy</Button>
+          <Button onClick={apply} disabled={loading || !(tab === 'ai' ? aiText : formText).trim()}>
+            {tab === 'ai' && aiBlocks.length > 1 ? `Điền đơn ${activeOrderIndex + 1}` : 'Điền vào đơn'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Tabs
+          label="Cách điền nhanh"
+          value={tab}
+          onChange={switchTab}
+          items={[{ value: 'ai', label: 'Dùng AI' }, { value: 'form', label: 'Nhập theo form' }]}
+        />
+
               {tab === 'ai' ? <>
                 <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-relaxed text-on-surface-variant">
                   Dán nội dung đơn hàng tự nhiên, không cần theo mẫu. Nội dung sẽ được gửi đến Google AI Studio (Gemini) để phân tích; bạn có thể sửa kết quả trước khi điền.
@@ -230,15 +215,8 @@ function QuickFillOrderButton({ products = [], onApply, className = '' }) {
                 <p className="font-semibold">Kiểm tra lại nội dung:</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">{errors.map((error, index) => <li key={`${index}-${error}`}>{error}</li>)}</ul>
               </div>}
-            </div>
-            <footer className="flex shrink-0 justify-end gap-2 border-t border-line px-4 py-3 sm:px-5">
-              <button type="button" onClick={close} className="h-10 rounded-xl border border-line-strong px-4 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low">Hủy</button>
-              <button type="button" onClick={apply} disabled={loading || !(tab === 'ai' ? aiText : formText).trim()}
-                className="h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50">{tab === 'ai' && aiBlocks.length > 1 ? `Điền đơn ${activeOrderIndex + 1}` : 'Điền vào đơn'}</button>
-            </footer>
-          </motion.div>
-        </motion.div>}
-      </AnimatePresence>, document.body)}
+                  </div>
+    </Modal>
   </>
 }
 

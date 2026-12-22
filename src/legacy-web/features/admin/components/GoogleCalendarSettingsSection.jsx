@@ -10,7 +10,8 @@ import {
   updateGoogleCalendarSettingsApi,
 } from '../../../api/googleCalendarApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { Badge, Button, Card, IconButton, Skeleton } from '../../../components/ui'
+import { Badge, Button, Card, IconButton, Skeleton, useToast } from '../../../components/ui'
+import { IME_CONTROL } from './ImeField'
 import { useDialog } from '../../../context/DialogContext'
 import NotifyTimePickerModal, { periodMetaForTime } from './NotifyTimePickerModal'
 
@@ -49,7 +50,14 @@ function normalizeTimeValue(value) {
 }
 
 function GoogleCalendarSettingsSection({ bindActions }) {
-  const { alert, confirm } = useDialog()
+  const { confirm } = useDialog()
+  const toast = useToast()
+  // Giữ chữ ký alert({ title, message, variant }) của các chỗ gọi, nhưng hiện bằng toast
+  const alert = useCallback(({ title, message, variant }) => {
+    if (variant === 'error') toast.error(title, { description: message })
+    else toast.success(title, { description: message })
+    return Promise.resolve()
+  }, [toast])
   const [searchParams, setSearchParams] = useSearchParams()
   const [status, setStatus] = useState(null)
   const [calendarId, setCalendarId] = useState('')
@@ -260,8 +268,8 @@ function GoogleCalendarSettingsSection({ bindActions }) {
   useEffect(() => {
     if (!bindActions) return undefined
     bindActions(
-      <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={saving} disabled={loading}>
-        {saving ? 'Đang lưu...' : 'Lưu'}
+      <Button onClick={handleSave} loading={saving} disabled={loading}>
+        {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
       </Button>,
     )
     return () => bindActions(null)
@@ -335,7 +343,7 @@ async function handleSyncShares() {
       {oauthResult ? (
         <div
           role={oauthResult.ok ? 'status' : 'alert'}
-          className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm ${oauthResult.ok ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}
+          className={`flex items-start gap-2 rounded-field px-4 py-3 text-body ${oauthResult.ok ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}
         >
           <MaterialIcon name={oauthResult.ok ? 'check_circle' : 'error'} className="mt-0.5 shrink-0 text-lg" />
           <p className="min-w-0 flex-1">
@@ -347,7 +355,7 @@ async function handleSyncShares() {
       ) : null}
 
       {error ? (
-        <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
+        <p className="rounded-field bg-danger-soft px-4 py-3 text-body text-danger" role="alert">
           {error}
         </p>
       ) : null}
@@ -361,7 +369,7 @@ async function handleSyncShares() {
       ) : (
         <div className="grid flex-1 gap-6 xl:grid-cols-2 xl:gap-8">
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-container-low px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-field border border-line bg-warm-50 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-[13px] font-medium text-outline">Kết nối</p>
                 <p className="mt-0.5 text-sm text-on-surface-variant">
@@ -404,7 +412,7 @@ async function handleSyncShares() {
               </div>
             </div>
 
-            <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line px-4 py-3">
+            <label className="flex min-h-12 items-center gap-3 rounded-field border border-line px-4 py-3">
               <input
                 type="checkbox"
                 checked={enabled}
@@ -429,7 +437,7 @@ async function handleSyncShares() {
                     value={calendarId}
                     onChange={(event) => setCalendarId(event.target.value)}
                     placeholder="primary hoặc xxx@group.calendar.google.com"
-                    className="input-glass mt-1.5 !h-11 !py-0 text-sm"
+                    className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
                   />
                 </label>
                 <Button
@@ -458,7 +466,7 @@ async function handleSyncShares() {
                 value={emailsText}
                 onChange={(event) => setEmailsText(event.target.value)}
                 placeholder="a@gmail.com, b@gmail.com"
-                className="input-glass mt-1.5 !h-11 !py-0 text-sm"
+                className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
               />
               <p className="mt-1.5 text-xs leading-relaxed text-on-surface-variant">
                 Gỡ Gmail chỉ thu hồi quyền xem lịch shop; event đơn vẫn giữ trên Calendar ID ở trên.
@@ -466,7 +474,7 @@ async function handleSyncShares() {
             </label>
           </div>
 
-          <Card className="flex min-h-0 flex-col bg-surface-container-low/50">
+          <Card className="flex min-h-0 flex-col bg-warm-50">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[15px] font-semibold text-on-surface">Giờ nhắc trong ngày</p>

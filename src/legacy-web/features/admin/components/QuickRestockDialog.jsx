@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import NumericInput from '../../../components/common/NumericInput'
 import { Button, Modal } from '../../../components/ui'
 import { normalizeColorStock } from '../../../utils/productColors'
+import { AnimatedNumber } from './productStock'
 
 const inputClass =
   'h-11 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-center text-sm tabular-nums outline-none transition hover:border-primary/30 focus:border-primary focus:ring-[3px] focus:ring-primary/12 disabled:bg-surface-container-low'
@@ -131,11 +132,11 @@ function QuickRestockDialog({ open, product, busy = false, error = '', onClose, 
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/5 px-3 py-2 text-sm">
           <span className="text-on-surface-variant">
-            Tổng nhập: <strong className="tabular-nums text-primary">+{totalAdd}</strong>
+            Tổng nhập: <strong className="tabular-nums text-primary">+<AnimatedNumber from={totalAdd} value={totalAdd} /></strong>
           </span>
           <span className="text-on-surface-variant">
             Tồn sau:{' '}
-            <strong className={`tabular-nums ${nextTotal < 0 ? 'text-danger' : 'text-on-surface'}`}>{nextTotal}</strong>
+            <strong className="font-semibold"><AnimatedNumber from={nextTotal} value={nextTotal} className={nextTotal < 0 ? 'text-danger' : 'text-on-surface'} /></strong>
           </span>
         </div>
 

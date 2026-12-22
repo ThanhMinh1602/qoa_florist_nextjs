@@ -44,6 +44,7 @@ const EMPTY_FORM = {
   sellPrice: '',
   otherCost: '',
   soldCount: '',
+  minStock: '',
   stock: 0,
   active: true,
 }
@@ -164,6 +165,7 @@ function toForm(product) {
     sellPrice: product.sellPrice ?? '',
     otherCost: product.otherCost ?? '',
     soldCount: product.soldCount ?? 0,
+    minStock: product.minStock ?? 0,
     stock: sumColorStocks(colors),
     active: product.active !== false,
   }
@@ -1490,6 +1492,23 @@ function ProductFormDialog({
                   )}
                 </div>
               ))}
+            </div>
+            <div className="max-w-xs">
+              <span className={labelClass}>Báo khi còn ≤</span>
+              {readOnly ? (
+                <p className={`${readValueClass} tabular-nums`}>{Number(values.minStock) > 0 ? `${values.minStock} cái` : 'Không đặt ngưỡng'}</p>
+              ) : (
+                <NumericInput
+                  inputMode="numeric"
+                  autoComplete="off"
+                  aria-label="Báo khi tồn còn ít hơn hoặc bằng"
+                  value={values.minStock === '' || values.minStock == null ? '' : String(values.minStock)}
+                  onChange={(next) => onChange('minStock', next)}
+                  placeholder="0"
+                  className={`${fieldClass} tabular-nums`}
+                />
+              )}
+              <p className="mt-1 text-xs text-outline">Tồn tổng bằng hoặc thấp hơn số này sẽ hiện ở danh sách Sắp hết và gửi cảnh báo. Để 0 nếu không cần.</p>
             </div>
             {readOnly ? (
               <p className="text-sm text-on-surface">

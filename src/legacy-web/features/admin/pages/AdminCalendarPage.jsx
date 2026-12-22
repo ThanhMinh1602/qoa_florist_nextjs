@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { fetchCustomRequestsApi } from '../../../api/notificationsApi'
 import { fetchGoogleCalendarStatusApi } from '../../../api/googleCalendarApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { Button, Card, IconButton } from '../../../components/ui'
+import { Button, Card, EmptyState, IconButton, Skeleton } from '../../../components/ui'
 import ViDatePicker from '../../../components/common/ViDatePicker'
 import { formatDeliverySlotDisplay, formatViDate } from '../../../utils/dateFormat'
+import { durations, easings, springs } from '../../../lib/motion'
 
 const WEEKDAY_LABELS = [
   'Thứ Hai',
@@ -381,8 +383,8 @@ function AdminCalendarPage() {
         <Card as="section" padding="none" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <div className="min-w-0">
-              <h3 className="text-base font-semibold text-primary">{monthLabel}</h3>
-              <p className="text-xs text-on-surface-variant">
+              <h1 className="text-title font-semibold text-on-surface">{monthLabel}</h1>
+              <p className="text-dense text-warm-600">
                 {ordersLoading ? 'Đang tải đơn...' : `${orders.length} đơn trong tháng`}
               </p>
             </div>
@@ -408,6 +410,9 @@ function AdminCalendarPage() {
               <Button as={Link} variant="secondary" icon="tune" to="/admin/settings/google-calendar">
                 <span className="hidden sm:inline">Cấu hình</span>
               </Button>
+              <Button as={Link} variant="secondary" icon="view_kanban" to="/admin/manage?view=calendar">
+                <span className="hidden sm:inline">Tuần trong Đơn hàng</span>
+              </Button>
             </div>
           </div>
 
@@ -418,7 +423,7 @@ function AdminCalendarPage() {
                 <span
                   key={key}
                   className={[
-                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-on-surface',
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-medium text-on-surface',
                     tone.legend,
                   ].join(' ')}
                 >
@@ -430,13 +435,13 @@ function AdminCalendarPage() {
           </div>
 
           {ordersError ? (
-            <p className="mx-4 mt-3 shrink-0 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger sm:mx-5" role="alert">
+            <p className="mx-4 mt-3 shrink-0 rounded-field bg-danger-soft px-3 py-2 text-dense text-danger sm:mx-5" role="alert">
               {ordersError}
             </p>
           ) : null}
 
           {ordersTruncated ? (
-            <p className="mx-4 mt-3 shrink-0 rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning sm:mx-5" role="status">
+            <p className="mx-4 mt-3 shrink-0 rounded-field bg-warning-soft px-3 py-2 text-dense text-warning sm:mx-5" role="status">
               Tháng này có quá nhiều đơn nên chưa hiển thị đủ. Hãy lọc theo ngày trong trang Đơn hàng để xem phần còn lại.
             </p>
           ) : null}
@@ -447,14 +452,18 @@ function AdminCalendarPage() {
                 {WEEKDAY_LABELS.map((label) => (
                   <div
                     key={label}
-                    className="px-1 py-1 text-center text-xs font-semibold text-on-surface-variant sm:py-1.5"
+                    className="px-1 py-1 text-center text-caption font-medium text-warm-600 sm:py-1.5"
                   >
                     {label}
                   </div>
                 ))}
               </div>
 
-              <div
+              <motion.div
+                key={`${year}-${month}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: durations.base, ease: easings.emphasized }}
                 className="grid min-h-0 flex-1 grid-cols-7 gap-1"
                 style={{
                   gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))`,
@@ -477,7 +486,7 @@ function AdminCalendarPage() {
                       onClick={() => cell.inMonth && setSelectedIso(cell.iso)}
                       disabled={!cell.inMonth}
                       className={[
-                        'flex h-full min-h-0 flex-col overflow-hidden rounded-xl border p-1 text-left transition sm:p-1.5',
+                        'flex h-full min-h-0 flex-col overflow-hidden rounded-field border p-1 text-left transition sm:p-1.5',
                         cell.inMonth
                           ? [tone.cell, tone.cellHover].join(' ')
                           : 'cursor-default border-transparent bg-surface-container-low/50 opacity-50',
@@ -506,7 +515,7 @@ function AdminCalendarPage() {
                             <span
                               key={order.id}
                               className={[
-                                'truncate rounded-md px-1 py-0.5 text-[11px] font-medium leading-tight ring-1 ring-inset',
+                                'truncate rounded-item px-1 py-0.5 text-caption font-medium ring-1 ring-inset',
                                 orderTone.chip,
                               ].join(' ')}
                               title={`${order.invoiceCode} · ${orderTone.label} · ${order.deliveryRecipientName || order.customerName || ''}`}
@@ -516,7 +525,7 @@ function AdminCalendarPage() {
                           )
                         })}
                         {more > 0 ? (
-                          <span className="pointer-events-none absolute bottom-0 right-0 rounded-md bg-surface-container-lowest/90 px-1 py-0.5 text-[11px] font-semibold leading-none text-on-surface-variant">
+                          <span className="pointer-events-none absolute bottom-0 right-0 rounded-item bg-surface-container-lowest/90 px-1 py-0.5 text-caption font-semibold leading-none text-warm-600">
                             +{more}
                           </span>
                         ) : null}
@@ -524,7 +533,7 @@ function AdminCalendarPage() {
                     </button>
                   )
                 })}
-              </div>
+              </motion.div>
             </div>
           </div>
         </Card>
@@ -533,8 +542,8 @@ function AdminCalendarPage() {
           <div className="shrink-0 border-b border-line px-4 py-3 sm:px-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-base font-semibold text-primary">Chi tiết ngày</h3>
-                <p className="mt-0.5 text-xs text-on-surface-variant">
+                <h2 className="text-title-sm font-semibold text-on-surface">Chi tiết ngày</h2>
+                <p className="mt-0.5 text-dense text-warm-600">
                   {formatVietnameseDate(selectedIso)}
                 </p>
               </div>
@@ -549,7 +558,7 @@ function AdminCalendarPage() {
                     {selectedDayTone.label}
                   </span>
                 ) : null}
-                <p className="text-xs text-outline">{selectedOrders.length} đơn</p>
+                <p className="text-dense text-warm-600"><span className="font-num">{selectedOrders.length}</span> đơn</p>
               </div>
             </div>
             {selectedIso === today ? null : (
@@ -565,44 +574,51 @@ function AdminCalendarPage() {
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5">
             {ordersLoading ? (
-              <p className="py-6 text-sm text-on-surface-variant" aria-busy="true">Đang tải...</p>
+              <div className="space-y-3 py-4" aria-busy="true" aria-label="Đang tải đơn">
+                {[0, 1, 2].map((n) => <Skeleton key={n} className="h-14 w-full" />)}
+              </div>
             ) : selectedOrders.length === 0 ? (
-              <p className="py-6 text-sm text-on-surface-variant">Không có đơn giao ngày này.</p>
+              <EmptyState icon="event_available" title="Không có đơn giao ngày này" description="Chọn ngày khác trên lịch để xem đơn." />
             ) : (
-              <ul className="divide-y divide-outline-variant/20">
-                {selectedOrders.map((order) => {
+              <ul key={selectedIso} className="divide-y divide-line">
+                {selectedOrders.map((order, index) => {
                   const orderTone = TONE[getOrderTone(order, today)]
                   return (
-                    <li key={order.id}>
+                    <motion.li
+                      key={order.id}
+                      initial={{ opacity: 0, x: 8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ ...springs.layout, delay: Math.min(index, 8) * 0.03 }}
+                    >
                       <Link
-                        to={`/admin/manage?highlight=${encodeURIComponent(order.id)}`}
-                        className="flex items-start gap-3 py-3 transition hover:bg-surface-container-low/70"
+                        to={`/admin/manage?sheet=${encodeURIComponent(order.id)}`}
+                        className="flex items-start gap-3 py-3 transition hover:bg-warm-50"
                       >
                         <span
                           className={[
-                            'mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset',
+                            'mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-caption font-semibold ring-1 ring-inset',
                             orderTone.chip,
                           ].join(' ')}
                         >
                           {orderTone.label}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-on-surface">
+                          <span className="block truncate text-body font-medium text-on-surface">
                             {order.invoiceCode || '—'} ·{' '}
                             {order.deliveryRecipientName || order.customerName}
                           </span>
-                          <span className="mt-0.5 block truncate text-xs text-on-surface-variant">
+                          <span className="mt-0.5 block truncate text-dense text-warm-600">
                             {orderDetailMeta(order)}
                           </span>
                           {formatViDate(order.shipDate || order.deliveryDate) ? (
-                            <span className="mt-0.5 block text-xs text-outline">
+                            <span className="mt-0.5 block text-caption text-warm-500">
                               Ngày giao: {formatViDate(order.shipDate || order.deliveryDate)}
                             </span>
                           ) : null}
                         </span>
                         <MaterialIcon name="chevron_right" className="mt-0.5 text-outline" />
                       </Link>
-                    </li>
+                    </motion.li>
                   )
                 })}
               </ul>

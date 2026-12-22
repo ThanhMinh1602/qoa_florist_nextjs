@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import useSWR from 'swr'
+import { AnimatePresence, motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { Badge, Button, Card, EmptyState, Input, Skeleton, StatCard, Tabs, cx } from '../../../components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, Input, Skeleton, StatCard, Tabs, cx, useToast } from '../../../components/ui'
 import AdminPageHeader from '../components/AdminPageHeader'
-import { fetchInventoryOverviewApi } from '../../../api/productsApi'
+import { fetchInventoryOverviewApi, fetchLowStockProductsApi, restockProductApi } from '../../../api/productsApi'
+import { useProducts } from '../../../hooks/swr'
+import { easings, springs } from '../../../lib/motion'
+import QuickRestockDialog from '../components/QuickRestockDialog'
+import { AnimatedNumber, ColorStockChips, LOW_STOCK_SWR_KEY, ProductThumb as CatalogThumb, productTotalStock } from '../components/productStock'
 import { swrKeys } from '../../../hooks/swr/keys'
 import { isoToDmY } from '../../../utils/dateFormat'
 import { cloudinaryUrl } from '../../../utils/cloudinaryUrl'
@@ -137,22 +142,118 @@ function StockBars({ row }) {
         aria-label={`Tồn phủ ${stockPct}% nhu cầu, còn thiếu ${needPct}%`}
       >
         <div className="flex h-full w-full">
-          <div className={`h-full ${style.bar}`} style={{ width: `${stockPct}%` }} />
-          {needPct > 0 ? <div className="h-full bg-danger/30" style={{ width: `${needPct}%` }} /> : null}
+          <motion.div className={`h-full ${style.bar}`} initial={{ width: 0 }} animate={{ width: `${stockPct}%` }} transition={{ duration: 0.6, ease: easings.emphasized }} />
+          {needPct > 0 ? <motion.div className="h-full bg-danger/30" initial={{ width: 0 }} animate={{ width: `${needPct}%` }} transition={{ duration: 0.6, delay: 0.08, ease: easings.emphasized }} /> : null}
         </div>
       </div>
     </div>
   )
 }
 
+const LOW_PREVIEW = 6
+
+function LowStockSection({ items, loading, error, onRestock }) {
+  const [expanded, setExpanded] = useState(false)
+  const shown = expanded ? items : items.slice(0, LOW_PREVIEW)
+
+  return (
+    <Card padding="none" className="overflow-hidden">
+      <div className="px-4 pt-4 lg:px-5">
+        <CardHeader
+          title={
+            <span className="inline-flex items-center gap-2">
+              Sắp hết hàng
+              {!loading ? <Badge tone={items.length ? 'warning' : 'success'}>{items.length}</Badge> : null}
+            </span>
+          }
+          subtitle="Tồn tổng bằng hoặc dưới ngưỡng báo, hoặc đang âm kho. Đặt ngưỡng “Báo khi còn ≤” ở trang chi tiết sản phẩm."
+        />
+      </div>
+      {error ? (
+        <p className="mx-4 mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{error.message || 'Không tải được danh sách sắp hết.'}</p>
+      ) : loading ? (
+        <div className="grid gap-2 px-4 pb-4 sm:grid-cols-2 xl:grid-cols-3 lg:px-5" aria-hidden>
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
+        </div>
+      ) : items.length === 0 ? (
+        <p className="flex items-center gap-2 px-4 pb-4 text-sm text-on-surface-variant lg:px-5">
+          <MaterialIcon name="check_circle" className="text-success" />
+          Không có sản phẩm nào sắp hết.
+        </p>
+      ) : (
+        <>
+          <ul className="grid gap-2 px-4 pb-4 sm:grid-cols-2 xl:grid-cols-3 lg:px-5">
+            <AnimatePresence initial mode="popLayout">
+              {shown.map((product, index) => {
+                const total = productTotalStock(product)
+                const negative = total < 0
+                return (
+                  <motion.li
+                    key={product.id}
+                    layout="position"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.97 }}
+                    whileHover={{ y: -2, transition: { duration: 0.16 } }}
+                    transition={{ layout: springs.layout, default: { duration: 0.24, ease: easings.emphasized, delay: Math.min(index, 8) * 0.04 } }}
+                    className={cx('flex items-center gap-3 rounded-xl border p-2.5', negative ? 'border-danger-line bg-danger-soft/40' : 'border-warning-line bg-warning-soft/40')}
+                  >
+                    <CatalogThumb product={product} size={48} />
+                    <div className="min-w-0 flex-1">
+                      <Link to={`/admin/products/${product.id}`} className="block truncate text-sm font-medium text-on-surface hover:text-primary">
+                        {product.name}
+                      </Link>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-on-surface-variant">
+                        <span>
+                          Tồn <AnimatedNumber from={0} value={total} className={cx('text-sm font-semibold', negative ? 'text-danger' : 'text-warning')} />
+                        </span>
+                        {Number(product.minStock) > 0 ? <span>Báo khi ≤ <span className="font-num">{product.minStock}</span></span> : null}
+                      </p>
+                      <ColorStockChips product={product} max={3} className="mt-1" />
+                    </div>
+                    <Button size="sm" variant="secondary" icon="add_box" onClick={() => onRestock(product)}>
+                      Nhập
+                    </Button>
+                  </motion.li>
+                )
+              })}
+            </AnimatePresence>
+          </ul>
+          {items.length > LOW_PREVIEW ? (
+            <div className="border-t border-line px-4 py-2 lg:px-5">
+              <Button variant="ghost" size="sm" iconRight={expanded ? 'expand_less' : 'expand_more'} onClick={() => setExpanded((v) => !v)}>
+                {expanded ? 'Thu gọn' : `Xem tất cả ${items.length} sản phẩm`}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      )}
+    </Card>
+  )
+}
+
 function InventoryOverviewPage() {
+  const toast = useToast()
   const { data, error, isLoading, mutate } = useSWR(
     swrKeys.inventoryOverview,
     () => fetchInventoryOverviewApi().then((res) => res.data),
     { refreshInterval: 60_000 },
   )
+  const {
+    data: lowData,
+    error: lowError,
+    isLoading: lowLoading,
+    mutate: mutateLow,
+  } = useSWR(LOW_STOCK_SWR_KEY, () => fetchLowStockProductsApi().then((res) => res.data || []), { refreshInterval: 60_000 })
+  const { products, mutate: mutateProducts } = useProducts()
+  const productById = useMemo(() => new Map(products.map((item) => [item.id, item])), [products])
+  const lowItems = lowData || []
+
   const [filter, setFilter] = useState('priority')
   const [query, setQuery] = useState('')
+  const [restockProduct, setRestockProduct] = useState(null)
+  const [restockBusy, setRestockBusy] = useState(false)
+  const [restockError, setRestockError] = useState('')
 
   const rows = data?.rows || []
   const summary = data?.summary || {
@@ -184,6 +285,33 @@ function InventoryOverviewPage() {
       .map((item) => item.row)
   }, [rows, filter, query])
 
+  async function refreshAll() {
+    await Promise.all([mutate(), mutateLow(), mutateProducts()])
+  }
+
+  function openRestock(product) {
+    if (!product || restockBusy) return
+    setRestockError('')
+    setRestockProduct(product)
+  }
+
+  async function handleRestock(payload) {
+    if (!restockProduct || restockBusy) return
+    setRestockBusy(true)
+    setRestockError('')
+    try {
+      await restockProductApi(restockProduct.id, payload)
+      const name = restockProduct.name
+      setRestockProduct(null)
+      await refreshAll()
+      toast.success('Đã nhập kho', { description: `Đã cộng tồn cho “${name}”.` })
+    } catch (err) {
+      setRestockError(err.message || 'Không thể nhập kho.')
+    } finally {
+      setRestockBusy(false)
+    }
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <AdminPageHeader
@@ -191,7 +319,7 @@ function InventoryOverviewPage() {
         subtitle="So sánh kho hiện tại với đơn Chưa giao / Đang lên đơn — biết thiếu bao nhiêu và làm gì trước."
         actions={
           <>
-            <Button variant="secondary" icon="refresh" onClick={() => mutate()}>Làm mới</Button>
+            <Button variant="secondary" icon="refresh" onClick={() => refreshAll()}>Làm mới</Button>
             <Button variant="secondary" as={Link} to="/admin/products">Danh sách SP</Button>
           </>
         }
@@ -202,11 +330,13 @@ function InventoryOverviewPage() {
         className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-[calc(var(--admin-bottom-nav-offset)+1rem)] lg:px-8 lg:pb-8"
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatCard label="Cần làm thêm" value={summary.totalNeedToMake} icon="build" tone="danger" />
-          <StatCard label="Món ưu tiên" value={summary.priorityCount} icon="priority_high" tone="warning" />
-          <StatCard label="Tổng tồn" value={summary.totalStock} icon="inventory_2" tone="brand" />
-          <StatCard label="Nhu cầu đơn" value={summary.totalDemand} icon="receipt_long" tone="info" />
+          <StatCard label="Cần làm thêm" value={<AnimatedNumber from={0} value={summary.totalNeedToMake} />} icon="build" tone="danger" />
+          <StatCard label="Món ưu tiên" value={<AnimatedNumber from={0} value={summary.priorityCount} />} icon="priority_high" tone="warning" />
+          <StatCard label="Tổng tồn" value={<AnimatedNumber from={0} value={summary.totalStock} />} icon="inventory_2" tone="brand" />
+          <StatCard label="Nhu cầu đơn" value={<AnimatedNumber from={0} value={summary.totalDemand} />} icon="receipt_long" tone="info" />
         </div>
+
+        <LowStockSection items={lowItems} loading={lowLoading && !lowData} error={lowError} onRestock={openRestock} />
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="max-w-full overflow-x-auto">
@@ -250,86 +380,119 @@ function InventoryOverviewPage() {
           />
         ) : null}
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((row) => {
-            const style = PRIORITY_STYLE[row.priority] || PRIORITY_STYLE.idle
-            const negative = row.stock < 0
-            const orderIds = Array.isArray(row.orderIds) ? row.orderIds : []
-            const cappedIds = orderIds.length > MAX_ORDER_IDS_LINK
-            return (
-              <Card
-                as="article"
-                key={row.key}
-                padding="none"
-                className={cx('p-3.5', negative ? 'border-danger' : style.card)}
-              >
-                <div className="flex items-start gap-3">
-                  <ProductThumb row={row} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-on-surface">{row.productName}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-on-surface-variant">
-                          {row.code ? <span className="font-mono">{row.code}</span> : null}
-                          {row.custom ? <span className="text-warning">Ngoài catalog</span> : null}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap justify-end gap-1">
-                        {negative ? <Badge tone="danger" dot>Tồn âm</Badge> : null}
-                        <Badge tone={style.tone}>{row.priorityLabel}</Badge>
+        <div className="relative grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <AnimatePresence initial mode="popLayout">
+            {filtered.map((row, index) => {
+              const style = PRIORITY_STYLE[row.priority] || PRIORITY_STYLE.idle
+              const negative = row.stock < 0
+              const orderIds = Array.isArray(row.orderIds) ? row.orderIds : []
+              const cappedIds = orderIds.length > MAX_ORDER_IDS_LINK
+              const catalogProduct = row.productId && !row.custom ? productById.get(row.productId) : null
+              return (
+                <motion.div
+                  key={row.key}
+                  layout="position"
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97 }}
+                  whileHover={{ y: -2, transition: { duration: 0.16 } }}
+                  transition={{ layout: springs.layout, default: { duration: 0.28, ease: easings.emphasized, delay: Math.min(index, 9) * 0.035 } }}
+                >
+                  <Card
+                    as="article"
+                    padding="none"
+                    className={cx('h-full p-3.5 transition-shadow duration-(--motion-base) hover:shadow-e2', negative ? 'border-danger' : style.card)}
+                  >
+                    <div className="flex items-start gap-3">
+                      <ProductThumb row={row} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-on-surface">{row.productName}</p>
+                            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-on-surface-variant">
+                              {row.code ? <span className="font-mono">{row.code}</span> : null}
+                              {row.custom ? <span className="text-warning">Ngoài catalog</span> : null}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                            {negative ? <Badge tone="danger" dot>Tồn âm</Badge> : null}
+                            <Badge tone={style.tone}>{row.priorityLabel}</Badge>
+                          </div>
+                        </div>
+
+                        <ColorCallout row={row} />
+
+                        <StockBars row={row} />
+
+                        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-on-surface-variant">
+                          {row.orderCount > 0 ? <span>{row.orderCount} đơn chờ</span> : null}
+                          {row.earliestShipDate ? (
+                            <span>
+                              Ship sớm nhất <strong className="text-on-surface">{isoToDmY(row.earliestShipDate)}</strong>
+                            </span>
+                          ) : null}
+                          {row.lateQuantity > 0 ? <span className="font-semibold text-danger">Trễ ×{row.lateQuantity}</span> : null}
+                          {row.todayQuantity > 0 ? <span className="font-semibold text-danger">Hôm nay ×{row.todayQuantity}</span> : null}
+                          {row.tomorrowQuantity > 0 ? <span className="font-semibold text-warning">Mai ×{row.tomorrowQuantity}</span> : null}
+                        </div>
+
+                        {catalogProduct && (catalogProduct.colors || []).length > 1 ? (
+                          <div className="mt-2 flex items-center gap-2 text-xs text-on-surface-variant">
+                            Các màu: <ColorStockChips product={catalogProduct} max={5} />
+                          </div>
+                        ) : null}
+
+                        {(orderIds.length || (row.productId && !row.custom)) ? (
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            {catalogProduct ? (
+                              <Button size="sm" variant="secondary" icon="add_box" onClick={() => openRestock(catalogProduct)}>
+                                Nhập kho
+                              </Button>
+                            ) : null}
+                            {orderIds.length ? (
+                              <Button
+                                as={Link}
+                                size="sm"
+                                variant="secondary"
+                                iconRight="arrow_forward"
+                                // orderFilters has no product filter; cap ids so the URL stays short.
+                                to={manageOrdersByIdsHref(cappedIds ? orderIds.slice(0, MAX_ORDER_IDS_LINK) : orderIds)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                Xem đơn cần làm ({cappedIds ? MAX_ORDER_IDS_LINK : row.orderCount || orderIds.length})
+                              </Button>
+                            ) : null}
+                            {row.productId && !row.custom ? (
+                              <Button as={Link} size="sm" variant="ghost" iconRight="arrow_forward" to={`/admin/products/${row.productId}`}>
+                                Chi tiết SP
+                              </Button>
+                            ) : null}
+                            {cappedIds ? (
+                              <p className="w-full text-xs text-outline">
+                                Chỉ mở {MAX_ORDER_IDS_LINK}/{orderIds.length} đơn đầu tiên (giới hạn độ dài liên kết).
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
-
-                    <ColorCallout row={row} />
-
-                    <StockBars row={row} />
-
-                    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-on-surface-variant">
-                      {row.orderCount > 0 ? <span>{row.orderCount} đơn chờ</span> : null}
-                      {row.earliestShipDate ? (
-                        <span>
-                          Ship sớm nhất <strong className="text-on-surface">{isoToDmY(row.earliestShipDate)}</strong>
-                        </span>
-                      ) : null}
-                      {row.lateQuantity > 0 ? <span className="font-semibold text-danger">Trễ ×{row.lateQuantity}</span> : null}
-                      {row.todayQuantity > 0 ? <span className="font-semibold text-danger">Hôm nay ×{row.todayQuantity}</span> : null}
-                      {row.tomorrowQuantity > 0 ? <span className="font-semibold text-warning">Mai ×{row.tomorrowQuantity}</span> : null}
-                    </div>
-
-                    {(orderIds.length || (row.productId && !row.custom)) ? (
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {orderIds.length ? (
-                          <Button
-                            as={Link}
-                            variant="secondary"
-                            iconRight="arrow_forward"
-                            // orderFilters has no product filter; cap ids so the URL stays short.
-                            to={manageOrdersByIdsHref(cappedIds ? orderIds.slice(0, MAX_ORDER_IDS_LINK) : orderIds)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            Xem đơn cần làm ({cappedIds ? MAX_ORDER_IDS_LINK : row.orderCount || orderIds.length})
-                          </Button>
-                        ) : null}
-                        {row.productId && !row.custom ? (
-                          <Button as={Link} variant="ghost" iconRight="arrow_forward" to={`/admin/products/${row.productId}`}>
-                            Chi tiết SP
-                          </Button>
-                        ) : null}
-                        {cappedIds ? (
-                          <p className="w-full text-xs text-outline">
-                            Chỉ mở {MAX_ORDER_IDS_LINK}/{orderIds.length} đơn đầu tiên (giới hạn độ dài liên kết).
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </Card>
-            )
-          })}
+                  </Card>
+                </motion.div>
+              )
+            })}
+          </AnimatePresence>
         </div>
       </div>
+
+      <QuickRestockDialog
+        open={Boolean(restockProduct)}
+        product={restockProduct}
+        busy={restockBusy}
+        error={restockError}
+        onClose={() => !restockBusy && setRestockProduct(null)}
+        onSubmit={handleRestock}
+      />
     </div>
   )
 }

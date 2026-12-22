@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { downloadBackupExcelApi, fetchBackupStatusApi, previewBackupExcelApi, restoreBackupExcelApi, runBackupNowApi } from '../../../../api/backupsApi'
 import { useDialog } from '../../../../context/DialogContext'
 import SettingsSubpageShell from '../../components/settings/SettingsSubpageShell'
-import { Button, Card } from '../../../../components/ui'
+import { Button, Card, useToast } from '../../../../components/ui'
 
 function formatDate(value) {
   if (!value) return '—'
@@ -17,8 +17,7 @@ function SettingsBackupPage() {
   const { confirm } = useDialog()
   const [status, setStatus] = useState(null)
   const [busy, setBusy] = useState('')
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
+  const toast = useToast()
   const [selectedFile, setSelectedFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const fileInputRef = useRef(null)
@@ -29,18 +28,16 @@ function SettingsBackupPage() {
   }
 
   useEffect(() => {
-    refreshStatus().catch((err) => setError(err.message || 'Không tải được trạng thái sao lưu.'))
+    refreshStatus().catch((err) => toast.error('Không tải được trạng thái sao lưu', { description: err.message }))
   }, [])
 
   async function exportExcel() {
     setBusy('excel')
-    setError('')
-    setMessage('')
     try {
       await downloadBackupExcelApi()
-      setMessage('Đã tải file Excel về thiết bị. Hãy cất file ở nơi an toàn vì file chứa toàn bộ dữ liệu.')
+      toast.success('Đã tải file Excel về thiết bị', { description: 'Hãy cất file ở nơi an toàn vì file chứa toàn bộ dữ liệu.', duration: 7000 })
     } catch (err) {
-      setError(err.message || 'Không xuất được file Excel.')
+      toast.error('Không xuất được file Excel', { description: err.message })
     } finally {
       setBusy('')
     }
@@ -48,14 +45,13 @@ function SettingsBackupPage() {
 
   async function backupNow() {
     setBusy('database')
-    setError('')
-    setMessage('')
     try {
       const result = await runBackupNowApi()
-      setMessage(result.data?.skipped ? 'Một lượt sao lưu khác đang chạy.' : `Đã cập nhật dữ liệu trong ${result.data.databaseName}.`)
+      if (result.data?.skipped) toast.info('Một lượt sao lưu khác đang chạy')
+      else toast.success('Đã cập nhật database dự phòng', { description: result.data.databaseName })
       await refreshStatus()
     } catch (err) {
-      setError(err.message || 'Sao lưu database thất bại.')
+      toast.error('Sao lưu database thất bại', { description: err.message })
     } finally {
       setBusy('')
     }
@@ -65,12 +61,10 @@ function SettingsBackupPage() {
     if (!selectedFile) return
     setBusy('preview')
     setPreview(null)
-    setError('')
-    setMessage('')
     try {
       setPreview(await previewBackupExcelApi(selectedFile))
     } catch (err) {
-      setError(err.message || 'Không xem trước được file backup.')
+      toast.error('Không xem trước được file backup', { description: err.message })
     } finally {
       setBusy('')
     }
@@ -86,36 +80,32 @@ function SettingsBackupPage() {
     })
     if (!approved) return
     setBusy('restore')
-    setError('')
-    setMessage('')
     try {
       const result = await restoreBackupExcelApi(selectedFile, preview.digest)
-      setMessage(`Đã khôi phục ${result.totalRows} bản ghi từ file Excel. Bản sao MongoDB hằng ngày sẽ nhận dữ liệu này vào lần sao lưu tiếp theo.`)
+      toast.success(`Đã khôi phục ${result.totalRows} bản ghi`, { description: 'Bản sao MongoDB hằng ngày sẽ nhận dữ liệu này vào lần sao lưu tiếp theo.', duration: 7000 })
       setPreview(null)
       setSelectedFile(null)
       if (fileInputRef.current) fileInputRef.current.value = ''
     } catch (err) {
-      setError(err.message || 'Khôi phục dữ liệu thất bại.')
+      toast.error('Khôi phục dữ liệu thất bại', { description: err.message })
     } finally {
       setBusy('')
     }
   }
 
   return (
-    <SettingsSubpageShell title="Sao lưu dữ liệu" description="Xuất Excel và sao lưu tự động mỗi ngày lúc 00:00 (giờ Việt Nam).">
-      <div className="max-w-2xl space-y-5">
-        {error ? <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p> : null}
-        {message ? <p role="status" className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success">{message}</p> : null}
+    <SettingsSubpageShell title="Sao lưu dữ liệu" description="Xuất Excel và sao lưu tự động mỗi ngày lúc 00:00 (giờ Việt Nam)." bare>
+      <div className="w-full max-w-2xl space-y-4">
         <Card>
-          <h3 className="text-[15px] font-semibold text-on-surface">Tải file Excel</h3>
-          <p className="mt-1 text-sm text-on-surface-variant">File gồm tất cả collection, mỗi collection một hoặc nhiều sheet. Cột __ejson giữ bản ghi đầy đủ để đối chiếu.</p>
+          <h3 className="text-title-sm font-semibold text-on-surface">Tải file Excel</h3>
+          <p className="mt-1 text-body text-warm-600">File gồm tất cả collection, mỗi collection một hoặc nhiều sheet. Cột __ejson giữ bản ghi đầy đủ để đối chiếu.</p>
           <Button variant="primary" className="mt-4" onClick={exportExcel} disabled={Boolean(busy)} loading={busy === 'excel'}>
             {busy === 'excel' ? 'Đang tạo file…' : 'Backup data ra Excel'}
           </Button>
         </Card>
         <Card>
-          <h3 className="text-[15px] font-semibold text-on-surface">Nhập file backup Excel</h3>
-          <p className="mt-1 text-sm text-on-surface-variant">Chọn file .xlsx đã xuất từ QOA. Cột __ejson là dữ liệu dùng để khôi phục. File tối đa 50 MB.</p>
+          <h3 className="text-title-sm font-semibold text-on-surface">Nhập file backup Excel</h3>
+          <p className="mt-1 text-body text-warm-600">Chọn file .xlsx đã xuất từ QOA. Cột __ejson là dữ liệu dùng để khôi phục. File tối đa 50 MB.</p>
           <input
             ref={fileInputRef}
             type="file"
@@ -124,8 +114,6 @@ function SettingsBackupPage() {
             onChange={(event) => {
               setSelectedFile(event.target.files?.[0] || null)
               setPreview(null)
-              setError('')
-              setMessage('')
             }}
             className="mt-4 block w-full text-sm text-on-surface-variant file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-primary-fixed file:px-3 file:py-2 file:font-semibold file:text-primary"
           />
@@ -133,7 +121,7 @@ function SettingsBackupPage() {
             {busy === 'preview' ? 'Đang kiểm tra file…' : 'Xem trước dữ liệu'}
           </Button>
           {preview ? (
-            <div className="mt-4 rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">
+            <div className="mt-4 rounded-field bg-warm-50 p-4 text-body text-on-surface-variant">
               <p>Database trong file: <strong>{preview.sourceDatabase || 'Không rõ'}</strong></p>
               <p>Ngày xuất: {formatDate(preview.exportedAt)}</p>
               <p>Tổng: {preview.totalRows} bản ghi trong {preview.collections.length} collection.</p>
@@ -148,8 +136,8 @@ function SettingsBackupPage() {
           ) : null}
         </Card>
         <Card>
-          <h3 className="text-[15px] font-semibold text-on-surface">Database dự phòng</h3>
-          <p className="mt-1 text-sm text-on-surface-variant">Mỗi ngày dữ liệu được ghi đè trong một database duy nhất từ MONGODB_URI_BACKUP. Nút bên dưới cũng cập nhật ngay database đó.</p>
+          <h3 className="text-title-sm font-semibold text-on-surface">Database dự phòng</h3>
+          <p className="mt-1 text-body text-warm-600">Mỗi ngày dữ liệu được ghi đè trong một database duy nhất từ MONGODB_URI_BACKUP. Nút bên dưới cũng cập nhật ngay database đó.</p>
           {status ? (
             <div className="mt-3 text-sm text-on-surface-variant">
               {!status.configured ? 'Chưa cấu hình MONGODB_URI_BACKUP.' : status.data ? (

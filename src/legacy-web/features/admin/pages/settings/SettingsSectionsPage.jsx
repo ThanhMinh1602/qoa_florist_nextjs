@@ -2,10 +2,10 @@ import { ImeInput, ImeTextarea } from '../../../../components/common/ImeTextFiel
 import { useEffect, useRef, useState } from 'react'
 import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { LANDING_COPY_DEFAULTS, mergeLandingCopy } from '../../../../constants/landingCopy'
-import { useDialog } from '../../../../context/DialogContext'
 import { useLandingSettings } from '../../../../hooks/swr'
 import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
-import { Button } from '../../../../components/ui'
+import { Button, useToast } from '../../../../components/ui'
+import { IME_CONTROL } from '../../components/ImeField'
 import { buildLandingPayload, mergeSavedSettings } from '../../components/settings/settingsHelpers'
 
 const SECTION_FIELDS = [
@@ -19,7 +19,7 @@ const SECTION_FIELDS = [
 ]
 
 function SettingsSectionsPage() {
-  const { alert } = useDialog()
+  const toast = useToast()
   const {
     settings,
     isLoading,
@@ -66,21 +66,17 @@ function SettingsSectionsPage() {
       setCopy(mergeLandingCopy(nextSettings))
       await mutateSettings(nextSettings, { revalidate: false })
       setIsSaving(false)
-      await alert({
-        title: 'Đã lưu',
-        message: 'Tiêu đề các section đã được cập nhật.',
-        variant: 'success',
-      })
+      toast.success('Đã lưu', { description: 'Tiêu đề các section đã được cập nhật.' })
     } catch (err) {
       const message = err.message || 'Không lưu được cài đặt.'
       setError(message)
       setIsSaving(false)
-      await alert({ title: 'Lưu thất bại', message, variant: 'error' })
+      toast.error('Lưu thất bại', { description: message })
     }
   }
 
   const saveButton = (
-    <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={isSaving} disabled={isLoading}>
+    <Button onClick={handleSave} loading={isSaving} disabled={isLoading}>
       {isSaving ? 'Đang lưu...' : 'Lưu tiêu đề'}
     </Button>
   )
@@ -92,7 +88,7 @@ function SettingsSectionsPage() {
       actions={saveButton}
     >
       {error ? (
-        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
+        <p className="mb-4 rounded-field bg-danger-soft px-4 py-3 text-body text-danger" role="alert">
           {error}
         </p>
       ) : null}
@@ -114,7 +110,7 @@ function SettingsSectionsPage() {
                     value={copy[field.key]}
                     onChange={(event) => updateCopyField(field.key, event.target.value)}
                     placeholder={LANDING_COPY_DEFAULTS[field.key]}
-                    className="input-glass mt-1.5"
+                    className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
                   />
                 </label>
               ))}
@@ -143,7 +139,7 @@ function SettingsSectionsPage() {
                       value={copy[field.key]}
                       onChange={(event) => updateCopyField(field.key, event.target.value)}
                       placeholder={LANDING_COPY_DEFAULTS[field.key]}
-                      className="input-glass mt-1.5 resize-y"
+                      className={`${IME_CONTROL} mt-1.5 min-h-20 resize-y px-3 py-2.5 leading-relaxed`}
                     />
                   ) : (
                     <ImeInput
@@ -151,7 +147,7 @@ function SettingsSectionsPage() {
                       value={copy[field.key]}
                       onChange={(event) => updateCopyField(field.key, event.target.value)}
                       placeholder={LANDING_COPY_DEFAULTS[field.key]}
-                      className="input-glass mt-1.5"
+                      className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
                     />
                   )}
                 </label>

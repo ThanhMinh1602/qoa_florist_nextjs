@@ -91,9 +91,10 @@ function SettingsGuidePage() {
     <SettingsSubpageShell
       title="Hướng dẫn vận hành"
       description="Cách đếm sản phẩm cần làm, trừ kho theo trạng thái giao, nhập kho và phụ kiện."
+      bare
     >
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-        <div className="rounded-2xl bg-primary-fixed/60 px-4 py-3.5 text-sm leading-relaxed text-on-surface">
+      <div className="flex w-full max-w-3xl flex-col gap-4">
+        <div className="rounded-panel bg-primary-fixed/60 px-4 py-3.5 text-body leading-relaxed text-on-surface">
           <p className="font-semibold text-primary">Nhớ nhanh</p>
           <p className="mt-1 text-on-surface-variant">
             <strong className="font-semibold text-on-surface">Chưa giao / Đang lên đơn</strong>: còn trong cần làm, chưa trừ kho ·{' '}
@@ -105,15 +106,15 @@ function SettingsGuidePage() {
           <section
             key={section.id}
             id={section.id}
-            className="overflow-hidden rounded-2xl border border-line bg-surface-container-lowest"
+            className="overflow-hidden rounded-panel border border-line bg-surface-container-lowest shadow-e1"
           >
-            <div className="flex items-center gap-2.5 border-b border-line bg-surface-container-low/60 px-4 py-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-fixed text-primary">
+            <div className="flex items-center gap-2.5 border-b border-line bg-warm-50 px-4 py-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-field bg-primary-fixed text-primary">
                 <MaterialIcon name={section.icon} className="text-xl" />
               </span>
-              <h3 className="font-display text-base text-primary sm:text-lg">{section.title}</h3>
+              <h2 className="text-title-sm font-semibold text-on-surface">{section.title}</h2>
             </div>
-            <ul className="space-y-2 px-4 py-3.5 text-sm leading-relaxed text-on-surface-variant">
+            <ul className="space-y-2 px-4 py-3.5 text-body leading-relaxed text-warm-700">
               {section.body.map((line) => (
                 <li key={line} className="flex gap-2">
                   <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/50" />
@@ -135,7 +136,7 @@ function SettingsGuidePage() {
           </section>
         ))}
 
-        <p className="pb-2 text-center text-xs text-outline">
+        <p className="pb-2 text-center text-dense text-warm-600">
           Cần xem số liệu thực tế? Mở{' '}
           <Link to="/admin" className="font-medium text-primary hover:underline">
             Dashboard

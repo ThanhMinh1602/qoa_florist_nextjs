@@ -168,6 +168,8 @@ function DataTable({
 
   function onKeyDown(event) {
     if (event.target.closest('input, textarea, select, [contenteditable="true"], [role="menu"]')) return
+    // Enter/Space trên nút, link trong dòng (vd menu ⋯) để phần tử đó tự xử lý, không mở/chọn dòng.
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.closest('button, a, [role="button"]')) return
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const last = sortedRows.length - 1
     if (last < 0) return

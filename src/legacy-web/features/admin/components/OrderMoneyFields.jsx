@@ -273,7 +273,7 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
             ) : (
               <div key={index} className="min-w-0 rounded-lg border border-outline-variant/25 p-2">
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-on-surface-variant">Phụ kiện riêng</span>
+                  <span className="text-caption font-semibold text-on-surface-variant">Phụ kiện riêng</span>
                   <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Xóa phụ kiện riêng ${index + 1}`} className="flex h-9 w-9 items-center justify-center rounded-md text-danger hover:bg-danger-soft"><MaterialIcon name="close" className="text-base" /></button>
                 </div>
                 <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.25rem_6.5rem] gap-2">
@@ -282,7 +282,7 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
                   <MoneyInput value={item.amount} onChange={(amount) => updateAddOn(index, { amount })} placeholder="Giá" aria-label={`Giá phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.amount || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.amount ? 'border-danger' : ''}`} />
                 </div>
                 {addOnQuantity(item) > 1 && Number.isFinite(Number(item.amount)) && (
-                  <p className="mt-1 text-right text-[11px] tabular-nums text-on-surface-variant">Thành tiền: <strong className="text-primary">{formatMoney(lineTotal)}</strong></p>
+                  <p className="mt-1 text-right text-caption tabular-nums text-on-surface-variant">Thành tiền: <strong className="text-primary">{formatMoney(lineTotal)}</strong></p>
                 )}
                 {(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.amount || privateAccessoryErrors[index]?.duplicate) && (
                   <p role="status" aria-live="polite" className="mt-1 text-xs text-danger">

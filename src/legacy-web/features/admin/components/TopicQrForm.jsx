@@ -195,6 +195,7 @@ function TopicQrForm({ fields, values, onChange }) {
               className={[fieldClassName, isTextarea ? 'min-h-32 resize-y leading-6' : ''].join(' ')}
               placeholder={field.placeholder}
               required={field.required}
+              maxLength={field.maxLength}
               autoComplete={field.type === 'tel' ? 'tel' : undefined}
             />
             {field.help ? (

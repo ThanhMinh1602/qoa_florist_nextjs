@@ -10,6 +10,12 @@ export const ADMIN_LEDGER_ITEM = {
   icon: 'table_view',
 }
 
+export const ADMIN_CUSTOMERS_ITEM = {
+  to: '/admin/customers',
+  label: 'Khách hàng',
+  icon: 'groups',
+}
+
 export const ADMIN_TODAY_ITEM = {
   to: '/admin',
   label: 'Hôm nay',
@@ -55,6 +61,7 @@ export const ADMIN_SIDEBAR_SECTIONS = [
         label: 'Đơn hàng',
         icon: 'receipt_long',
       },
+      ADMIN_CUSTOMERS_ITEM,
       ADMIN_LEDGER_ITEM,
       {
         to: '/admin/calendar',
@@ -110,12 +117,20 @@ export const ADMIN_SIDEBAR_SECTIONS = [
   {
     id: 'finance',
     label: 'Tài chính',
-    type: 'link',
-    item: {
-      to: '/admin/cashbook',
-      label: 'Sổ quỹ',
-      icon: 'account_balance_wallet',
-    },
+    type: 'group',
+    icon: 'account_balance',
+    children: [
+      {
+        to: '/admin/cashbook',
+        label: 'Sổ quỹ',
+        icon: 'account_balance_wallet',
+      },
+      {
+        to: '/admin/reports',
+        label: 'Báo cáo',
+        icon: 'monitoring',
+      },
+    ],
   },
   MARKETING_SECTION,
   {
@@ -206,7 +221,7 @@ export const ADMIN_MOBILE_TABS = [
     icon: 'receipt_long',
     to: '/admin/manage',
     defaultTo: '/admin/manage',
-    matchPrefixes: ['/admin/manage', '/admin/orders', '/admin/calendar', '/admin/orders/trash', '/admin/ledger'],
+    matchPrefixes: ['/admin/manage', '/admin/orders', '/admin/calendar', '/admin/orders/trash', '/admin/ledger', '/admin/customers'],
   },
   {
     id: 'catalog',
@@ -234,6 +249,7 @@ export const ADMIN_MOBILE_TABS = [
 /** Mục phụ trong menu góc phải (không nằm 4 tab) */
 export const ADMIN_MOBILE_MORE_SECTIONS = [
   { id: 'ledger', label: 'Sổ đơn tháng', type: 'link', item: ADMIN_LEDGER_ITEM },
+  { id: 'customers', label: 'Khách hàng', type: 'link', item: ADMIN_CUSTOMERS_ITEM },
   ...ADMIN_SIDEBAR_SECTIONS.filter(
     (section) => section.id === 'finance' || section.id === 'system',
   ),

@@ -1,78 +1,55 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { Button } from '../../../components/ui'
+import { Button, Badge, useToast } from '../../../components/ui'
+import { springs } from '../../../lib/motion'
 import { buildCustomerOrderSummary } from '../../../utils/customerOrderSummary'
 import { buildUnifiedManageItems } from '../../../utils/buildUnifiedManageItems'
+import { copyText } from '../../../utils/copyText'
 import { getInvoiceCode } from '../../../utils/invoiceCode'
 
-function CreateOrderSuccess({ request, onCreateAnother, compact = false }) {
-  const [copyFeedback, setCopyFeedback] = useState('')
+/** Màn sau khi lưu đơn: sao chép xác nhận, mở đơn, lên đơn VTP, tạo đơn khác. */
+function CreateOrderSuccess({ request, onCreateAnother, onBook, compact = false }) {
+  const toast = useToast()
+  const booked = Boolean(request.shippingTrackingCode) || ['booking', 'booked'].includes(request.shippingStatus)
 
   async function handleCopyConfirmation() {
     const order = buildUnifiedManageItems([request])[0]
-    if (!order) {
-      setCopyFeedback('Không thể tạo nội dung xác nhận đơn.')
-      return
-    }
-
-    const content = buildCustomerOrderSummary(order)
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
-      await navigator.clipboard.writeText(content)
-      setCopyFeedback('Đã sao chép thông tin xác nhận đơn.')
-    } catch {
-      const area = document.createElement('textarea')
-      let copied = false
-      try {
-        area.value = content
-        area.setAttribute('readonly', '')
-        area.style.position = 'fixed'
-        area.style.left = '-9999px'
-        document.body.appendChild(area)
-        area.select()
-        copied = document.execCommand('copy')
-      } catch {
-        // Trình duyệt có thể chặn thao tác sao chép dự phòng.
-      } finally {
-        area.remove()
-      }
-      setCopyFeedback(copied
-        ? 'Đã sao chép thông tin xác nhận đơn.'
-        : 'Không thể sao chép. Vui lòng kiểm tra quyền truy cập clipboard.')
-    }
+    if (!order) return toast.error('Không tạo được nội dung xác nhận đơn')
+    if (await copyText(buildCustomerOrderSummary(order))) return toast.success('Đã sao chép xác nhận đơn')
+    return toast.error('Không sao chép được', { description: 'Kiểm tra quyền clipboard của trình duyệt.' })
   }
 
   return (
     <div className={compact ? 'p-1' : 'p-2'}>
       <div className="text-center">
-        <MaterialIcon name="check_circle" className="text-5xl text-success" filled />
-        <h2 className="mt-3 font-display text-xl text-on-surface">Đã lên đơn thành công</h2>
-
-        <p className="mt-2 text-sm text-on-surface-variant">
-          Mã hóa đơn{' '}
-          <span className="rounded-md bg-surface-container px-2 py-0.5 font-mono text-sm font-semibold tracking-wide text-on-surface">
-            {getInvoiceCode(request)}
-          </span>
+        <motion.span
+          initial={{ scale: 0.4, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={springs.pop}
+          className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success-soft text-success"
+        >
+          <MaterialIcon name="check_circle" className="text-[2.2rem]" filled />
+        </motion.span>
+        <h2 className="mt-3 text-title font-semibold text-on-surface">Đã tạo đơn</h2>
+        <p className="mt-2 flex flex-wrap items-center justify-center gap-2 text-body text-warm-700">
+          <span className="rounded-item bg-warm-100 px-2 py-0.5 font-num font-semibold text-on-surface">{getInvoiceCode(request)}</span>
+          {booked ? <Badge tone="info" dot>{request.shippingTrackingCode ? `Mã VTP ${request.shippingTrackingCode}` : 'Đã lên đơn VTP'}</Badge> : null}
         </p>
-        <p className="mt-1 text-sm text-on-surface-variant">
-          Khách: <span className="font-medium text-on-surface">{request.customerName}</span>
+        <p className="mt-1 text-body text-warm-700">
+          <span className="font-medium text-on-surface">{request.customerName}</span>
           {request.customerPhone ? ` · ${request.customerPhone}` : ''}
         </p>
       </div>
 
-      <div className={['mt-6 grid gap-2', compact ? 'grid-cols-1' : 'md:grid-cols-2'].join(' ')}>
-        <Button variant="secondary" size="lg" icon="content_copy" onClick={() => void handleCopyConfirmation()} className={compact ? '' : 'md:col-span-2'}>
-          Sao chép thông tin xác nhận đơn
-        </Button>
-        <Button as={Link} to={`/admin/manage?highlight=${request.id}`} variant="secondary" size="lg">
-          Xem trong Đơn hàng
-        </Button>
-        <Button size="lg" onClick={onCreateAnother}>
-          Lên đơn khác
-        </Button>
+      <div className="mt-6 grid gap-2">
+        {!booked && onBook ? <Button size="lg" icon="local_shipping" onClick={onBook}>Lên đơn VTP</Button> : null}
+        <Button variant="secondary" size="lg" icon="content_copy" onClick={() => void handleCopyConfirmation()}>Sao chép xác nhận đơn</Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button as={Link} to={`/admin/orders/${request.id}`} variant="secondary" size="lg" icon="receipt_long">Mở đơn</Button>
+          <Button variant={booked || !onBook ? 'primary' : 'secondary'} size="lg" icon="add" onClick={onCreateAnother}>Tạo đơn khác</Button>
+        </div>
       </div>
-      {copyFeedback ? <p role="status" className="mt-3 text-center text-sm text-primary">{copyFeedback}</p> : null}
     </div>
   )
 }

@@ -5,12 +5,12 @@ import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { deleteUploadedImageApi } from '../../../../api/uploadsApi'
 import LoadingOverlay from '../../../../components/common/LoadingOverlay'
 import { LANDING_COPY_DEFAULTS, mergeLandingCopy } from '../../../../constants/landingCopy'
-import { useDialog } from '../../../../context/DialogContext'
 import { useLandingSettings } from '../../../../hooks/swr'
 import LandingHeroCarousel from '../../../landing/components/LandingHeroCarousel'
 import ImageListEditor from '../../components/settings/ImageListEditor'
 import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
-import { Button } from '../../../../components/ui'
+import { Button, useToast } from '../../../../components/ui'
+import { IME_CONTROL } from '../../components/ImeField'
 import {
   buildLandingPayload,
   mergeSavedSettings,
@@ -22,7 +22,7 @@ import {
 } from '../../components/settings/settingsHelpers'
 
 function SettingsHeroPage() {
-  const { alert } = useDialog()
+  const toast = useToast()
   const {
     settings,
     isLoading,
@@ -126,21 +126,17 @@ function SettingsHeroPage() {
       setCopy(mergeLandingCopy(nextSettings))
       await mutateSettings(nextSettings, { revalidate: false })
       setIsSaving(false)
-      await alert({
-        title: 'Đã lưu',
-        message: 'Banner / Hero đã được cập nhật.',
-        variant: 'success',
-      })
+      toast.success('Đã lưu', { description: 'Banner / Hero đã được cập nhật.' })
     } catch (err) {
       const message = err.message || 'Không lưu được cài đặt.'
       setError(message)
       setIsSaving(false)
-      await alert({ title: 'Lưu thất bại', message, variant: 'error' })
+      toast.error('Lưu thất bại', { description: message })
     }
   }
 
   const saveButton = (
-    <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={isSaving} disabled={isLoading}>
+    <Button onClick={handleSave} loading={isSaving} disabled={isLoading}>
       {isSaving ? 'Đang lưu...' : 'Lưu banner'}
     </Button>
   )
@@ -152,7 +148,7 @@ function SettingsHeroPage() {
       actions={saveButton}
     >
       {error ? (
-        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
+        <p className="mb-4 rounded-field bg-danger-soft px-4 py-3 text-body text-danger" role="alert">
           {error}
         </p>
       ) : null}
@@ -172,7 +168,7 @@ function SettingsHeroPage() {
                   const seconds = Number(next) || 5
                   setAutoPlayMs(Math.min(30, Math.max(2, seconds)) * 1000)
                 }}
-                className="input-glass mt-1.5"
+                className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
               />
             </label>
 
@@ -183,7 +179,7 @@ function SettingsHeroPage() {
                 value={copy.heroTitle}
                 onChange={(event) => updateCopyField('heroTitle', event.target.value)}
                 placeholder={LANDING_COPY_DEFAULTS.heroTitle}
-                className="input-glass mt-1.5 resize-y"
+                className={`${IME_CONTROL} mt-1.5 min-h-20 resize-y px-3 py-2.5 leading-relaxed`}
               />
               <span className="mt-1 block text-xs text-outline">
                 Xuống dòng = xuống dòng trên banner.
@@ -197,7 +193,7 @@ function SettingsHeroPage() {
                 value={copy.heroSubtitle}
                 onChange={(event) => updateCopyField('heroSubtitle', event.target.value)}
                 placeholder={LANDING_COPY_DEFAULTS.heroSubtitle}
-                className="input-glass mt-1.5 resize-y"
+                className={`${IME_CONTROL} mt-1.5 min-h-20 resize-y px-3 py-2.5 leading-relaxed`}
               />
             </label>
 
@@ -209,7 +205,7 @@ function SettingsHeroPage() {
                   value={copy.heroCtaPrimary}
                   onChange={(event) => updateCopyField('heroCtaPrimary', event.target.value)}
                   placeholder={LANDING_COPY_DEFAULTS.heroCtaPrimary}
-                  className="input-glass mt-1.5"
+                  className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
                 />
               </label>
               <label className="block">
@@ -219,7 +215,7 @@ function SettingsHeroPage() {
                   value={copy.heroCtaSecondary}
                   onChange={(event) => updateCopyField('heroCtaSecondary', event.target.value)}
                   placeholder={LANDING_COPY_DEFAULTS.heroCtaSecondary}
-                  className="input-glass mt-1.5"
+                  className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
                 />
               </label>
             </div>

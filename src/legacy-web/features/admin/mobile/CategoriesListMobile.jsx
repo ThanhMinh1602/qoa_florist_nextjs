@@ -1,241 +1,136 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { AnimatePresence, Reorder, useDragControls, useReducedMotion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Badge, DropdownMenu, IconButton, Skeleton, cx } from '../../../components/ui'
+import { easings } from '../../../lib/motion'
 
-const MENU_WIDTH = 168
-const MENU_EST_HEIGHT = 140
-
-function CategoryMoreMenu({
+function CategoryRow({
   category,
-  disabled,
-  onEdit,
-  onToggleQuick,
-  onToggleActive,
-  onDelete,
-}) {
-  const [open, setOpen] = useState(false)
-  const [coords, setCoords] = useState({ top: 0, left: 0, openUp: false })
-  const buttonRef = useRef(null)
-  const menuRef = useRef(null)
-
-  useLayoutEffect(() => {
-    if (!open || !buttonRef.current) return
-    const rect = buttonRef.current.getBoundingClientRect()
-    const spaceBelow = window.innerHeight - rect.bottom
-    const openUp = spaceBelow < MENU_EST_HEIGHT + 12
-    const left = Math.min(
-      Math.max(8, rect.right - MENU_WIDTH),
-      window.innerWidth - MENU_WIDTH - 8,
-    )
-    const top = openUp ? rect.top - 4 : rect.bottom + 4
-    setCoords({ top, left, openUp })
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return undefined
-
-    function close() {
-      setOpen(false)
-    }
-
-    function onPointerDown(event) {
-      const target = event.target
-      if (buttonRef.current?.contains(target)) return
-      if (menuRef.current?.contains(target)) return
-      close()
-    }
-
-    function onKeyDown(event) {
-      if (event.key === 'Escape') close()
-    }
-
-    document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('keydown', onKeyDown)
-    window.addEventListener('resize', close)
-    window.addEventListener('scroll', close, true)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('resize', close)
-      window.removeEventListener('scroll', close, true)
-    }
-  }, [open])
-
-  function runAction(action) {
-    setOpen(false)
-    action?.(category)
-  }
-
-  return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50"
-        aria-label="Thêm thao tác"
-        aria-expanded={open}
-        aria-haspopup="menu"
-      >
-        <MaterialIcon name="more_vert" className="text-base" />
-      </button>
-
-      {open && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              ref={menuRef}
-              role="menu"
-              style={{
-                position: 'fixed',
-                top: coords.openUp ? undefined : coords.top,
-                bottom: coords.openUp ? window.innerHeight - coords.top : undefined,
-                left: coords.left,
-                width: MENU_WIDTH,
-                zIndex: 100,
-              }}
-              className="glass-popover overflow-hidden rounded-xl py-1"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                disabled={disabled}
-                onClick={() => runAction(onEdit)}
-                className="flex w-full items-center gap-2 min-h-11 px-3 py-2 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
-              >
-                <MaterialIcon name="edit" className="text-base text-primary" />
-                Sửa
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={disabled}
-                onClick={() => runAction(onToggleQuick)}
-                className="flex w-full items-center gap-2 min-h-11 px-3 py-2 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
-              >
-                <MaterialIcon
-                  name={category.showInQuickFilter ? 'filter_alt_off' : 'filter_alt'}
-                  className="text-base"
-                />
-                {category.showInQuickFilter ? 'Ẩn lọc nhanh' : 'Hiện lọc nhanh'}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={disabled}
-                onClick={() => runAction(onToggleActive)}
-                className="flex w-full items-center gap-2 min-h-11 px-3 py-2 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
-              >
-                <MaterialIcon
-                  name={category.active ? 'visibility_off' : 'visibility'}
-                  className="text-base"
-                />
-                {category.active ? 'Ẩn danh mục' : 'Hiện danh mục'}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={disabled}
-                onClick={() => runAction(onDelete)}
-                className="flex w-full items-center gap-2 min-h-11 px-3 py-2 text-left text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
-              >
-                <MaterialIcon name="delete" className="text-base" />
-                Xóa
-              </button>
-            </div>,
-            document.body,
-          )
-        : null}
-    </>
-  )
-}
-
-function CategoriesListMobile({
-  categories = [],
-  selectedIds = [],
+  index,
+  count,
+  selected,
+  dragDisabled,
+  busy,
+  isFirst,
+  isLast,
   onToggleSelect,
   onEdit,
   onToggleQuick,
   onToggleActive,
   onDelete,
-  busy = false,
+  onMove,
+  onDragEnd,
 }) {
-  if (categories.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-line-strong px-3 py-8 text-center text-sm text-on-surface-variant">
-        Chưa có danh mục
-      </div>
-    )
-  }
+  const controls = useDragControls()
+  const reduce = useReducedMotion()
+
+  const menu = [
+    { label: 'Sửa', icon: 'edit', onSelect: () => onEdit(category) },
+    { label: category.showInQuickFilter ? 'Ẩn khỏi lọc nhanh' : 'Hiện ở lọc nhanh', icon: category.showInQuickFilter ? 'filter_alt_off' : 'filter_alt', onSelect: () => onToggleQuick(category) },
+    { label: category.active ? 'Ẩn danh mục' : 'Hiện danh mục', icon: category.active ? 'visibility_off' : 'visibility', onSelect: () => onToggleActive(category) },
+    ...(dragDisabled
+      ? []
+      : [
+          { type: 'separator' },
+          { label: 'Đưa lên trên', icon: 'arrow_upward', disabled: isFirst, onSelect: () => onMove(category.id, -1) },
+          { label: 'Đưa xuống dưới', icon: 'arrow_downward', disabled: isLast, onSelect: () => onMove(category.id, 1) },
+        ]),
+    { type: 'separator' },
+    { label: 'Xoá danh mục', icon: 'delete', danger: true, onSelect: () => onDelete(category) },
+  ]
 
   return (
-    <div className="divide-y divide-line overflow-visible rounded-2xl border border-line bg-surface-container-lowest shadow-card">
-      {categories.map((category) => {
-        const checked = selectedIds.includes(category.id)
-        return (
-          <div
-            key={category.id}
-            className={['px-3 py-2.5', !category.active ? 'opacity-60' : ''].join(' ')}
-          >
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={checked}
-                disabled={busy}
-                onChange={() => onToggleSelect?.(category.id)}
-                className="h-5 w-5 shrink-0 accent-primary"
-                aria-label={`Chọn ${category.name}`}
-              />
-              <button
-                type="button"
-                onClick={() => onEdit?.(category)}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-container text-primary">
-                  <MaterialIcon name="label" className="text-base" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-on-surface">
-                    {category.name}
-                    {category.showInQuickFilter ? (
-                      <span className="ml-1.5 text-xs font-medium text-primary">· Lọc nhanh</span>
-                    ) : null}
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-on-surface-variant">
-                    <span className="font-mono">{category.slug || '—'}</span>
-                    {!category.active ? ' · Đã ẩn' : ''}
-                  </p>
-                </div>
-              </button>
-              <CategoryMoreMenu
-                category={category}
-                disabled={busy}
-                onEdit={onEdit}
-                onToggleQuick={onToggleQuick}
-                onToggleActive={onToggleActive}
-                onDelete={onDelete}
-              />
-            </div>
-          </div>
-        )
-      })}
-    </div>
+    <Reorder.Item
+      value={category}
+      as="li"
+      dragListener={false}
+      dragControls={controls}
+      onDragEnd={onDragEnd}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: 0.24, ease: easings.emphasized, delay: reduce ? 0 : Math.min(index, 10) * 0.03 } }}
+      exit={{ opacity: 0, transition: { duration: 0.14 } }}
+      whileDrag={reduce ? undefined : { scale: 1.02, boxShadow: '0 14px 30px -10px rgba(63, 40, 20, 0.28)', zIndex: 20 }}
+      className={cx(
+        'relative flex items-center gap-1.5 rounded-panel border bg-surface-container-lowest px-2 py-1.5 shadow-e1',
+        selected ? 'border-primary/40 bg-clay-50' : 'border-line',
+        !category.active && 'opacity-70',
+      )}
+    >
+      <button
+        type="button"
+        disabled={dragDisabled || busy}
+        onPointerDown={(event) => {
+          if (dragDisabled || busy) return
+          event.preventDefault()
+          controls.start(event)
+        }}
+        className={cx(
+          'flex h-10 w-8 shrink-0 touch-none items-center justify-center rounded-lg text-warm-500',
+          dragDisabled ? 'cursor-not-allowed opacity-30' : 'cursor-grab hover:bg-warm-100 hover:text-on-surface active:cursor-grabbing',
+        )}
+        aria-label={dragDisabled ? 'Xoá ô tìm kiếm để sắp xếp' : `Kéo để đổi thứ tự ${category.name}`}
+        title={dragDisabled ? 'Xoá ô tìm kiếm để sắp xếp' : 'Kéo để đổi thứ tự'}
+      >
+        <MaterialIcon name="drag_indicator" className="text-[1.35rem]" />
+      </button>
+      <label className="flex h-10 w-8 shrink-0 cursor-pointer items-center justify-center">
+        <input type="checkbox" className="h-4 w-4 accent-primary" checked={selected} disabled={busy} onChange={() => onToggleSelect(category.id)} aria-label={`Chọn ${category.name}`} />
+      </label>
+      <button type="button" onClick={() => onEdit(category)} className="min-w-0 flex-1 py-1 text-left" disabled={busy}>
+        <p className="truncate text-body font-medium text-on-surface">{category.name}</p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-warm-600">
+          <span className="font-num">{count} sản phẩm</span>
+          {category.slug ? <span className="truncate font-mono">{category.slug}</span> : null}
+        </p>
+      </button>
+      <div className="hidden shrink-0 items-center gap-1 sm:flex">
+        {category.showInQuickFilter ? <Badge tone="brand">Lọc nhanh</Badge> : null}
+        {category.active ? <Badge tone="success" dot>Đang hiện</Badge> : <Badge>Đã ẩn</Badge>}
+      </div>
+      <DropdownMenu
+        label={`Thao tác ${category.name}`}
+        align="end"
+        items={menu}
+        trigger={(props) => <IconButton icon="more_vert" label="Thêm thao tác" disabled={busy} {...props} />}
+      />
+    </Reorder.Item>
   )
 }
 
-export function CategoriesListMobileSkeleton({ rows = 8 }) {
+/**
+ * Danh sách danh mục kéo-thả (dùng cho cả desktop và mobile).
+ * `items` = thứ tự đang hiển thị (state tại trang, cập nhật lạc quan); `onReorder(newItems)` khi đang kéo;
+ * `onCommit()` khi thả để trang lưu lên server.
+ */
+function CategoriesListMobile({ items, counts = {}, selectedIds = [], dragDisabled = false, busy = false, onReorder, onCommit, onMove, ...handlers }) {
   return (
-    <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-container-lowest">
+    <Reorder.Group axis="y" values={items} onReorder={onReorder} as="ul" className="space-y-2">
+      <AnimatePresence initial>
+        {items.map((category, index) => (
+          <CategoryRow
+            key={category.id}
+            category={category}
+            index={index}
+            count={counts[category.id] || 0}
+            selected={selectedIds.includes(category.id)}
+            dragDisabled={dragDisabled}
+            busy={busy}
+            isFirst={index === 0}
+            isLast={index === items.length - 1}
+            onMove={onMove}
+            onDragEnd={onCommit}
+            {...handlers}
+          />
+        ))}
+      </AnimatePresence>
+    </Reorder.Group>
+  )
+}
+
+export function CategoriesListMobileSkeleton({ rows = 6 }) {
+  return (
+    <div className="space-y-2" aria-hidden>
       {Array.from({ length: rows }).map((_, index) => (
-        <div key={index} className="flex items-center gap-2 px-2.5 py-2.5">
-          <div className="img-shimmer h-3.5 w-3.5 shrink-0 rounded" />
-          <div className="img-shimmer h-11 w-11 shrink-0 rounded-lg" />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="img-shimmer h-4 w-32 max-w-[65%] rounded" />
-            <div className="img-shimmer h-3 w-24 max-w-[50%] rounded" />
-          </div>
-          <div className="img-shimmer h-11 w-11 shrink-0 rounded-xl" />
-        </div>
+        <Skeleton key={index} className="h-14 w-full rounded-panel" />
       ))}
     </div>
   )

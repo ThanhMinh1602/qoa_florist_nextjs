@@ -7,7 +7,8 @@ import {
   deleteCategoryApi,
   updateCategoryApi,
 } from '../../../api/categoriesApi'
-import { useDialog } from '../../../context/DialogContext'
+import { useToast } from '../../../components/ui'
+import CatalogConfirmModal from '../components/CatalogConfirmModal'
 import { useAdminCategories } from '../../../hooks/swr'
 import { swrKeys } from '../../../hooks/swr/keys'
 import { findDuplicateName } from '../../../../lib/name-key'
@@ -25,7 +26,8 @@ function toForm(category) {
 function CategoryEditPage() {
   const { categoryId } = useParams()
   const navigate = useNavigate()
-  const { alert, confirm } = useDialog()
+  const toast = useToast()
+  const [confirmState, setConfirmState] = useState(null)
   const { mutate: globalMutate } = useSWRConfig()
   // Parent CategoriesPage reload also refreshes its non-SWR mobile list.
   const outlet = useOutletContext()
@@ -124,56 +126,36 @@ function CategoryEditPage() {
       }
       await reloadLists()
       setIsBusy(false)
-      await alert({
-        title: isCreate ? 'Đã thêm danh mục' : 'Đã cập nhật',
-        message: isCreate
-          ? 'Danh mục mới đã được thêm.'
-          : 'Thông tin danh mục đã được lưu.',
-        variant: 'success',
-      })
+      toast.success(isCreate ? 'Đã thêm danh mục' : 'Đã cập nhật danh mục', { description: `“${trimmed}”` })
       navigate('/admin/categories')
     } catch (err) {
       setIsBusy(false)
       setFormError(err.message || 'Không thể lưu danh mục.')
-      await alert({
-        title: isCreate ? 'Không thể thêm danh mục' : 'Không thể cập nhật',
-        message: err.message || 'Thử lại sau.',
-        variant: 'error',
-      })
+      toast.error(isCreate ? 'Không thể thêm danh mục' : 'Không thể cập nhật', { description: err.message || 'Thử lại sau.' })
     }
   }
 
-  async function handleDelete() {
+  function handleDelete() {
     if (isBusy || isCreate || !category) return
-    const ok = await confirm({
-      title: 'Xóa danh mục',
-      message: `Xóa “${category.name}”? Sản phẩm gắn danh mục này sẽ bỏ liên kết.`,
-      confirmLabel: 'Xóa',
-      variant: 'danger',
+    setConfirmState({
+      title: 'Xoá danh mục?',
+      message: `“${category.name}” sẽ bị xoá. Sản phẩm gắn danh mục này sẽ bỏ liên kết.`,
+      confirmLabel: 'Xoá',
+      onConfirm: async () => {
+        setIsBusy(true)
+        try {
+          await deleteCategoryApi(category.id)
+          await reloadLists()
+          setConfirmState(null)
+          toast.success(`Đã xoá “${category.name}”`)
+          navigate('/admin/categories')
+        } catch (err) {
+          toast.error('Không thể xoá', { description: err.message || 'Thử lại sau.' })
+        } finally {
+          setIsBusy(false)
+        }
+      },
     })
-    if (!ok) return
-
-    setBusyMessage('Đang xóa danh mục...')
-    setIsBusy(true)
-    await new Promise((resolve) => setTimeout(resolve, 80))
-    try {
-      await deleteCategoryApi(category.id)
-      await reloadLists()
-      setIsBusy(false)
-      await alert({
-        title: 'Đã xóa',
-        message: `“${category.name}” đã được xóa.`,
-        variant: 'success',
-      })
-      navigate('/admin/categories')
-    } catch (err) {
-      setIsBusy(false)
-      await alert({
-        title: 'Không thể xóa',
-        message: err.message || 'Thử lại sau.',
-        variant: 'error',
-      })
-    }
   }
 
   return (
@@ -224,6 +206,7 @@ function CategoryEditPage() {
           )
         }}
       </AdminMobileOverlayShell>
+      <CatalogConfirmModal state={confirmState} busy={isBusy} onClose={() => !isBusy && setConfirmState(null)} />
       <LoadingOverlay open={isBusy} message={busyMessage} />
     </>
   )

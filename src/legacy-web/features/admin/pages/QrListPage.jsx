@@ -1,47 +1,41 @@
-import { ImeInput } from '../../../components/common/ImeTextField'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import AdminPageHeader from '../components/AdminPageHeader'
-import { Badge, Button, Card, EmptyState, IconButton, Skeleton, Table, Td, Th, Tr } from '../../../components/ui'
-import { overlayFade, sheetEnter } from '../../../lib/motion'
-import TopicLabel from '../../../components/common/TopicLabel'
+import { Badge, Button, Card, EmptyState, FilterChip, SideSheet, Skeleton, useToast } from '../../../components/ui'
+import { bulkDeleteCardsApi } from '../../../api/cardsApi'
 import { getTopicById } from '../../../constants/topics'
-import { cardToFormValues, getTopicQrForm } from '../../../constants/topicQrForms'
+import { cardToFormValues, getCardQrForm } from '../../../constants/topicQrForms'
+import { resolveCardTheme } from '../../../constants/occasions'
+
+// Thiệp mới: topicId = dịp; thiệp cũ: topicId = id hiệu ứng cũ → gom về dịp.
+const occasionIdOf = (card) => resolveCardTheme(card).occasion?.id ?? card?.topicId
+const isGalaxyCard = (card) => resolveCardTheme(card).effectId === 'galaxy_love'
 import { getMusicName } from '../../../constants/galaxyMusic'
 import { useCards } from '../../../context/CardsContext'
 import { useDialog } from '../../../context/DialogContext'
-import { useIsLgUp } from '../../../hooks/useMediaQuery'
-import { useScrollLock } from '../../../hooks/useScrollLock'
+import { easings, springs } from '../../../lib/motion'
 import { formatTimeAgo } from '../../../utils/formatTimeAgo'
 import { buildGreetingUrl } from '../../../constants/app'
 import CardQrPanel from '../components/CardQrPanel'
+import { ImeSearch } from '../components/ImeField'
 import TopicQrForm from '../components/TopicQrForm'
+import { buildQrZip, cardDisplayName, saveBlob } from '../components/qrZip'
+
+const FALLBACK_THUMB = 'linear-gradient(150deg, #4a3020, #9c8b7b 70%, #ebe4da)'
+
+const cardSource = (card) => (String(card.label || '').includes('· web') ? 'Web' : 'Shop')
+const displayLabel = (card) => cardDisplayName(card) || '(Chưa đặt tên)'
 
 function formatCreatedAt(value) {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)
-}
-
-function cardSource(card) {
-  return String(card.label || '').includes('· web') ? 'Web' : 'Shop'
-}
-
-function displayLabel(card) {
-  return (card.label || '').replace(/\s*·\s*web$/i, '').trim() || '(Chưa đặt tên)'
+  return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
 function messagePreview(card) {
-  if (card.topicId === 'galaxy_love') {
+  if (isGalaxyCard(card)) {
     const keywords = (card.keywords || []).filter(Boolean).slice(0, 3).join(' · ')
     const firstMessage = (card.messages || []).filter(Boolean)[0] || card.message || ''
     return [keywords, firstMessage].filter(Boolean).join(' — ') || '—'
@@ -49,282 +43,214 @@ function messagePreview(card) {
   return card.message || '—'
 }
 
-function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false }) {
-  useScrollLock(true)
-  const { updateCard } = useCards()
+function QrCardTile({ card, index, selected, selecting, onOpen, onToggle }) {
   const topic = getTopicById(card.topicId)
-  const formConfig = getTopicQrForm(card.topicId)
-  const greetingUrl = buildGreetingUrl(card.id)
+  return (
+    <motion.li
+      custom={index}
+      variants={{
+        hidden: { opacity: 0, y: 12 },
+        show: (i) => ({ opacity: 1, y: 0, transition: { duration: 0.32, ease: easings.emphasized, delay: Math.min(i, 12) * 0.03 } }),
+      }}
+      className={`group/tile relative overflow-hidden rounded-panel border bg-surface-container-lowest shadow-e1 transition-[border-color,box-shadow,transform] duration-(--motion-base) motion-reduce:transition-none ${
+        selected ? 'border-accent shadow-[0_0_0_2px_var(--color-accent-soft)]' : 'border-line hover:-translate-y-0.5 hover:shadow-e2 motion-reduce:hover:translate-y-0'
+      }`}
+    >
+      <button type="button" onClick={() => onOpen(card)} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-0">
+        <span className="relative block aspect-[16/9]" style={{ background: topic?.thumb || FALLBACK_THUMB }}>
+          <span className="absolute left-2.5 top-2.5 rounded-item bg-black/35 px-2 py-0.5 font-mono text-dense font-semibold tracking-wide text-white backdrop-blur-sm">{card.code || 'Chưa có mã'}</span>
+          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-item bg-black/35 px-2 py-0.5 text-dense font-medium text-white backdrop-blur-sm">
+            <MaterialIcon name={topic?.icon || 'style'} className="text-[1rem]" />
+            {topic?.name || card.topicId}
+          </span>
+        </span>
+        <span className="block p-3.5">
+          <span className="block truncate font-semibold text-on-surface">{displayLabel(card)}</span>
+          <span className="mt-0.5 block truncate text-dense text-warm-600">
+            {card.recipientName ? `Nhận: ${card.recipientName}` : card.phone || '—'}
+            {card.senderName ? ` · Gửi: ${card.senderName}` : ''}
+          </span>
+          <span className="mt-2 line-clamp-2 min-h-[2.5rem] text-body text-warm-700">{messagePreview(card)}</span>
+          <span className="mt-3 flex items-center justify-between gap-2 text-dense text-warm-600">
+            <span title={formatCreatedAt(card.createdAt)}>{formatTimeAgo(card.createdAt)}</span>
+            <Badge tone={cardSource(card) === 'Web' ? 'brand' : 'neutral'}>{cardSource(card)}</Badge>
+          </span>
+        </span>
+      </button>
+      <label
+        className={`absolute right-2 top-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/90 shadow-e1 backdrop-blur-sm transition-opacity duration-(--motion-fast) focus-within:opacity-100 hover:opacity-100 ${
+          selecting || selected ? 'opacity-100' : 'opacity-0 [@media(hover:none)]:opacity-100 group-hover/tile:opacity-100'
+        }`}
+      >
+        <input type="checkbox" checked={selected} onChange={() => onToggle(card.id)} aria-label={`Chọn QR ${displayLabel(card)}`} className="h-4 w-4 cursor-pointer accent-primary" />
+      </label>
+    </motion.li>
+  )
+}
 
-  const [editing, setEditing] = useState(startInEdit)
-  const [formData, setFormData] = useState(() => cardToFormValues(card))
+function Field({ label, children, wide = false }) {
+  return (
+    <div className={wide ? 'sm:col-span-2' : undefined}>
+      <dt className="text-dense text-warm-600">{label}</dt>
+      <dd className="mt-0.5 text-body text-on-surface">{children}</dd>
+    </div>
+  )
+}
+
+function QrDetailSheet({ card, open, onClose, onDelete, onUpdated }) {
+  const { updateCard } = useCards()
+  const toast = useToast()
+  const topic = getTopicById(card?.topicId)
+  const formConfig = getCardQrForm(card)
+  const [editing, setEditing] = useState(false)
+  const [formData, setFormData] = useState({})
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
+    if (!card) return
     setFormData(cardToFormValues(card))
-    setEditing(startInEdit)
+    setEditing(false)
     setSaveError('')
-  }, [card, startInEdit])
+  }, [card?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    function onKey(event) {
-      if (event.key === 'Escape') {
-        if (editing) {
-          setEditing(false)
-          setFormData(cardToFormValues(card))
-          setSaveError('')
-        } else {
-          onClose()
-        }
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, editing, card])
+  if (!card) return null
+  const greetingUrl = buildGreetingUrl(card.id)
 
-  function handleFieldChange(field, value) {
+  function cancelEdit() {
+    setEditing(false)
+    setFormData(cardToFormValues(card))
     setSaveError('')
-    setFormData((previous) => ({ ...previous, [field]: value }))
   }
 
   async function handleSave() {
     setIsSaving(true)
     setSaveError('')
-    const result = await updateCard(card.id, {
-      topicId: card.topicId,
-      ...formData,
-    })
+    const result = await updateCard(card.id, { topicId: card.topicId, ...formData })
     setIsSaving(false)
     if (!result.success) {
       setSaveError(result.message)
+      toast.error('Không lưu được QR', { description: result.message })
       return
     }
     setEditing(false)
+    toast.success('Đã lưu thay đổi QR')
     onUpdated?.(result.card)
   }
 
+  const footer = editing ? (
+    <>
+      <Button variant="secondary" onClick={cancelEdit} disabled={isSaving}>Hủy</Button>
+      <Button onClick={handleSave} loading={isSaving}>{isSaving ? 'Đang lưu…' : 'Lưu thay đổi'}</Button>
+    </>
+  ) : (
+    <>
+      <Button variant="ghost" icon="delete" className="mr-auto text-danger hover:bg-danger-soft hover:text-danger" onClick={() => onDelete(card)}>Xóa QR</Button>
+      {formConfig ? <Button icon="edit" onClick={() => { setFormData(cardToFormValues(card)); setEditing(true) }}>Sửa</Button> : null}
+    </>
+  )
+
   return (
-    <motion.div
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 md:items-center md:p-4"
-      {...overlayFade}
+    <SideSheet
+      open={open}
+      onClose={editing && !isSaving ? cancelEdit : onClose}
+      dismissible={!isSaving}
+      size="lg"
+      title={displayLabel(card)}
+      description={`${card.code ? `${card.code} · ` : ''}${topic?.name ?? card.topicId}`}
+      footer={footer}
     >
-      <button
-        type="button"
-        className="absolute inset-0 bg-inverse-surface/40"
-        aria-label="Đóng"
-        onClick={onClose}
-      />
-      <motion.div
-        role="dialog"
-        aria-modal="true"
-        className="relative z-10 flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-surface-container-lowest shadow-modal md:rounded-2xl"
-        {...sheetEnter}
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-5 sm:px-8">
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium text-outline">
-              {editing ? 'Sửa QR' : 'Chi tiết QR'}
-            </p>
-            <h3 className="mt-1 truncate text-xl font-semibold text-on-surface sm:text-2xl">
-              {card.label || card.recipientName || 'Thiệp QR'}
-            </h3>
-            <p className="mt-1 text-base text-on-surface-variant">
-              {card.code ? (
-                <span className="mr-2 font-mono font-semibold tracking-wide text-primary">
-                  {card.code}
-                </span>
-              ) : null}
-              {topic?.name ?? card.topicId}
-            </p>
-          </div>
-          <IconButton icon="close" label="Đóng" onClick={onClose} className="shrink-0" />
+      <div className="-mx-5 -mt-4 mb-4 h-16" style={{ background: topic?.thumb || FALLBACK_THUMB }} aria-hidden="true" />
+      {editing && formConfig ? (
+        <div className="space-y-4">
+          <TopicQrForm fields={formConfig.fields} values={formData} onChange={(field, value) => { setSaveError(''); setFormData((previous) => ({ ...previous, [field]: value })) }} />
+          {saveError ? <p className="rounded-field bg-danger-soft px-4 py-3 text-body text-danger" role="alert">{saveError}</p> : null}
         </div>
-
-        <div
-          data-scroll-lock-scrollable
-          className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5 sm:px-8 sm:py-6"
-        >
-          {editing && formConfig ? (
-            <>
-              <TopicQrForm
-                fields={formConfig.fields}
-                values={formData}
-                onChange={handleFieldChange}
-              />
-              {saveError ? (
-                <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
-                  {saveError}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <dl className="grid gap-4 md:grid-cols-2 md:gap-5">
-                <div className="md:col-span-2">
-                  <dt className="text-[13px] font-medium text-outline">
-                    Mã thiệp
-                  </dt>
-                  <dd className="mt-1 font-mono text-base font-semibold tracking-wide text-primary">
-                    {card.code || '—'}
-                  </dd>
-                </div>
-                <div className="md:col-span-2">
-                  <dt className="text-[13px] font-medium text-outline">
-                    {card.topicId === 'galaxy_love' ? 'Tên khách hàng' : 'Tên gợi nhớ'}
-                  </dt>
-                  <dd className="mt-1 text-base font-medium text-on-surface">{card.label || '—'}</dd>
-                </div>
-
-                {card.topicId === 'galaxy_love' ? (
-                  <>
-                    <div className="md:col-span-2">
-                      <dt className="text-[13px] font-medium text-outline">
-                        Keywords
-                      </dt>
-                      <dd className="mt-1 text-base text-on-surface">
-                        {(card.keywords || []).filter(Boolean).join(' · ') || '—'}
-                      </dd>
-                    </div>
-                    <div className="md:col-span-2">
-                      <dt className="text-[13px] font-medium text-outline">
-                        Lời nhắn
-                      </dt>
-                      <dd className="mt-1 whitespace-pre-wrap text-base leading-relaxed text-on-surface">
-                        {(card.messages || []).filter(Boolean).join('\n') || card.message || '—'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[13px] font-medium text-outline">
-                        Nhạc nền
-                      </dt>
-                      <dd className="mt-1 text-base text-on-surface">
-                        {getMusicName(card.music) || '—'}
-                      </dd>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div>
-                      <dt className="text-[13px] font-medium text-outline">
-                        Người nhận
-                      </dt>
-                      <dd className="mt-1 text-base font-medium text-on-surface">
-                        {card.recipientName || '—'}
-                      </dd>
-                    </div>
-                    {card.senderName ? (
-                      <div>
-                        <dt className="text-[13px] font-medium text-outline">
-                          Người gửi
-                        </dt>
-                        <dd className="mt-1 text-base text-on-surface">{card.senderName}</dd>
-                      </div>
-                    ) : null}
-                    <div className="md:col-span-2">
-                      <dt className="text-[13px] font-medium text-outline">
-                        Lời chúc
-                      </dt>
-                      <dd className="mt-1 whitespace-pre-wrap text-base leading-relaxed text-on-surface">
-                        {card.message || '—'}
-                      </dd>
-                    </div>
-                  </>
-                )}
-
-                {card.phone ? (
-                  <div>
-                    <dt className="text-[13px] font-medium text-outline">
-                      SĐT
-                    </dt>
-                    <dd className="mt-1 text-base text-on-surface">{card.phone}</dd>
-                  </div>
-                ) : null}
-
-                <div>
-                  <dt className="text-[13px] font-medium text-outline">
-                    Tạo lúc
-                  </dt>
-                  <dd className="mt-1 text-base text-on-surface">{formatTimeAgo(card.createdAt)}</dd>
-                </div>
-
-                <div className="md:col-span-2">
-                  <dt className="text-[13px] font-medium text-outline">
-                    Link
-                  </dt>
-                  <dd className="mt-1 break-all text-base text-primary">{greetingUrl}</dd>
-                </div>
-              </dl>
-
-              <CardQrPanel card={card} embedded qrSize={260} />
-            </>
-          )}
+      ) : (
+        <div className="space-y-5">
+          <dl className="grid gap-x-5 gap-y-3.5 sm:grid-cols-2">
+            <Field label="Mã thiệp" wide><span className="font-mono font-semibold tracking-wide text-primary">{card.code || '—'}</span></Field>
+            <Field label={isGalaxyCard(card) ? 'Tên khách hàng' : 'Tên gợi nhớ'} wide><span className="font-medium">{card.label || '—'}</span></Field>
+            {isGalaxyCard(card) ? (
+              <>
+                <Field label="Keywords" wide>{(card.keywords || []).filter(Boolean).join(' · ') || '—'}</Field>
+                <Field label="Lời nhắn" wide><span className="whitespace-pre-wrap leading-relaxed">{(card.messages || []).filter(Boolean).join('\n') || card.message || '—'}</span></Field>
+                <Field label="Nhạc nền">{getMusicName(card.music) || '—'}</Field>
+              </>
+            ) : (
+              <>
+                <Field label="Người nhận"><span className="font-medium">{card.recipientName || '—'}</span></Field>
+                {card.senderName ? <Field label="Người gửi">{card.senderName}</Field> : null}
+                <Field label="Lời chúc" wide><span className="whitespace-pre-wrap leading-relaxed">{card.message || '—'}</span></Field>
+              </>
+            )}
+            {card.phone ? <Field label="SĐT"><span className="font-num">{card.phone}</span></Field> : null}
+            <Field label="Tạo lúc">{formatTimeAgo(card.createdAt)} <span className="text-warm-600">· {formatCreatedAt(card.createdAt)}</span></Field>
+            <Field label="Link" wide><span className="break-all text-primary">{greetingUrl}</span></Field>
+          </dl>
+          <CardQrPanel card={card} embedded qrSize={240} />
         </div>
-
-        <div className="flex flex-wrap gap-2 border-t border-line px-6 py-4 sm:px-8 sm:py-5">
-          {editing ? (
-            <>
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={() => {
-                  setEditing(false)
-                  setFormData(cardToFormValues(card))
-                  setSaveError('')
-                }}
-                disabled={isSaving}
-              >
-                Hủy
-              </Button>
-              <Button size="lg" onClick={handleSave} loading={isSaving}>
-                {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="secondary" size="lg" onClick={onClose}>Đóng</Button>
-              <Button
-                size="lg"
-                icon="edit"
-                onClick={() => {
-                  setFormData(cardToFormValues(card))
-                  setEditing(true)
-                  setSaveError('')
-                }}
-              >
-                Sửa
-              </Button>
-              <Button variant="ghost" size="lg" className="text-danger hover:bg-danger-soft hover:text-danger" onClick={() => onDelete(card)}>
-                Xóa QR
-              </Button>
-            </>
-          )}
-        </div>
-      </motion.div>
-    </motion.div>
+      )}
+    </SideSheet>
   )
 }
 
 function QrListPage() {
   const { cards, isLoading, error, fetchCards, deleteCard } = useCards()
-  const { confirm, alert } = useDialog()
+  const { confirm } = useDialog()
+  const toast = useToast()
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState(null)
-  const [startInEdit, setStartInEdit] = useState(false)
-  const isLgUp = useIsLgUp()
+  const [debounced, setDebounced] = useState('')
+  const [topicFilter, setTopicFilter] = useState(null)
+  const [selectedIds, setSelectedIds] = useState([])
+  const [openCard, setOpenCard] = useState(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [zip, setZip] = useState(null) // { done, total } khi đang nén
+  const [deleting, setDeleting] = useState(false)
+  const lastCard = useRef(null)
+  if (openCard) lastCard.current = openCard
 
-  function openDetail(card, edit = false) {
-    setStartInEdit(edit)
-    setSelected(card)
-  }
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(search.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [search])
 
-  const load = useCallback(async () => {
-    await fetchCards(search.trim() ? { search: search.trim() } : {})
-  }, [fetchCards, search])
-
+  const load = useCallback(() => fetchCards(debounced ? { search: debounced } : {}), [fetchCards, debounced])
   useEffect(() => {
     load()
   }, [load])
+
+  // Bỏ chọn những thiệp không còn trong danh sách (xóa / đổi từ khóa)
+  useEffect(() => {
+    setSelectedIds((current) => {
+      const ids = new Set(cards.map((card) => card.id))
+      const next = current.filter((id) => ids.has(id))
+      return next.length === current.length ? current : next
+    })
+  }, [cards])
+
+  const topicCounts = useMemo(() => {
+    const counts = new Map()
+    cards.forEach((card) => { const id = occasionIdOf(card); counts.set(id, (counts.get(id) || 0) + 1) })
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])
+  }, [cards])
+  const visible = useMemo(() => (topicFilter ? cards.filter((card) => occasionIdOf(card) === topicFilter) : cards), [cards, topicFilter])
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+  const selectedCards = useMemo(() => cards.filter((card) => selectedSet.has(card.id)), [cards, selectedSet])
+  const allVisibleSelected = visible.length > 0 && visible.every((card) => selectedSet.has(card.id))
+
+  function toggle(id) {
+    setSelectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
+  }
+  function toggleAllVisible() {
+    const ids = visible.map((card) => card.id)
+    setSelectedIds((current) => (allVisibleSelected ? current.filter((id) => !ids.includes(id)) : [...new Set([...current, ...ids])]))
+  }
+  function open(card) {
+    setOpenCard(card)
+    setSheetOpen(true)
+  }
+  const closeSheet = () => setSheetOpen(false)
 
   async function handleDelete(card) {
     const ok = await confirm({
@@ -336,154 +262,140 @@ function QrListPage() {
     if (!ok) return
     const result = await deleteCard(card.id)
     if (!result.success) {
-      await alert({ title: 'Không thể xóa', message: result.message, variant: 'error' })
+      toast.error('Không thể xóa QR', { description: result.message })
       return
     }
-    if (selected?.id === card.id) setSelected(null)
+    if (openCard?.id === card.id) closeSheet()
+    toast.success('Đã xóa QR', { description: displayLabel(card) })
   }
 
+  async function handleBulkDelete() {
+    const ids = selectedCards.map((card) => card.id)
+    const ok = await confirm({
+      title: `Xóa ${ids.length} QR`,
+      message: `${ids.length} thiệp đã chọn sẽ bị xóa và link QR của chúng không còn dùng được. Không thể hoàn tác.`,
+      confirmLabel: `Xóa ${ids.length} QR`,
+      variant: 'danger',
+    })
+    if (!ok) return
+    setDeleting(true)
+    try {
+      const result = await bulkDeleteCardsApi(ids)
+      setSelectedIds([])
+      if (openCard && ids.includes(openCard.id)) closeSheet()
+      await load()
+      toast.success(`Đã xóa ${result.data?.deletedCount ?? ids.length} QR`)
+    } catch (err) {
+      toast.error('Không xóa được QR đã chọn', { description: err.message })
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  async function handleBulkDownload() {
+    const picked = selectedCards
+    setZip({ done: 0, total: picked.length })
+    try {
+      const blob = await buildQrZip(picked, (done, total) => setZip({ done, total }))
+      const stamp = new Date().toISOString().slice(0, 10)
+      saveBlob(blob, `qoa-qr-${stamp}-${picked.length}.zip`)
+      toast.success(`Đã tải ${picked.length} mã QR`, { description: 'File ZIP gồm ảnh PNG, mỗi QR kèm tên khách.' })
+    } catch (err) {
+      toast.error('Không tải được QR', { description: err.message })
+    } finally {
+      setZip(null)
+    }
+  }
+
+  const selecting = selectedIds.length > 0
+  const showSkeleton = isLoading && cards.length === 0
+
   return (
-    <div className="flex flex-1 flex-col">
-      <AdminPageHeader
-        bordered
-        title="Danh sách QR"
-        subtitle="Quản lý và theo dõi các mã QR thiệp đính kèm hoa."
-        actions={<Button as={Link} to="/admin/qr/new" icon="add">Tạo QR</Button>}
-      />
-
-      <div className="flex flex-1 flex-col gap-4 p-4 md:p-8">
-        <div className="relative w-full max-w-md">
-          <MaterialIcon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[1.15rem] text-outline" />
-          <ImeInput
-            type="search"
-            value={search}
-            aria-label="Tìm QR"
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm mã thiệp, tên khách, SĐT, lời nhắn..."
-            className="input-glass with-leading-icon !h-11 !py-0 !text-base sm:!text-sm"
-          />
+    <div className="flex flex-1 flex-col gap-5 px-4 py-5 pb-6 lg:px-6 lg:pb-8">
+      <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-60">
+          <h1 className="text-heading font-semibold text-on-surface">Danh sách QR</h1>
+          <p className="mt-0.5 text-body text-warm-600">Quản lý và theo dõi các mã QR thiệp đính kèm hoa.</p>
         </div>
+        <Button as={Link} to="/admin/qr/new" icon="add" size="sm">Tạo QR</Button>
+      </header>
 
-        {error ? (
-          <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
-        ) : null}
-
-        {isLoading ? (
-          <Card padding="sm" aria-busy="true" className="space-y-2">
-            {[0, 1, 2, 3, 4].map((key) => <Skeleton key={key} className="h-10 w-full" />)}
-          </Card>
-        ) : cards.length === 0 ? (
-          <Card padding="none">
-            <EmptyState
-              icon="qr_code_2"
-              title={search.trim() ? 'Không tìm thấy QR phù hợp' : 'Chưa có QR nào'}
-              description={search.trim() ? 'Thử từ khóa khác.' : 'Tạo QR thiệp đầu tiên để gửi khách.'}
-              action={search.trim() ? null : <Button as={Link} to="/admin/qr/new" icon="add">Tạo QR đầu tiên</Button>}
-            />
-          </Card>
-        ) : isLgUp ? (
-          <Table dense tableClassName="min-w-[1180px]">
-            <thead>
-              <tr>
-                <Th>Mã thiệp</Th>
-                <Th>Tên / gợi nhớ</Th>
-                <Th>Chủ đề</Th>
-                <Th>Người nhận</Th>
-                <Th>Người gửi</Th>
-                <Th>SĐT</Th>
-                <Th>Nội dung</Th>
-                <Th>Nguồn</Th>
-                <Th>Ngày tạo</Th>
-                <Th><span className="sr-only">Thao tác</span></Th>
-              </tr>
-            </thead>
-            <tbody>
-              {cards.map((card) => (
-                <Tr
-                  key={card.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openDetail(card)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      openDetail(card)
-                    }
-                  }}
-                  className="align-top"
-                >
-                  <Td className="whitespace-nowrap font-mono font-semibold text-primary">{card.code || '—'}</Td>
-                  <Td className="max-w-[12rem] font-semibold text-on-surface"><p className="truncate">{displayLabel(card)}</p></Td>
-                  <Td className="whitespace-nowrap"><TopicLabel topicId={card.topicId} /></Td>
-                  <Td className="max-w-[9rem] truncate">{card.recipientName || '—'}</Td>
-                  <Td className="max-w-[9rem] truncate text-on-surface-variant">{card.senderName || '—'}</Td>
-                  <Td className="whitespace-nowrap tabular-nums text-on-surface-variant">{card.phone || '—'}</Td>
-                  <Td className="max-w-[18rem] text-on-surface-variant"><p className="line-clamp-2">{messagePreview(card)}</p></Td>
-                  <Td className="whitespace-nowrap">
-                    <Badge tone={cardSource(card) === 'Web' ? 'brand' : 'neutral'}>{cardSource(card)}</Badge>
-                  </Td>
-                  <Td className="whitespace-nowrap text-on-surface-variant">
-                    <p className="tabular-nums">{formatCreatedAt(card.createdAt)}</p>
-                    <p className="text-xs text-outline">{formatTimeAgo(card.createdAt)}</p>
-                  </Td>
-                  <Td className="whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-0.5">
-                      <IconButton icon="edit" label="Sửa" size="sm" onClick={() => openDetail(card, true)} />
-                      <IconButton icon="delete" label="Xóa" size="sm" variant="danger" onClick={() => handleDelete(card)} />
-                    </div>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          <ul className="space-y-2">
-            {cards.map((card) => (
-              <li key={card.id} className="rounded-xl border border-line bg-surface-container-lowest p-4">
-                <button type="button" onClick={() => openDetail(card)} className="w-full text-left">
-                  <p className="font-mono text-sm font-semibold text-primary">{card.code || 'Chưa có mã'}</p>
-                  <p className="mt-1 font-semibold text-on-surface">{displayLabel(card)}</p>
-                  <p className="mt-1 text-xs text-on-surface-variant">
-                    <TopicLabel topicId={card.topicId} /> · {cardSource(card)}
-                  </p>
-                  <p className="mt-2 text-sm text-on-surface">
-                    Nhận: {card.recipientName || '—'}
-                    {card.senderName ? ` · Gửi: ${card.senderName}` : ''}
-                  </p>
-                  {card.phone ? <p className="mt-0.5 text-sm tabular-nums text-on-surface-variant">{card.phone}</p> : null}
-                  <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">{messagePreview(card)}</p>
-                  <p className="mt-2 text-xs text-outline">
-                    {formatCreatedAt(card.createdAt)} · {formatTimeAgo(card.createdAt)}
-                  </p>
-                </button>
-                <div className="mt-3 flex justify-end gap-1">
-                  <IconButton icon="edit" label="Sửa" variant="secondary" onClick={() => openDetail(card, true)} />
-                  <IconButton icon="delete" label="Xóa" variant="danger" onClick={() => handleDelete(card)} />
-                </div>
-              </li>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <ImeSearch value={search} aria-label="Tìm QR" onChange={(event) => setSearch(event.target.value)} placeholder="Tìm mã thiệp, tên khách, SĐT, lời nhắn…" className="w-full sm:w-80" />
+          {visible.length ? (
+            <Button variant="ghost" size="sm" icon={allVisibleSelected ? 'check_box' : 'check_box_outline_blank'} onClick={toggleAllVisible}>
+              {allVisibleSelected ? 'Bỏ chọn tất cả' : `Chọn tất cả (${visible.length})`}
+            </Button>
+          ) : null}
+        </div>
+        {topicCounts.length > 1 ? (
+          <div role="group" aria-label="Lọc theo chủ đề" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+            <FilterChip selected={!topicFilter} onClick={() => setTopicFilter(null)} count={cards.length}>Tất cả chủ đề</FilterChip>
+            {topicCounts.map(([topicId, count]) => (
+              <FilterChip key={topicId} icon={getTopicById(topicId)?.icon} selected={topicFilter === topicId} onClick={() => setTopicFilter(topicFilter === topicId ? null : topicId)} count={count}>
+                {getTopicById(topicId)?.name || topicId}
+              </FilterChip>
             ))}
-          </ul>
-        )}
+          </div>
+        ) : null}
       </div>
 
-      <AnimatePresence>
-        {selected ? (
-          <QrDetailModal
-            key={selected.id}
-            card={selected}
-            startInEdit={startInEdit}
-            onClose={() => {
-              setSelected(null)
-              setStartInEdit(false)
-            }}
-            onDelete={handleDelete}
-            onUpdated={(card) => {
-              setSelected(card)
-              setStartInEdit(false)
-            }}
+      {error ? <p role="alert" className="rounded-field bg-danger-soft px-4 py-3 text-body text-danger">{error}</p> : null}
+
+      {showSkeleton ? (
+        <div aria-busy="true" className="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          {[0, 1, 2, 3, 4, 5].map((key) => <Skeleton key={key} className="aspect-[4/3] w-full rounded-panel" />)}
+        </div>
+      ) : visible.length === 0 ? (
+        <Card padding="none">
+          <EmptyState
+            icon="qr_code_2"
+            title={debounced || topicFilter ? 'Không tìm thấy QR phù hợp' : 'Chưa có QR nào'}
+            description={debounced || topicFilter ? 'Thử từ khóa khác hoặc bỏ lọc chủ đề.' : 'Tạo QR thiệp đầu tiên để gửi khách.'}
+            action={debounced || topicFilter ? <Button variant="secondary" onClick={() => { setSearch(''); setTopicFilter(null) }}>Bỏ lọc</Button> : <Button as={Link} to="/admin/qr/new" icon="add">Tạo QR đầu tiên</Button>}
           />
+        </Card>
+      ) : (
+        <motion.ul
+          key={`${debounced}-${topicFilter}`}
+          initial="hidden"
+          animate="show"
+          className={`grid grid-cols-1 gap-4 min-[520px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 ${isLoading ? 'opacity-60 transition-opacity' : ''}`}
+        >
+          {visible.map((card, index) => (
+            <QrCardTile key={card.id} card={card} index={index} selected={selectedSet.has(card.id)} selecting={selecting} onOpen={open} onToggle={toggle} />
+          ))}
+        </motion.ul>
+      )}
+
+      <AnimatePresence>
+        {selecting ? (
+          <motion.div
+            role="region"
+            aria-label="Thao tác với QR đã chọn"
+            className="sticky bottom-[calc(var(--admin-bottom-nav-offset,0px)+0.75rem)] z-30 mx-auto mt-auto flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-panel bg-warm-900 px-3.5 py-2.5 text-warm-50 shadow-e3"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: springs.pop }}
+            exit={{ opacity: 0, y: 16, transition: { duration: 0.14 } }}
+          >
+            <span className="mr-auto text-body font-medium">Đã chọn <span className="font-num">{selectedIds.length}</span> QR</span>
+            <Button variant="ghost" size="sm" className="text-warm-200 hover:bg-white/10 hover:text-white" onClick={() => setSelectedIds([])} disabled={Boolean(zip) || deleting}>Bỏ chọn</Button>
+            <Button variant="secondary" size="sm" icon="folder_zip" loading={Boolean(zip)} onClick={handleBulkDownload} disabled={deleting}>
+              {zip ? `Đang nén ${zip.done}/${zip.total}` : 'Tải ZIP'}
+            </Button>
+            <Button variant="danger" size="sm" icon="delete" loading={deleting} onClick={handleBulkDelete} disabled={Boolean(zip)}>Xóa</Button>
+          </motion.div>
         ) : null}
       </AnimatePresence>
+
+      <QrDetailSheet
+        card={openCard || lastCard.current}
+        open={sheetOpen && Boolean(openCard)}
+        onClose={closeSheet}
+        onDelete={handleDelete}
+        onUpdated={(card) => setOpenCard(card)}
+      />
     </div>
   )
 }

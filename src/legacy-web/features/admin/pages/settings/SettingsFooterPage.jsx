@@ -2,14 +2,14 @@ import { ImeInput } from '../../../../components/common/ImeTextField'
 import { useEffect, useRef, useState } from 'react'
 import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { LANDING_COPY_DEFAULTS, mergeLandingCopy } from '../../../../constants/landingCopy'
-import { useDialog } from '../../../../context/DialogContext'
 import { useLandingSettings } from '../../../../hooks/swr'
 import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
-import { Button } from '../../../../components/ui'
+import { Button, useToast } from '../../../../components/ui'
+import { IME_CONTROL } from '../../components/ImeField'
 import { buildLandingPayload, mergeSavedSettings } from '../../components/settings/settingsHelpers'
 
 function SettingsFooterPage() {
-  const { alert } = useDialog()
+  const toast = useToast()
   const {
     settings,
     isLoading,
@@ -54,21 +54,17 @@ function SettingsFooterPage() {
       setCopy(mergeLandingCopy(nextSettings))
       await mutateSettings(nextSettings, { revalidate: false })
       setIsSaving(false)
-      await alert({
-        title: 'Đã lưu',
-        message: 'Footer đã được cập nhật.',
-        variant: 'success',
-      })
+      toast.success('Đã lưu', { description: 'Footer đã được cập nhật.' })
     } catch (err) {
       const message = err.message || 'Không lưu được cài đặt.'
       setError(message)
       setIsSaving(false)
-      await alert({ title: 'Lưu thất bại', message, variant: 'error' })
+      toast.error('Lưu thất bại', { description: message })
     }
   }
 
   const saveButton = (
-    <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={isSaving} disabled={isLoading}>
+    <Button onClick={handleSave} loading={isSaving} disabled={isLoading}>
       {isSaving ? 'Đang lưu...' : 'Lưu footer'}
     </Button>
   )
@@ -80,7 +76,7 @@ function SettingsFooterPage() {
       actions={saveButton}
     >
       {error ? (
-        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
+        <p className="mb-4 rounded-field bg-danger-soft px-4 py-3 text-body text-danger" role="alert">
           {error}
         </p>
       ) : null}
@@ -96,7 +92,7 @@ function SettingsFooterPage() {
               value={copy.footerBrand}
               onChange={(event) => updateCopyField('footerBrand', event.target.value)}
               placeholder={LANDING_COPY_DEFAULTS.footerBrand}
-              className="input-glass mt-1.5"
+              className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
             />
           </label>
           <label className="block">
@@ -106,7 +102,7 @@ function SettingsFooterPage() {
               value={copy.footerCopyright}
               onChange={(event) => updateCopyField('footerCopyright', event.target.value)}
               placeholder={LANDING_COPY_DEFAULTS.footerCopyright}
-              className="input-glass mt-1.5"
+              className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
             />
           </label>
           <label className="block md:col-span-2 lg:col-span-3">
@@ -116,7 +112,7 @@ function SettingsFooterPage() {
               value={copy.footerTagline}
               onChange={(event) => updateCopyField('footerTagline', event.target.value)}
               placeholder={LANDING_COPY_DEFAULTS.footerTagline}
-              className="input-glass mt-1.5"
+              className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
             />
           </label>
           <label className="block">
@@ -126,7 +122,7 @@ function SettingsFooterPage() {
               value={copy.footerEmail}
               onChange={(event) => updateCopyField('footerEmail', event.target.value)}
               placeholder={LANDING_COPY_DEFAULTS.footerEmail}
-              className="input-glass mt-1.5"
+              className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
             />
           </label>
           <label className="block">
@@ -136,7 +132,7 @@ function SettingsFooterPage() {
               value={copy.footerZaloPhone}
               onChange={(event) => updateCopyField('footerZaloPhone', event.target.value)}
               placeholder="0798334803"
-              className="input-glass mt-1.5"
+              className={`${IME_CONTROL} mt-1.5 h-10 px-3`}
             />
           </label>
         </div>

@@ -159,3 +159,8 @@ function OrdersPage() {
 
 Quy ước: tiêu đề trang `text-heading font-semibold`, tiêu đề khối `text-title-sm font-semibold`, chữ phụ `text-warm-600`,
 padding trang `px-4 py-5 lg:px-6`, khoảng cách khối `gap-6`, trong khối `gap-3`. Thông báo kết quả thao tác → `useToast`, không `alert()`.
+
+## Số liệu & biểu đồ (trang Hôm nay / Báo cáo)
+
+- `AnimatedNumber value money format duration` — số đếm chạy từ giá trị cũ (lần đầu từ 0) tới `value`; `money` → `1.250.000₫` (âm đỏ). Giảm chuyển động → hiện thẳng. Bản cuối nằm trong `sr-only`.
+- `MiniBarChart data series title description format highlightLast` — cột SVG 1–2 chuỗi: `data=[{ label:'T12', values:[doanhThu, lãiGộp] }]`, `series=['Doanh thu','Lãi gộp']`. Có `<title>/<desc>`, tooltip gốc, focus bàn phím. `formatCompactVnd(v)` → `12,5tr`.

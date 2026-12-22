@@ -37,7 +37,7 @@ export default function InlineEdit({ value, onCommit, numeric = false, label, ch
             event.currentTarget.blur()
           }
         }}
-        className={`${width} h-7 rounded-lg border border-primary/40 bg-white px-1.5 text-[13px] tabular-nums outline-none focus:ring-2 focus:ring-primary/20 ${align === 'right' ? 'text-right' : ''}`}
+        className={`${width} h-7 rounded-field border border-primary/40 bg-surface-container-lowest px-1.5 text-dense font-num outline-none focus:ring-[3px] focus:ring-primary/12 ${align === 'right' ? 'text-right' : ''}`}
       />
     )
   }
@@ -46,7 +46,7 @@ export default function InlineEdit({ value, onCommit, numeric = false, label, ch
       type="button"
       aria-label={`Sửa ${label}`}
       onClick={start}
-      className={`min-h-6 w-full rounded-md px-1 hover:bg-primary-fixed/60 ${align === 'right' ? 'text-right' : 'text-left'}`}
+      className={`min-h-6 w-full rounded-item px-1 transition-colors hover:bg-warm-200/70 focus-visible:bg-warm-200/70 ${align === 'right' ? 'text-right' : 'text-left'}`}
     >
       {children}
     </button>

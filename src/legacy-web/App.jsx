@@ -13,6 +13,8 @@ const OrderDetailPage = lazy(() => import('./features/admin/pages/OrderDetailPag
 const DeletedOrdersPage = lazy(() => import('./features/admin/pages/DeletedOrdersPage'))
 const CreateQrPage = lazy(() => import('./features/admin/pages/CreateQrPage'))
 const DashboardPage = lazy(() => import('./features/admin/pages/DashboardPage'))
+const CustomersPage = lazy(() => import('./features/admin/pages/CustomersPage'))
+const ReportsPage = lazy(() => import('./features/admin/pages/ReportsPage'))
 const LoginPage = lazy(() => import('./features/admin/pages/LoginPage'))
 const ProductsPage = lazy(() => import('./features/admin/pages/ProductsPage'))
 const InventoryOverviewPage = lazy(() => import('./features/admin/pages/InventoryOverviewPage'))
@@ -96,6 +98,8 @@ function App() {
           </Route>
           <Route path="accessories" element={<AccessoriesPage />} />
           <Route path="cashbook" element={<CashbookPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="reports" element={<ReportsPage />} />
           <Route path="settings">
             <Route index element={<SiteSettingsPage />} />
             <Route path="guide" element={<SettingsGuidePage />} />
