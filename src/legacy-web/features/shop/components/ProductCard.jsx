@@ -37,7 +37,7 @@ function ProductCard({ product, sizes = '(min-width: 1280px) 28vw, (min-width: 7
           {product.name}
         </h3>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
-          <span className="font-semibold text-primary">{formatMoney(product.price)}</span>
+          <span className="font-semibold text-primary">{Number(product.price) > 0 ? formatMoney(product.price) : 'Liên hệ'}</span>
           {hasDiscount ? (
             <span className="text-xs text-outline line-through">{formatMoney(product.listPrice)}</span>
           ) : null}

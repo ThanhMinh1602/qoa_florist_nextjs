@@ -17,6 +17,7 @@ const beVietnam = Be_Vietnam_Pro({
 })
 
 export const metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_PUBLIC_BASE_URL || 'http://localhost:3002'),
   title: 'QOA Florist | Hoa handmade & thiệp số',
   description: 'Cửa hàng hoa QOA Florist',
   icons: { icon: '/logo.jpg' },
@@ -33,7 +34,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="vi" className={`${inter.variable} ${beVietnam.variable}`}>
+    <html suppressHydrationWarning lang="vi" className={`${inter.variable} ${beVietnam.variable}`}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -42,7 +43,7 @@ export default function RootLayout({ children }) {
         {/* Dancing Script: chỉ dùng ở màn thiệp (greeting) */}
         <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;600;700&display=swap" rel="stylesheet" />
       </head>
-      <body>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   )
 }

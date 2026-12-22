@@ -251,7 +251,7 @@ function ShopProductPage() {
               </h1>
               <div className="mt-2.5 flex flex-wrap items-end gap-2 sm:mt-4 sm:gap-3">
                 <p className="text-xl font-semibold text-primary sm:text-3xl">
-                  {formatMoney(product.price)}
+                  {Number(product.price) > 0 ? formatMoney(product.price) : 'Liên hệ'}
                 </p>
                 {hasDiscount ? (
                   <p className="pb-0.5 text-xs text-outline line-through sm:pb-1 sm:text-sm">
@@ -395,7 +395,7 @@ function ShopProductPage() {
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-on-surface-variant">{product.name}</p>
             <div className="flex items-center gap-1.5">
-              <p className="text-sm font-semibold text-primary">{formatMoney(product.price)}</p>
+              <p className="text-sm font-semibold text-primary">{Number(product.price) > 0 ? formatMoney(product.price) : 'Liên hệ'}</p>
               {selectedColor ? (
                 <span className="inline-flex items-center gap-1 truncate text-xs text-on-surface-variant">
                   <span

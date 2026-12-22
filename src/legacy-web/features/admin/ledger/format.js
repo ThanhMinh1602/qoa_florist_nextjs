@@ -27,7 +27,9 @@ export function fmtDay(value, withYear = false) {
 
 /** Cột "Thời gian ship": ngày ship + ghi chú giờ/người ship (free text). */
 export function shipTimeText(order, withYear = false) {
-  return [fmtDay(order.shipDate, withYear), order.deliveryTimeSlot].filter(Boolean).join(' · ')
+  // Slot cũ có thể là ngày ISO trùng ngày ship (bản import trước) → bỏ để không lặp.
+  const slot = /^\d{4}-\d{2}-\d{2}/.test(String(order.deliveryTimeSlot || '')) ? '' : order.deliveryTimeSlot
+  return [fmtDay(order.shipDate, withYear), slot].filter(Boolean).join(' · ')
 }
 
 /** Dòng sản phẩm của đơn (luôn >= 1 dòng). */

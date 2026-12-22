@@ -473,10 +473,6 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
                 placeholder="vd: 148143415811"
               />
             </div>
-            {/* VTP-INSERT: hành trình Viettel Post */}
-            <div className="md:col-span-2 xl:col-span-3 empty:hidden">
-              <VtpTimeline orderId={request.id} trackingCode={request.shippingTrackingCode} />
-            </div>
             <label className="flex items-center gap-2 text-sm text-on-surface md:col-span-2 xl:col-span-3">
               <input
                 type="checkbox"
@@ -507,6 +503,10 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
             </div>
           </div>
         )}
+        {/* VTP-INSERT: hành trình Viettel Post (cả khi xem lẫn khi sửa) */}
+        <div className="mt-4 empty:hidden">
+          <VtpTimeline orderId={request.id} trackingCode={request.shippingTrackingCode} />
+        </div>
       </Card>
       </div>
 
