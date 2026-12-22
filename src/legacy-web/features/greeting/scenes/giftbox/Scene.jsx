@@ -19,6 +19,7 @@ import {
   useTimeline,
 } from '../../stage/three-utils'
 import { Backdrop, Confetti, SceneBloom, makeTextTexture, safeColor, useFontReady, useGlowPoints, useRevealOnce } from '../fireworks/kit'
+import { useSfx } from '../../stage/sfx'
 
 const BG = [
   [0, '#2A1028'],
@@ -63,6 +64,7 @@ function heartShape() {
 function GiftScene({ name, accent, started, preview, reducedMotion, onReveal }) {
   const { viewport } = useThree()
   const clock = useTimeline(started)
+  const sfx = useSfx()
   const fontReady = useFontReady(name)
   const nameTex = useDisposable(
     () => (fontReady ? makeTextTexture([{ text: name, size: 150, color: '#FFF1DE' }], { glow: 'rgba(255,120,160,0.85)', blur: 22 }) : null),
@@ -140,6 +142,7 @@ function GiftScene({ name, accent, started, preview, reducedMotion, onReveal }) 
       squash: { x: 1, v: 0 },
       popped: false,
       revealed: false,
+      untied: false, // sfx
       look: new THREE.Vector3(0, -0.3, 0),
     }),
     [],
@@ -174,6 +177,11 @@ function GiftScene({ name, accent, started, preview, reducedMotion, onReveal }) 
     }
 
     if (started) {
+      // sfx: tháo nơ
+      if (!sim.untied) {
+        sim.untied = true
+        sfx.play('ribbon', { volume: 0.8 })
+      }
       // 1) Tháo nơ
       const untie = easeOutCubic(progress(t, 0, 0.8))
       r.loopL.current.position.x = -0.26 - untie * 0.5
@@ -198,6 +206,10 @@ function GiftScene({ name, accent, started, preview, reducedMotion, onReveal }) 
         sim.lidRx.v = -4
         sim.squash.v = reducedMotion ? 1 : 5
         setBurst(true)
+        // sfx: bật nắp → lấp lánh → fanfare
+        sfx.play('lid_pop')
+        sfx.play('sparkle', { volume: 0.7, delay: 0.15 })
+        sfx.play('cheer', { volume: 0.55, delay: 0.4 })
       }
       if (sim.popped) {
         spring(sim.lidY, 1.7, k, c, dt)

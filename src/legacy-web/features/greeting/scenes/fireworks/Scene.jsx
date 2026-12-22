@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import StageCanvas from '../../stage/StageCanvas'
 import { budget, isCoarsePointer, seededRandom, useDisposable, useTextPoints, useTimeline } from '../../stage/three-utils'
 import { Backdrop, SceneBloom, rand, safeColor, useGlowPoints, useLatest, useRevealOnce } from './kit'
+import { useSfx } from '../../stage/sfx'
 
 const SKY = [
   [0, '#0D0920'],
@@ -140,6 +141,9 @@ function Show({ name, accent, started, preview, reducedMotion, onReveal }) {
   const gp = useGlowPoints(total)
   const clock = useTimeline(started)
   const latest = useLatest({ viewport, started })
+  const sfx = useSfx()
+  // sfx: pan theo vị trí x trên màn hình (engine tự rate-limit khi nhiều pháo cùng lúc)
+  const panOf = (x) => Math.max(-1, Math.min(1, x / (latest.current.viewport.width / 2))) * 0.8
 
   const nameWidth = Math.min(viewport.width * 0.84, 9)
   const nameText = useTextPoints(name, { count: nameMax, width: nameWidth, maxHeight: viewport.height * 0.22, depth: 0.3 })
@@ -209,6 +213,9 @@ function Show({ name, accent, started, preview, reducedMotion, onReveal }) {
     const pal = r.palette
     const n = Math.round((r.type === 'willow' ? 120 : r.type === 'ring' ? 90 : 150) * density * r.scale)
     const intensity = r.dim ? 0.8 : 1.6
+    // sfx: tiếng nổ (pháo xa/mờ thì nhỏ + tối hơn) + lách tách cho peony/willow
+    sfx.play('firework_burst', { pan: panOf(r.x), volume: r.dim ? 0.3 : 0.55 + 0.35 * r.scale })
+    if (!r.dim && r.type !== 'ring') sfx.play('crackle', { pan: panOf(r.x), volume: 0.45, delay: r.type === 'willow' ? 0.6 : 0.4 })
     // lóe sáng tâm
     spawn(alloc(), r.x, r.y, r.z, 0, 0, 0, 0.22, pal[1], 1.8 * scale, 0, 0, 3, false, intensity)
 
@@ -271,6 +278,8 @@ function Show({ name, accent, started, preview, reducedMotion, onReveal }) {
       spawn(k, r.x, r.y, r.z, d.x, d.y, d.z, 1e9, tmpC, 0.12, 1.6, 0, 2, false, 1.7)
     }
     spawn(alloc(), r.x, r.y, r.z, 0, 0, 0, 0.3, gold[1], 3, 0, 0, 3, false, 2)
+    sfx.play('firework_burst', { volume: 1 })
+    sfx.play('sparkle', { delay: 0.5 })
   }
 
   function launch(type, { x, y, z = rand(-2.5, -0.5), fuse = rand(1.3, 1.6), scale = 1, dim = false, isName = false } = {}) {
@@ -279,6 +288,7 @@ function Show({ name, accent, started, preview, reducedMotion, onReveal }) {
     const targetY = y ?? rand(0.15, 0.36) * vp.height
     const g = 3.5
     const y0 = -vp.height / 2 - 0.5
+    sfx.play('firework_launch', { pan: panOf(startX), volume: dim ? 0.25 : 0.6, rate: rand(0.9, 1.1) })
     sim.rockets.push({
       x: startX + rand(-0.6, 0.6),
       y: y0,

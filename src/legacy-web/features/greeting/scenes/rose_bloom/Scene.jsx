@@ -24,6 +24,7 @@ import {
   useTextPoints,
   useTimeline,
 } from '../../stage/three-utils'
+import { useSfx } from '../../stage/sfx'
 
 const HEAD_Y = 0.45 // gốc cánh hoa
 const NAME_Y = -0.05
@@ -351,6 +352,29 @@ function CameraRig({ clock, reducedMotion }) {
   return null
 }
 
+/** sfx: pad "nở" khi nụ hé, sương lấp lánh giữa chừng, chuông + lấp lánh khi tên kết hạt. */
+function RoseSfx({ clock, reducedMotion }) {
+  const sfx = useSfx()
+  const done = useRef({})
+  useFrame(() => {
+    if (clock.t <= 0) return
+    const s = clock.t * (reducedMotion ? TIME_REDUCED : 1)
+    const once = (key, at, fn) => {
+      if (s >= at && !done.current[key]) {
+        done.current[key] = true
+        fn()
+      }
+    }
+    once('bloom', T_BLOOM[0], () => sfx.play('bloom', { volume: 0.8 }))
+    once('dew', T_BLOOM[0] + 2.2, () => sfx.play('sparkle', { volume: 0.5, pan: 0.3 }))
+    once('name', T_NAME[0], () => {
+      sfx.play('chime', { volume: 0.6 })
+      sfx.play('sparkle', { volume: 0.7, delay: 0.3, pan: -0.3 })
+    })
+  })
+  return null
+}
+
 function RoseWorld({ data, started, preview, reducedMotion, onReveal }) {
   const clock = useTimeline(started)
   const accent = data.accent || '#e11d48'
@@ -365,6 +389,7 @@ function RoseWorld({ data, started, preview, reducedMotion, onReveal }) {
       <pointLight position={[0, HEAD_Y + 0.5, 1.4]} intensity={1.2} distance={4} color={accent} />
 
       <CameraRig clock={clock} reducedMotion={reducedMotion} />
+      <RoseSfx clock={clock} reducedMotion={reducedMotion} />
       <Halo accent={accent} clock={clock} />
       <Rose accent={accent} clock={clock} reducedMotion={reducedMotion} />
       <Sparkles

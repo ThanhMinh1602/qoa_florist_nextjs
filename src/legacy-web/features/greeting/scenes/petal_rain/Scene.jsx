@@ -19,6 +19,7 @@ import {
   useTextPoints,
   useTimeline,
 } from '../../stage/three-utils'
+import { useSfx, useSfxLoop } from '../../stage/sfx'
 
 const CAMERA_Z = 7
 const FOV = 50
@@ -280,6 +281,28 @@ function CameraSway({ clock, reducedMotion }) {
   return null
 }
 
+/** sfx: gió nền suốt thiệp + whoosh lúc gió giật/xoáy/buông, lấp lánh khi thành tên. */
+function PetalSfx({ clock, started, reducedMotion }) {
+  const sfx = useSfx()
+  useSfxLoop('wind', started, { volume: 0.45 })
+  const done = useRef({})
+  useFrame(() => {
+    if (clock.t <= 0) return
+    const s = clock.t * (reducedMotion ? 3 : 1)
+    const once = (key, at, fn) => {
+      if (s >= at && !done.current[key]) {
+        done.current[key] = true
+        fn()
+      }
+    }
+    once('gust', 0, () => sfx.play('whoosh', { volume: 0.7 }))
+    once('swirl', T.swirl + 0.3, () => sfx.play('whoosh', { volume: 0.5, rate: 1.2, pan: -0.4 }))
+    once('name', T.toName, () => sfx.play('sparkle', { volume: 0.8 }))
+    once('release', T.release, () => sfx.play('whoosh', { volume: 0.6, rate: 0.85, pan: 0.4 }))
+  })
+  return null
+}
+
 function RainWorld({ data, started, preview, reducedMotion, onReveal }) {
   const clock = useTimeline(started)
   const { size } = useThree()
@@ -296,6 +319,7 @@ function RainWorld({ data, started, preview, reducedMotion, onReveal }) {
       <directionalLight position={[2, 4, 5]} intensity={1.7} color="#fff7ed" />
       <pointLight position={[0, FORM_Y, 3]} intensity={6} distance={8} color={accent} />
       <CameraSway clock={clock} reducedMotion={reducedMotion} />
+      <PetalSfx clock={clock} started={started} reducedMotion={reducedMotion} />
       <Bokeh count={budget({ desktop: 46, mobile: 32, preview: 20 }, preview)} clock={clock} />
       <Petals
         count={count}

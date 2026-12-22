@@ -4,8 +4,10 @@ import { motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import MobileFrame from '../../../components/common/MobileFrame'
 import { easeOut } from '../../../lib/motion'
-import { TOPICS } from '../../../constants/topics'
+import { getEffectById } from '../../../constants/effects'
+import { getOccasionById } from '../../../constants/occasions'
 import {
+  carryFormValues,
   getEmptyFormValues,
   getTopicQrForm,
   normalizePhraseList,
@@ -13,7 +15,7 @@ import {
 import { useCards } from '../../../context/CardsContext'
 import TopicGreetingScreen from '../../greeting/TopicGreetingScreen'
 import TopicQrForm from '../../admin/components/TopicQrForm'
-import TopicPicker from '../../greeting/TopicPicker'
+import TopicPicker, { readLastTheme, saveLastTheme } from '../../greeting/TopicPicker'
 import { getAuthToken } from '../../../utils/authStorage'
 import { getMusicName } from '../../../constants/galaxyMusic'
 import { Input } from '../../../components/ui'
@@ -50,8 +52,14 @@ function resolvePublicLabel(formData) {
 }
 
 /** Gộp nội dung thiệp thành ghi chú cho shop (đơn công khai không có token nên không tạo thẻ trực tiếp). */
-function buildRequestNote(topicName, data) {
-  const lines = [`[Yêu cầu thiệp QR từ web] Chủ đề: ${topicName}`]
+function buildRequestNote({ occasionId, effectId }, data) {
+  const occasion = getOccasionById(occasionId)
+  const effect = getEffectById(effectId)
+  const lines = [
+    `[Yêu cầu thiệp QR từ web] Dịp: ${occasion?.name ?? occasionId} (${occasionId})`,
+    `Hiệu ứng: ${effect?.name ?? effectId} (${effectId})`,
+  ]
+  if (data.headline) lines.push(`Tiêu đề lớn: ${data.headline}`)
   if (data.recipientName) lines.push(`Người nhận: ${data.recipientName}`)
   if (data.senderName) lines.push(`Người gửi: ${data.senderName}`)
   if (data.message) lines.push(`Lời chúc: ${data.message}`)
@@ -64,12 +72,11 @@ function buildRequestNote(topicName, data) {
 }
 
 function CreateCardPage() {
-  const availableTopics = useMemo(() => TOPICS.filter((topic) => topic.available), [])
-  const [topicId, setTopicId] = useState(availableTopics[0]?.id ?? 'birthday')
-  const selectedTopic = availableTopics.find((topic) => topic.id === topicId)
-  const formConfig = getTopicQrForm(topicId)
+  const [theme, setTheme] = useState(readLastTheme)
+  const { occasionId, effectId } = theme
+  const formConfig = getTopicQrForm(effectId)
   const publicFields = useMemo(() => toPublicFields(formConfig?.fields || []), [formConfig])
-  const [formData, setFormData] = useState(() => getEmptyFormValues(topicId))
+  const [formData, setFormData] = useState(() => getEmptyFormValues(effectId, occasionId))
   const [savedCard, setSavedCard] = useState(null)
   const [saveError, setSaveError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -80,14 +87,15 @@ function CreateCardPage() {
   const [requestSent, setRequestSent] = useState(null)
   const idempotencyKeyRef = useRef(globalThis.crypto?.randomUUID?.() || String(Date.now()))
 
-  const handleTopicSelect = useCallback((nextTopicId) => {
-    setTopicId(nextTopicId)
-    setFormData(getEmptyFormValues(nextTopicId))
+  const handleThemeChange = useCallback((next) => {
+    setFormData((previous) => carryFormValues(previous, theme, next))
+    setTheme(next)
+    saveLastTheme(next)
     setSavedCard(null)
     setRequestSent(null)
     setSaveError('')
     setPreviewKey((current) => current + 1)
-  }, [])
+  }, [theme])
 
   const handleFieldChange = useCallback((field, value) => {
     setSaveError('')
@@ -102,8 +110,9 @@ function CreateCardPage() {
     if (getAuthToken()) {
       setIsSaving(true)
       const result = await createCard({
-        topicId,
         ...formData,
+        topicId: occasionId,
+        effectId,
         label: resolvePublicLabel(formData),
       })
       setIsSaving(false)
@@ -123,23 +132,23 @@ function CreateCardPage() {
       setSaveError('Vui lòng nhập tên, số điện thoại và địa chỉ nhận hoa.')
       return
     }
-    if (topicId === 'galaxy_love' && (!normalizePhraseList(formData.keywords, 6).length || !normalizePhraseList(formData.messages, 10).length)) {
+    if (effectId === 'galaxy_love' && (!normalizePhraseList(formData.keywords, 6).length || !normalizePhraseList(formData.messages, 10).length)) {
       setSaveError('Vui lòng nhập ít nhất 1 keyword và 1 lời nhắn.')
       return
     }
-    if (topicId !== 'galaxy_love' && !(formData.recipientName?.trim() && formData.message?.trim())) {
+    if (effectId !== 'galaxy_love' && !(formData.recipientName?.trim() && formData.message?.trim())) {
       setSaveError('Vui lòng nhập tên người nhận và lời chúc.')
       return
     }
     setIsSaving(true)
     try {
       const result = await submitCardRequest({
-        topicId,
+        topicId: occasionId,
         customerName,
         customerPhone,
         deliveryAddress: deliveryAddress.trim(),
         senderName: formData.senderName,
-        note: buildRequestNote(formConfig.title, formData),
+        note: buildRequestNote(theme, formData),
         idempotencyKey: idempotencyKeyRef.current,
       })
       setRequestSent(result.data || {})
@@ -156,7 +165,7 @@ function CreateCardPage() {
     setRequestSent(null)
     idempotencyKeyRef.current = globalThis.crypto?.randomUUID?.() || String(Date.now())
     setCopied(false)
-    setFormData(getEmptyFormValues(topicId))
+    setFormData(getEmptyFormValues(effectId, occasionId))
     setSaveError('')
   }
 
@@ -178,8 +187,10 @@ function CreateCardPage() {
 
   const preview = (
     <TopicGreetingScreen
-      key={`${topicId}-${previewKey}`}
-      topicId={topicId}
+      key={`${effectId}-${previewKey}`}
+      topicId={occasionId}
+      effectId={effectId}
+      headline={formData.headline}
       preview
       autoStart
       senderName={formData.senderName}
@@ -295,10 +306,7 @@ function CreateCardPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.06, ease: easeOut }}
         >
-          <TopicPicker topics={availableTopics} value={topicId} onChange={handleTopicSelect} />
-          {selectedTopic?.description ? (
-            <p className="mt-3 text-sm text-on-surface-variant">{selectedTopic.description}</p>
-          ) : null}
+          <TopicPicker occasionId={occasionId} effectId={effectId} onChange={handleThemeChange} />
 
           {formConfig ? (
             <div className="mt-8">

@@ -1,6 +1,8 @@
+import { defaultHeadline, getOccasionById, LEGACY_TOPICS, resolveCardTheme } from './occasions.js'
+
 /**
- * Form tạo QR theo từng chủ đề anim.
- * Thêm topic mới → khai báo fields tương ứng tại đây.
+ * Form tạo QR theo từng hiệu ứng (key = effectId, constants/effects.js).
+ * Thêm hiệu ứng mới → khai báo fields tương ứng tại đây.
  */
 
 /**
@@ -40,10 +42,11 @@ export function phrasesToBracket(value) {
   return items.map((item) => `[${item}]`).join('')
 }
 
-/** Card từ API → giá trị form theo chủ đề */
+/** Card từ API → giá trị form theo hiệu ứng (kèm effectId để PATCH giữ đúng hiệu ứng). */
 export function cardToFormValues(card) {
-  if (!card) return getEmptyFormValues('birthday')
-  if (card.topicId === 'galaxy_love') {
+  if (!card) return getEmptyFormValues('birthday_particles', 'sinh_nhat')
+  const { effectId, headline } = resolveCardTheme(card)
+  if (effectId === 'galaxy_love') {
     const messages =
       Array.isArray(card.messages) && card.messages.length > 0
         ? card.messages
@@ -56,6 +59,7 @@ export function cardToFormValues(card) {
       messages: phrasesToBracket(messages),
       music: card.music || '',
       phone: card.phone || '',
+      effectId,
     }
   }
   const values = {
@@ -64,11 +68,13 @@ export function cardToFormValues(card) {
     recipientName: card.recipientName || '',
     phone: card.phone || '',
     message: card.message || '',
+    effectId,
   }
-  if (TOPIC_QR_FORMS[card.topicId]?.scene) {
+  if (TOPIC_QR_FORMS[effectId]?.scene) {
     values.messages = normalizePhraseList(card.messages, 10).join('\n')
     values.keywords = phrasesToBracket(card.keywords)
     values.music = card.music || ''
+    values.headline = headline
   }
   return values
 }
@@ -77,7 +83,7 @@ export function cardToFormValues(card) {
  * Form chung cho thiệp 3D (GreetingStage). `extraFields` chèn trước ô nhạc.
  * scene: true → CardsContext gửi kèm messages/keywords/music.
  */
-function sceneForm({ title, hint, message, extraFields = [] }) {
+function sceneForm({ title, hint, message, senderLabel, extraFields = [] }) {
   return {
     title,
     hint,
@@ -87,6 +93,7 @@ function sceneForm({ title, hint, message, extraFields = [] }) {
       recipientName: '',
       senderName: '',
       phone: '',
+      headline: '',
       message,
       messages: '',
       keywords: '[]',
@@ -101,7 +108,15 @@ function sceneForm({ title, hint, message, extraFields = [] }) {
         help: 'Chỉ shop thấy — dùng để tìm QR trong danh sách.',
       },
       { name: 'recipientName', label: 'Người nhận', required: true, placeholder: 'VD: Mai Anh' },
-      { name: 'senderName', label: 'Người gửi', required: false, placeholder: 'VD: Anh Minh' },
+      senderLabel
+        ? {
+            name: 'senderName',
+            label: senderLabel,
+            required: false,
+            placeholder: 'VD: Minh',
+            help: 'Để trống thì thiệp hiện “Anh”.',
+          }
+        : { name: 'senderName', label: 'Người gửi', required: false, placeholder: 'VD: Anh Minh' },
       {
         name: 'phone',
         label: 'SĐT (tuỳ chọn)',
@@ -109,6 +124,14 @@ function sceneForm({ title, hint, message, extraFields = [] }) {
         type: 'tel',
         placeholder: '0901 234 567',
         help: 'Không hiện trên thiệp — chỉ để tra cứu.',
+      },
+      {
+        name: 'headline',
+        label: 'Tiêu đề lớn',
+        required: false,
+        maxLength: 60,
+        placeholder: 'VD: Chúc mừng năm mới',
+        help: 'Dòng chữ lớn trên thiệp, gợi ý sẵn theo dịp. Để trống nếu không cần.',
       },
       {
         name: 'message',
@@ -138,7 +161,7 @@ function sceneForm({ title, hint, message, extraFields = [] }) {
 }
 
 export const TOPIC_QR_FORMS = {
-  birthday: {
+  birthday_particles: {
     title: 'Thiệp sinh nhật',
     hint: 'Hiển thị animation particle chữ chúc mừng sinh nhật.',
     defaults: {
@@ -275,6 +298,17 @@ TOPIC_QR_FORMS.lanterns = sceneForm({
   title: 'Đèn lồng ước nguyện',
   hint: 'Đèn lồng bay lên mang theo lời ước, rồi hiện lời chúc.',
   message: 'Gửi lên trời một điều ước: mong bạn luôn bình an và hạnh phúc.',
+  extraFields: [
+    {
+      name: 'keywords',
+      label: 'Điều ước trên đèn lồng (tuỳ chọn)',
+      required: false,
+      type: 'phraseList',
+      maxItems: 6,
+      placeholder: '[Bình an][Hạnh phúc]',
+      help: 'Mỗi cụm trong một cặp [ ] được viết lên một chiếc đèn. Tối đa 6.',
+    },
+  ],
 })
 TOPIC_QR_FORMS.giftbox = sceneForm({
   title: 'Hộp quà bất ngờ',
@@ -287,14 +321,154 @@ TOPIC_QR_FORMS.cake = sceneForm({
   message: 'Chúc mừng sinh nhật! Thổi nến và ước một điều thật lớn nhé.',
 })
 
-export function getTopicQrForm(topicId) {
-  return TOPIC_QR_FORMS[topicId] || null
+TOPIC_QR_FORMS.balloons = sceneForm({
+  title: 'Bóng bay',
+  hint: 'Chùm bóng bay nhiều màu bay lên kéo theo tên người nhận, rồi hiện lời chúc.',
+  message: 'Gửi bạn cả một bầu trời niềm vui!',
+})
+TOPIC_QR_FORMS.graduation_caps = sceneForm({
+  title: 'Tung mũ tốt nghiệp',
+  hint: 'Mũ cử nhân tung lên trời giữa kim tuyến, rồi hiện lời chúc.',
+  message: 'Chúc mừng tốt nghiệp! Chặng đường mới đang chờ bạn.',
+})
+TOPIC_QR_FORMS.diploma_scroll = sceneForm({
+  title: 'Cuộn bằng tốt nghiệp',
+  hint: 'Cuộn bằng mở ra, tên người nhận hiện bằng nét mực vàng, rồi hiện lời chúc.',
+  message: 'Tấm bằng này là thành quả của biết bao nỗ lực. Tự hào về bạn!',
+})
+TOPIC_QR_FORMS.chalkboard = sceneForm({
+  title: 'Bảng phấn',
+  hint: 'Lời tri ân được viết dần bằng phấn trên bảng xanh.',
+  message: 'Kính chúc thầy cô luôn mạnh khoẻ, hạnh phúc và mãi giữ lửa với nghề.',
+})
+TOPIC_QR_FORMS.paper_cranes = sceneForm({
+  title: 'Hạc giấy',
+  hint: 'Đàn hạc giấy bay lên thành tên người nhận, rồi hiện lời chúc.',
+  message: 'Gấp tặng bạn những cánh hạc — mỗi cánh một lời chúc bình an.',
+})
+TOPIC_QR_FORMS.tet_blossoms = sceneForm({
+  title: 'Mai đào ngày Tết',
+  hint: 'Mai, đào nở rộ cùng câu chúc xuân, rồi hiện lời chúc.',
+  message: 'Chúc bạn và gia đình một năm mới an khang thịnh vượng, vạn sự như ý.',
+})
+TOPIC_QR_FORMS.mid_autumn = sceneForm({
+  title: 'Trăng rằm',
+  hint: 'Trăng tròn, đèn ông sao và mây bay, rồi hiện lời chúc.',
+  message: 'Chúc một mùa trăng tròn đầy, gia đình sum vầy.',
+})
+TOPIC_QR_FORMS.christmas_snow = sceneForm({
+  title: 'Tuyết Giáng sinh',
+  hint: 'Tuyết rơi quanh cây thông, ngôi sao trên đỉnh sáng lên, rồi hiện lời chúc.',
+  message: 'Chúc bạn một mùa Giáng sinh an lành và ấm áp.',
+})
+TOPIC_QR_FORMS.wedding_rings = sceneForm({
+  title: 'Nhẫn cưới',
+  hint: 'Đôi nhẫn xoay rồi lồng vào nhau giữa ánh sáng, rồi hiện lời chúc.',
+  message: 'Chúc hai bạn trăm năm hạnh phúc.',
+})
+TOPIC_QR_FORMS.rainbow_after_rain = sceneForm({
+  title: 'Cầu vồng sau mưa',
+  hint: 'Mưa ngớt, mây tan, cầu vồng hiện ra, rồi hiện lời nhắn.',
+  message: 'Mọi chuyện rồi sẽ ổn thôi. Mình vẫn luôn ở đây.',
+})
+
+
+// Hiệu ứng tình yêu (dịp tinh_yeu; vài hiệu ứng dùng cả cho ky_niem / cuoi / cam_on / xin_loi)
+const PAIR_SENDER = 'Tên người gửi (hiện cùng tên người nhận)'
+TOPIC_QR_FORMS.beating_heart = sceneForm({
+  title: 'Trái tim đập',
+  hint: 'Trái tim thuỷ tinh đập, mỗi nhịp toả vòng sáng; đường điện tim viết thành tên người nhận.',
+  message: 'Mỗi nhịp tim của anh đều gọi tên em.',
+})
+TOPIC_QR_FORMS.particle_morph = sceneForm({
+  title: 'Hạt biến hình',
+  hint: 'Hàng vạn hạt sáng biến hình: ngân hà → trái tim → tên người nhận → tiêu đề lớn (mặc định “Anh yêu em”).',
+  message: 'Dù vũ trụ có đổi thay, trái tim này vẫn chỉ hướng về em.',
+})
+TOPIC_QR_FORMS.love_letter = sceneForm({
+  title: 'Thư tình',
+  hint: 'Phong bì niêm sáp mở ra, lá thư trải ra và tự viết tên người nhận cùng dòng đầu lời chúc.',
+  message: 'Có những điều anh chưa từng nói thành lời — nên anh viết vào đây cho em.',
+})
+TOPIC_QR_FORMS.red_string = sceneForm({
+  title: 'Sợi chỉ đỏ',
+  hint: 'Hai đốm sáng mang tên người nhận và người gửi trôi xa nhau, sợi chỉ đỏ kéo lại và thắt nơ.',
+  message: 'Có một sợi chỉ đỏ vô hình nối hai ta — dù xa đến đâu cũng sẽ tìm về nhau.',
+  senderLabel: PAIR_SENDER,
+})
+TOPIC_QR_FORMS.neon_heart = sceneForm({
+  title: 'Trái tim neon',
+  hint: 'Biển neon trái tim chập chờn bật sáng trên phố đêm, tên người nhận rực lên.',
+  message: 'Giữa cả thành phố sáng đèn, em vẫn là ánh sáng rực rỡ nhất.',
+})
+TOPIC_QR_FORMS.love_lock = sceneForm({
+  title: 'Ổ khoá tình yêu',
+  hint: 'Ổ khoá khắc tên hai người khoá lên cầu, chìa khoá ném xuống sông.',
+  message: 'Khoá lại ở đây, để mình mãi là của nhau.',
+  senderLabel: PAIR_SENDER,
+})
+TOPIC_QR_FORMS.sakura_heart = sceneForm({
+  title: 'Trái tim anh đào',
+  hint: 'Cánh anh đào bay trong gió xuân rồi kết thành trái tim mềm mại.',
+  message: 'Gặp em như gặp mùa xuân — dịu dàng và rực rỡ.',
+})
+TOPIC_QR_FORMS.love_code = sceneForm({
+  title: 'Mã tình yêu',
+  hint: 'Màn hình code chạy từng dòng, biên dịch xong thì trái tim và tên người nhận hiện ra.',
+  message: 'while (true) { love(you) } — vòng lặp duy nhất anh không muốn thoát.',
+})
+TOPIC_QR_FORMS.butterfly_heart = sceneForm({
+  title: 'Bướm tình yêu',
+  hint: 'Đàn bướm phát sáng bay lượn rồi đậu lại thành trái tim.',
+  message: 'Mỗi lần nghĩ về em, lòng anh lại như có ngàn cánh bướm.',
+})
+TOPIC_QR_FORMS.heart_tunnel = sceneForm({
+  title: 'Đường hầm trái tim',
+  hint: 'Bay xuyên đường hầm những vòng tim ánh sáng, cuối đường là tên người nhận.',
+  message: 'Mọi con đường anh đi rồi cũng dẫn về em.',
+})
+TOPIC_QR_FORMS.infinity_ribbon = sceneForm({
+  title: 'Dải lụa vô cực',
+  hint: 'Dải lụa ánh sáng uốn thành dấu vô cực, tên người nhận và người gửi ở hai vòng.',
+  message: 'Mãi mãi là bao lâu? Là từ hôm nay, cùng em.',
+  senderLabel: PAIR_SENDER,
+})
+
+/** effectId (hoặc topicId cũ, vd 'birthday') → form. topicId mới là dịp → null: dùng getCardQrForm(card). */
+export function getTopicQrForm(effectId) {
+  return TOPIC_QR_FORMS[effectId] || TOPIC_QR_FORMS[LEGACY_TOPICS[effectId]?.[1]] || null
 }
 
-export function getEmptyFormValues(topicId) {
-  const config = getTopicQrForm(topicId)
+/** Card { topicId, effectId } → form của hiệu ứng (đúng cả thiệp cũ lẫn mới). */
+export function getCardQrForm(card) {
+  return getTopicQrForm(resolveCardTheme(card).effectId)
+}
+
+/** Giá trị mặc định: lời chúc + tiêu đề lớn lấy theo dịp (nếu có). */
+export function getEmptyFormValues(effectId, occasionId) {
+  const config = getTopicQrForm(effectId)
   if (!config) {
     return { label: '', senderName: '', recipientName: '', phone: '', message: '' }
   }
-  return { ...config.defaults }
+  const values = { ...config.defaults }
+  const occasion = getOccasionById(occasionId)
+  if (occasion && 'message' in values) values.message = occasion.defaultMessage
+  if ('headline' in values) values.headline = defaultHeadline(occasionId, effectId)
+  return values
+}
+
+/**
+ * Đổi dịp/hiệu ứng: giữ những gì người dùng đã gõ (khác mặc định cũ), còn lại lấy mặc định mới.
+ * prev/next: { occasionId, effectId }.
+ */
+export function carryFormValues(values, prev, next) {
+  const oldDefaults = getEmptyFormValues(prev.effectId, prev.occasionId)
+  const result = getEmptyFormValues(next.effectId, next.occasionId)
+  for (const key of Object.keys(result)) {
+    const value = values?.[key]
+    if (typeof value === 'string' && value.trim() && value.trim() !== '[]' && value !== oldDefaults[key]) {
+      result[key] = value
+    }
+  }
+  return result
 }

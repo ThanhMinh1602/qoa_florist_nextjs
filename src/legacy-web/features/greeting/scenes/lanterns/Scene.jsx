@@ -21,6 +21,7 @@ import {
   useLatest,
   useRevealOnce,
 } from '../fireworks/kit'
+import { useSfx, useSfxLoop } from '../../stage/sfx'
 
 const SKY = [
   [0, '#141638'],
@@ -366,6 +367,13 @@ export default function Scene({ data = {}, started = false, preview = false, red
   const live = started || preview
   const [released, setReleased] = useState(false)
   const [revealed, setRevealed] = useState(false)
+
+  // sfx: sóng hồ suốt thiệp, tiếng gió ấm khi thả đèn chính
+  const sfx = useSfx()
+  useSfxLoop('water_lap', live, { volume: 0.6 })
+  useEffect(() => {
+    if (released) sfx.play('lantern_whoosh')
+  }, [released]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Preview: tự thả. Thiệp thật: nếu người xem chưa chạm sau 12s thì tự thả để không kẹt.
   useEffect(() => {

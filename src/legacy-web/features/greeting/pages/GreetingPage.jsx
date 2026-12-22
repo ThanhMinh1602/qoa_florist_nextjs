@@ -67,6 +67,8 @@ function GreetingPage() {
   return (
     <TopicGreetingScreen
       topicId={card.topicId}
+      effectId={card.effectId}
+      headline={card.headline}
       senderName={card.senderName}
       recipientName={card.recipientName}
       message={card.message}

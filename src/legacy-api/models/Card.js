@@ -22,10 +22,24 @@ const cardSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
+    /** Dịp (sinh_nhat, tet…) — thiệp cũ: id hiệu ứng cũ (birthday, rose_bloom…) */
     topicId: {
       type: String,
       required: true,
       index: true,
+    },
+    /** Hiệu ứng (scene) — thiệp cũ không có, suy từ topicId (utils/cardPayload.js LEGACY_TOPICS) */
+    effectId: {
+      type: String,
+      default: '',
+      trim: true,
+      index: true,
+    },
+    /** "Tiêu đề lớn" trên thẻ lời chúc (scene 3D) — rỗng thì không hiện */
+    headline: {
+      type: String,
+      default: '',
+      trim: true,
     },
     senderName: {
       type: String,

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { getMusicUrl } from '../../../constants/galaxyMusic'
 import { SCENES } from './sceneRegistry'
+import { SfxProvider, playSfx, unlockSfx } from './sfx'
 import './GreetingStage.css'
 
 // Không import three / three-utils ở đây: stage nằm trong bundle trang admin (preview).
@@ -47,6 +48,29 @@ function useDebounced(value, ms, enabled) {
     return () => clearTimeout(id)
   }, [value, ms, enabled])
   return enabled ? debounced : value
+}
+
+/** Bật/tắt âm thanh hiệu ứng, nhớ theo từng thiệp (pathname chứa uuid thiệp), mặc định bật. */
+function useSfxPref() {
+  const key = `qoa:greeting:sfx:${typeof window === 'undefined' ? '' : window.location.pathname}`
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(key) !== '0'
+    } catch {
+      return true
+    }
+  })
+  function toggle() {
+    const next = !on
+    try {
+      localStorage.setItem(key, next ? '1' : '0')
+    } catch {
+      /* private mode */
+    }
+    if (next) unlockSfx() // cú bấm là user gesture
+    setOn(next)
+  }
+  return [on, toggle]
 }
 
 function useTypewriter(text, active, instant) {
@@ -178,7 +202,110 @@ function Envelope({ name, opening, reducedMotion, onOpen }) {
   )
 }
 
-function MessageCard({ data, preview, reducedMotion, onReplay }) {
+/** Quả cầu ánh sáng đập nhịp — chạm thì loá ra phủ màn hình. */
+function GlowOrb({ opening, reducedMotion }) {
+  return (
+    <motion.div
+      className="gstage-orb"
+      initial={reducedMotion ? false : { scale: 0.6, opacity: 0 }}
+      animate={
+        opening
+          ? reducedMotion
+            ? { opacity: 0 }
+            : { scale: 7, opacity: 0 }
+          : { scale: 1, opacity: 1 }
+      }
+      transition={opening ? { duration: 0.8, ease: [0.4, 0, 0.2, 1] } : { duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <span className="gstage-orb__ring" />
+      <span className="gstage-orb__ring gstage-orb__ring--b" />
+      <span className="gstage-orb__core" />
+    </motion.div>
+  )
+}
+
+/** Rèm nhung hai bên kéo ra. Phủ cả màn — đặt ngoài nút để chữ nằm trên rèm. */
+function Curtain({ opening, reducedMotion }) {
+  const t = { duration: reducedMotion ? 0.3 : 0.95, ease: [0.65, 0, 0.35, 1] }
+  const open = (dir) => (reducedMotion ? { opacity: 0 } : { x: `${dir * 100}%`, scaleX: 0.55 })
+  return (
+    <div className="gstage-curtain" aria-hidden>
+      <motion.span className="gstage-curtain__panel gstage-curtain__panel--l" animate={opening ? open(-1) : { x: 0, scaleX: 1 }} transition={t} />
+      <motion.span className="gstage-curtain__panel gstage-curtain__panel--r" animate={opening ? open(1) : { x: 0, scaleX: 1 }} transition={t} />
+      <motion.span className="gstage-curtain__valance" animate={opening && !reducedMotion ? { y: '-100%' } : { y: 0 }} transition={{ ...t, delay: 0.15 }} />
+    </div>
+  )
+}
+
+/** Ảnh polaroid hiện dần (tối → rõ) với tên người nhận trong ảnh. */
+function Polaroid({ name, opening, reducedMotion }) {
+  return (
+    <motion.div
+      className="gstage-polaroid"
+      initial={reducedMotion ? false : { y: -30, rotate: 6, opacity: 0 }}
+      animate={
+        opening
+          ? reducedMotion
+            ? { opacity: 0 }
+            : { y: -60, rotate: -12, scale: 1.08, opacity: 0 }
+          : { y: 0, rotate: -3, opacity: 1 }
+      }
+      transition={opening ? { duration: 0.7, ease: [0.4, 0, 0.2, 1] } : { duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <motion.div
+        className="gstage-polaroid__photo"
+        initial={reducedMotion ? false : { filter: 'brightness(0.18) saturate(0) blur(6px)' }}
+        animate={{ filter: 'brightness(1) saturate(1) blur(0px)' }}
+        transition={{ duration: reducedMotion ? 0.01 : 3.2, delay: 0.5, ease: 'easeOut' }}
+      >
+        <span>{name || 'Gửi bạn'}</span>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+// Âm thanh lúc chạm mở theo kiểu intro (stage tự phát; scene không phát).
+const INTRO_SFX = {
+  envelope: [['paper_flap', 0.7, 0.1], ['magic', 0.55, 0.4]],
+  glow: [['bloom', 0.6, 0], ['sparkle', 0.5, 0.25]],
+  curtain: [['ribbon', 0.6, 0], ['magic', 0.5, 0.45]],
+  polaroid: [['whoosh', 0.4, 0], ['magic', 0.5, 0.3]],
+  none: [['magic', 0.45, 0]],
+}
+
+/**
+ * Màn mở thiệp theo hiệu ứng: envelope | glow | curtain | polaroid | none (cảnh chạy nhẹ phía sau, chạm đâu cũng mở).
+ */
+function Intro({ variant, name, opening, reducedMotion, onOpen }) {
+  if (variant === 'envelope') return <Envelope name={name} opening={opening} reducedMotion={reducedMotion} onOpen={onOpen} />
+  const exitDelay = reducedMotion || variant === 'none' ? 0 : 0.3
+  return (
+    <motion.div
+      className={`gstage-intro gstage-intro--${variant}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: reducedMotion ? 0.3 : 0.5, delay: exitDelay } }}
+    >
+      {variant === 'curtain' ? <Curtain opening={opening} reducedMotion={reducedMotion} /> : null}
+      <button type="button" className="gstage-intro__tap" onClick={onOpen} disabled={opening} aria-label={`Mở thiệp gửi ${name || 'bạn'}`}>
+        {variant === 'glow' ? <GlowOrb opening={opening} reducedMotion={reducedMotion} /> : null}
+        {variant === 'polaroid' ? <Polaroid name={name} opening={opening} reducedMotion={reducedMotion} /> : null}
+        <motion.span className="gstage-intro__to" animate={{ opacity: opening ? 0 : 1 }} transition={{ duration: 0.3 }}>
+          Gửi {name || 'bạn'}
+        </motion.span>
+        <motion.span
+          className="gstage-intro__hint"
+          animate={opening ? { opacity: 0 } : { opacity: [0.55, 1, 0.55] }}
+          transition={opening ? { duration: 0.2 } : { duration: 2.2, repeat: reducedMotion ? 0 : Infinity }}
+        >
+          {variant === 'none' ? 'Chạm vào màn hình để bắt đầu' : 'Chạm để mở thiệp'}
+        </motion.span>
+      </button>
+    </motion.div>
+  )
+}
+
+function MessageCard({ data, preview, reducedMotion, cardStyle, onReplay }) {
   const [collapsed, setCollapsed] = useState(false)
   const [cycle, setCycle] = useState(0)
   const [shareNote, setShareNote] = useState('')
@@ -208,13 +335,14 @@ function MessageCard({ data, preview, reducedMotion, onReplay }) {
 
   return (
     <motion.section
-      className={`gstage-card ${collapsed ? 'is-collapsed' : ''} ${preview ? 'gstage-card--preview' : ''}`}
+      className={`gstage-card gstage-card--${cardStyle} ${collapsed ? 'is-collapsed' : ''} ${preview ? 'gstage-card--preview' : ''}`}
       initial={{ opacity: 0, y: reducedMotion ? 0 : 36 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
       transition={{ duration: reducedMotion ? 0.3 : 0.7, ease: [0.22, 1, 0.36, 1] }}
       aria-live="polite"
     >
+      {data.occasion?.headline ? <h2 className="gstage-card__headline">{data.occasion.headline}</h2> : null}
       <button
         type="button"
         className="gstage-card__handle"
@@ -283,15 +411,17 @@ function MessageCard({ data, preview, reducedMotion, onReplay }) {
 }
 
 /**
- * Khung chung cho mọi thiệp 3D: phong bì mở thiệp → scene → thẻ lời chúc.
+ * Khung chung cho mọi thiệp 3D: màn mở thiệp (intro) → scene → thẻ lời chúc (cardStyle).
+ * intro / cardStyle lấy theo hiệu ứng (constants/effects.js) để các thiệp không giống nhau.
  * Hợp đồng với scene: xem ./README.md.
  */
-function GreetingStage({ sceneId, data: rawData, preview = false }) {
+function GreetingStage({ sceneId, data: rawData, preview = false, intro = 'envelope', cardStyle = 'glass' }) {
   const reducedMotion = useReducedMotion()
   const [phase, setPhase] = useState(preview ? 'playing' : 'intro') // intro | opening | playing
   const [revealed, setRevealed] = useState(false)
   const [runKey, setRunKey] = useState(0)
   const [muted, setMuted] = useState(false)
+  const [sfxOn, toggleSfx] = useSfxPref()
   const [webgl] = useState(supportsWebGL)
   const audioRef = useRef(null)
   const timerRef = useRef(null)
@@ -303,6 +433,7 @@ function GreetingStage({ sceneId, data: rawData, preview = false }) {
   const Scene = SCENES[sceneId]
   const started = phase === 'playing'
   const musicUrl = preview ? '' : getMusicUrl(rawData.music)
+  const sfxLive = sfxOn && !preview
 
   useEffect(() => {
     if (!musicUrl) return undefined
@@ -346,6 +477,10 @@ function GreetingStage({ sceneId, data: rawData, preview = false }) {
     // Cú chạm là user gesture → được phép phát nhạc.
     const audio = audioRef.current
     if (audio && !muted) audio.play().catch(() => {})
+    unlockSfx()
+    if (sfxLive) {
+      for (const [name, volume, delay] of INTRO_SFX[intro] ?? INTRO_SFX.envelope) playSfx(name, { volume, delay })
+    }
     setPhase('opening')
     timerRef.current = setTimeout(() => setPhase('playing'), reducedMotion ? 250 : 850)
   }
@@ -370,6 +505,9 @@ function GreetingStage({ sceneId, data: rawData, preview = false }) {
       keywords: (Array.isArray(data.keywords) ? data.keywords : []).map((m) => String(m).trim()).filter(Boolean).slice(0, 6),
       music: data.music || '',
       accent,
+      occasion: data.occasion
+        ? { id: data.occasion.id, name: data.occasion.name, headline: String(data.occasion.headline || '').trim() }
+        : null,
     }),
     [data, accent],
   )
@@ -387,6 +525,12 @@ function GreetingStage({ sceneId, data: rawData, preview = false }) {
     return () => clearTimeout(id)
   }, [started, revealed, sceneKey, reducedMotion, handleReveal])
 
+  // SFX 'reveal' đúng lúc scene gọi onReveal (không phát lại khi bật âm sau đó).
+  useEffect(() => {
+    if (revealed && started && sfxLive) playSfx('reveal', { volume: 0.7 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealed])
+
   const fallback = <Fallback2D data={sceneData} started={started} onReveal={handleReveal} />
 
   return (
@@ -395,6 +539,7 @@ function GreetingStage({ sceneId, data: rawData, preview = false }) {
       style={{ '--accent': accent }}
     >
       <div className="gstage__scene">
+        <SfxProvider enabled={sfxLive} duck={Boolean(musicUrl) && !muted}>
         {webgl && Scene ? (
           <SceneBoundary key={sceneKey} fallback={fallback}>
             <Suspense fallback={<div className="gstage__loading" />}>
@@ -410,12 +555,14 @@ function GreetingStage({ sceneId, data: rawData, preview = false }) {
         ) : (
           <Fallback2D key={sceneKey} data={sceneData} started={started} onReveal={handleReveal} />
         )}
+        </SfxProvider>
       </div>
 
       <AnimatePresence>
         {phase !== 'playing' && !preview ? (
-          <Envelope
+          <Intro
             key="intro"
+            variant={intro}
             name={sceneData.recipientName}
             opening={phase === 'opening'}
             reducedMotion={reducedMotion}
@@ -431,20 +578,36 @@ function GreetingStage({ sceneId, data: rawData, preview = false }) {
             data={sceneData}
             preview={preview}
             reducedMotion={reducedMotion}
+            cardStyle={cardStyle}
             onReplay={handleReplay}
           />
         ) : null}
       </AnimatePresence>
 
-      {!preview && musicUrl && phase !== 'intro' ? (
-        <button
-          type="button"
-          className="gstage-mute"
-          onClick={() => setMuted((m) => !m)}
-          aria-label={muted ? 'Bật nhạc' : 'Tắt nhạc'}
-        >
-          <MaterialIcon name={muted ? 'volume_off' : 'volume_up'} className="text-base" />
-        </button>
+      {!preview && phase !== 'intro' ? (
+        <div className="gstage-toggles">
+          <button
+            type="button"
+            className="gstage-mute"
+            onClick={toggleSfx}
+            aria-pressed={sfxOn}
+            aria-label={sfxOn ? 'Tắt âm thanh hiệu ứng' : 'Bật âm thanh hiệu ứng'}
+            title="Âm thanh hiệu ứng"
+          >
+            <MaterialIcon name={sfxOn ? 'volume_up' : 'volume_off'} className="text-base" />
+          </button>
+          {musicUrl ? (
+            <button
+              type="button"
+              className="gstage-mute"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? 'Bật nhạc' : 'Tắt nhạc'}
+              title="Nhạc nền"
+            >
+              <MaterialIcon name={muted ? 'music_off' : 'music_note'} className="text-base" />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

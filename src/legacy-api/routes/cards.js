@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { requireAuth, getOptionalUser } from '../middleware/requireAuth.js'
 import { Card } from '../models/Card.js'
-import { validateTopicPayload } from '../utils/cardPayload.js'
+import { topicIdsForFilter, validateTopicPayload } from '../utils/cardPayload.js'
 
 const router = Router()
 
@@ -47,7 +47,8 @@ function buildFilter(query) {
   }
 
   if (topicId?.trim()) {
-    filter.topicId = topicId.trim()
+    // Lọc theo dịp → gồm cả thiệp cũ có topicId là hiệu ứng thuộc dịp đó.
+    filter.topicId = { $in: topicIdsForFilter(topicId.trim()) }
   }
 
   if (from || to) {
@@ -156,6 +157,8 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       keywords: req.body.keywords !== undefined ? req.body.keywords : existing.keywords,
       messages: req.body.messages !== undefined ? req.body.messages : existing.messages,
       music: req.body.music !== undefined ? req.body.music : existing.music,
+      effectId: req.body.effectId !== undefined ? req.body.effectId : existing.effectId,
+      headline: req.body.headline !== undefined ? req.body.headline : existing.headline,
     }
 
     const validated = validateTopicPayload(topicId, merged)

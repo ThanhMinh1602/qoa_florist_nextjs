@@ -7,15 +7,49 @@ import {
   updateCardApi,
 } from '../api/cardsApi'
 import { getTopicQrForm, normalizePhraseList } from '../constants/topicQrForms'
+import { resolveCardTheme } from '../constants/occasions'
 
-/** Thiệp 3D (GreetingStage): gửi kèm lời nhắn phụ, keyword, nhạc. */
-function sceneExtras(topicId, { keywords, messages, music }) {
-  if (!getTopicQrForm(topicId)?.scene) return {}
-  return {
-    keywords: normalizePhraseList(keywords, 6),
-    messages: normalizePhraseList(messages, 10),
-    music: String(music ?? '').trim(),
+/**
+ * Form → body API theo hiệu ứng. topicId = dịp (hoặc id cũ), effectId = hiệu ứng.
+ * Trả { message } khi thiếu dữ liệu, ngược lại { body }.
+ */
+function buildCardBody({ topicId, effectId: rawEffectId, label, senderName, recipientName, phone, message, keywords, messages, music, headline }) {
+  if (!topicId) return { message: 'Vui lòng chọn chủ đề thiệp.' }
+  const { effectId } = resolveCardTheme({ topicId, effectId: rawEffectId })
+  const trimmedLabel = label?.trim()
+  const base = { topicId, effectId, label: trimmedLabel, phone: phone?.trim() ?? '' }
+
+  if (effectId === 'galaxy_love') {
+    if (!trimmedLabel) return { message: 'Vui lòng nhập tên khách hàng.' }
+    const kw = normalizePhraseList(keywords, 6)
+    const msgs = normalizePhraseList(messages, 10)
+    if (kw.length === 0) return { message: 'Nhập ít nhất 1 keyword (tối đa 6).' }
+    if (msgs.length === 0) return { message: 'Nhập ít nhất 1 lời nhắn (tối đa 10).' }
+    return { body: { ...base, keywords: kw, messages: msgs, music: String(music ?? '').trim() } }
   }
+
+  const trimmedRecipient = recipientName?.trim()
+  const trimmedMessage = message?.trim()
+  if (!trimmedLabel) return { message: 'Vui lòng nhập tên gợi nhớ cho QR.' }
+  if (!trimmedRecipient || !trimmedMessage) {
+    return { message: 'Vui lòng nhập đầy đủ tên người nhận và lời nhắn theo chủ đề.' }
+  }
+  const body = {
+    ...base,
+    senderName: senderName?.trim() ?? '',
+    recipientName: trimmedRecipient,
+    message: trimmedMessage,
+  }
+  // Thiệp 3D (GreetingStage): gửi kèm lời nhắn phụ, keyword, nhạc, tiêu đề lớn.
+  if (getTopicQrForm(effectId)?.scene) {
+    Object.assign(body, {
+      keywords: normalizePhraseList(keywords, 6),
+      messages: normalizePhraseList(messages, 10),
+      music: String(music ?? '').trim(),
+      headline: String(headline ?? '').trim(),
+    })
+  }
+  return { body }
 }
 
 const CardsContext = createContext(null)
@@ -42,159 +76,40 @@ export function CardsProvider({ children }) {
     }
   }, [])
 
-  const createCard = useCallback(
-    async ({ topicId, label, senderName, recipientName, phone, message, keywords, messages, music }) => {
-      const trimmedLabel = label?.trim()
+  const createCard = useCallback(async (values) => {
+    const { body, message } = buildCardBody(values)
+    if (!body) return { success: false, message }
 
-      if (!topicId) {
-        return { success: false, message: 'Vui lòng chọn chủ đề thiệp.' }
-      }
+    setError('')
+    try {
+      const result = await createCardApi(body)
+      setCards((previous) => [result.data, ...previous])
+      return { success: true, card: result.data }
+    } catch (err) {
+      const errMessage = err.message || 'Không thể tạo thiệp.'
+      setError(errMessage)
+      return { success: false, message: errMessage }
+    }
+  }, [])
 
-      if (topicId === 'galaxy_love') {
-        if (!trimmedLabel) {
-          return { success: false, message: 'Vui lòng nhập tên khách hàng.' }
-        }
-        const kw = normalizePhraseList(keywords, 6)
-        const msgs = normalizePhraseList(messages, 10)
-        if (kw.length === 0) {
-          return { success: false, message: 'Nhập ít nhất 1 keyword (tối đa 6).' }
-        }
-        if (msgs.length === 0) {
-          return { success: false, message: 'Nhập ít nhất 1 lời nhắn (tối đa 10).' }
-        }
+  const updateCard = useCallback(async (id, values) => {
+    if (!id) {
+      return { success: false, message: 'Thiếu mã thiệp.' }
+    }
+    const { body, message } = buildCardBody({ ...values, topicId: values.topicId || 'birthday' })
+    if (!body) return { success: false, message }
 
-        setError('')
-        try {
-          const result = await createCardApi({
-            topicId,
-            label: trimmedLabel,
-            keywords: kw,
-            messages: msgs,
-            music: String(music ?? '').trim(),
-            phone,
-          })
-          setCards((previous) => [result.data, ...previous])
-          return { success: true, card: result.data }
-        } catch (err) {
-          const errMessage = err.message || 'Không thể tạo thiệp.'
-          setError(errMessage)
-          return { success: false, message: errMessage }
-        }
-      }
-
-      const trimmedRecipient = recipientName?.trim()
-      const trimmedMessage = message?.trim()
-
-      if (!trimmedLabel) {
-        return { success: false, message: 'Vui lòng nhập tên gợi nhớ cho QR.' }
-      }
-      if (!trimmedRecipient || !trimmedMessage) {
-        return {
-          success: false,
-          message: 'Vui lòng nhập đầy đủ tên người nhận và lời nhắn theo chủ đề.',
-        }
-      }
-
-      setError('')
-
-      try {
-        const result = await createCardApi({
-          topicId,
-          label: trimmedLabel,
-          senderName,
-          recipientName: trimmedRecipient,
-          phone,
-          message: trimmedMessage,
-          ...sceneExtras(topicId, { keywords, messages, music }),
-        })
-
-        setCards((previous) => [result.data, ...previous])
-        return { success: true, card: result.data }
-      } catch (err) {
-        const errMessage = err.message || 'Không thể tạo thiệp.'
-        setError(errMessage)
-        return { success: false, message: errMessage }
-      }
-    },
-    [],
-  )
-
-  const updateCard = useCallback(
-    async (id, { topicId, label, senderName, recipientName, phone, message, keywords, messages, music }) => {
-      if (!id) {
-        return { success: false, message: 'Thiếu mã thiệp.' }
-      }
-
-      const resolvedTopic = topicId || 'birthday'
-      const trimmedLabel = label?.trim()
-
-      if (resolvedTopic === 'galaxy_love') {
-        if (!trimmedLabel) {
-          return { success: false, message: 'Vui lòng nhập tên khách hàng.' }
-        }
-        const kw = normalizePhraseList(keywords, 6)
-        const msgs = normalizePhraseList(messages, 10)
-        if (kw.length === 0) {
-          return { success: false, message: 'Nhập ít nhất 1 keyword (tối đa 6).' }
-        }
-        if (msgs.length === 0) {
-          return { success: false, message: 'Nhập ít nhất 1 lời nhắn (tối đa 10).' }
-        }
-
-        setError('')
-        try {
-          const result = await updateCardApi(id, {
-            topicId: resolvedTopic,
-            label: trimmedLabel,
-            keywords: kw,
-            messages: msgs,
-            music: String(music ?? '').trim(),
-            phone: phone?.trim() ?? '',
-          })
-          setCards((previous) =>
-            previous.map((card) => (card.id === id ? result.data : card)),
-          )
-          return { success: true, card: result.data }
-        } catch (err) {
-          const errMessage = err.message || 'Không thể cập nhật thiệp.'
-          setError(errMessage)
-          return { success: false, message: errMessage }
-        }
-      }
-
-      const trimmedRecipient = recipientName?.trim()
-      const trimmedMessage = message?.trim()
-      if (!trimmedLabel) {
-        return { success: false, message: 'Vui lòng nhập tên gợi nhớ cho QR.' }
-      }
-      if (!trimmedRecipient || !trimmedMessage) {
-        return {
-          success: false,
-          message: 'Vui lòng nhập đầy đủ tên người nhận và lời nhắn theo chủ đề.',
-        }
-      }
-
-      setError('')
-      try {
-        const result = await updateCardApi(id, {
-          topicId: resolvedTopic,
-          label: trimmedLabel,
-          senderName: senderName?.trim() ?? '',
-          recipientName: trimmedRecipient,
-          phone: phone?.trim() ?? '',
-          message: trimmedMessage,
-          ...sceneExtras(resolvedTopic, { keywords, messages, music }),
-        })
-        setCards((previous) => previous.map((card) => (card.id === id ? result.data : card)))
-        return { success: true, card: result.data }
-      } catch (err) {
-        const errMessage = err.message || 'Không thể cập nhật thiệp.'
-        setError(errMessage)
-        return { success: false, message: errMessage }
-      }
-    },
-    [],
-  )
+    setError('')
+    try {
+      const result = await updateCardApi(id, body)
+      setCards((previous) => previous.map((card) => (card.id === id ? result.data : card)))
+      return { success: true, card: result.data }
+    } catch (err) {
+      const errMessage = err.message || 'Không thể cập nhật thiệp.'
+      setError(errMessage)
+      return { success: false, message: errMessage }
+    }
+  }, [])
 
   const deleteCard = useCallback(async (id) => {
     setError('')

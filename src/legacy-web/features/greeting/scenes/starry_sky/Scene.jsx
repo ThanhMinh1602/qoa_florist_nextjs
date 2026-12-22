@@ -21,6 +21,7 @@ import {
   useTextPoints,
   useTimeline,
 } from '../../stage/three-utils'
+import { useSfx } from '../../stage/sfx'
 
 const FOV = 55
 const CONST_Z = -12
@@ -189,6 +190,7 @@ const METEOR_FRAGMENT = /* glsl */ `
  */
 function Meteors({ clock, heroAt, ambient, onHero }) {
   const { size } = useThree()
+  const sfx = useSfx()
   const aspect = size.width / size.height
   const pool = useRef([])
   const geometry = useDisposable(() => new THREE.PlaneGeometry(1, 1).translate(-0.5, 0, 0), [])
@@ -238,6 +240,7 @@ function Meteors({ clock, heroAt, ambient, onHero }) {
           len: 3 + r() * 3,
           width: 0.05 + r() * 0.04,
         })
+        sfx.play('whoosh', { volume: 0.18, rate: 1.6, pan: item.x / 15 }) // sfx: sao băng nhỏ, rất khẽ
       }
       state.next = now + 2.5 + state.rand() * 4
     }
@@ -246,6 +249,8 @@ function Meteors({ clock, heroAt, ambient, onHero }) {
       // Sao băng lớn: từ mép phải bay ngang qua phía trên chòm sao sang mép trái
       const halfW = 20 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * aspect
       launch(state.items[3], { hero: true, life: 1.6, x: halfW + 3, y: 8.5, z: -20, dx: -(2 * halfW + 6), dy: -5, len: 9, width: 0.16 })
+      sfx.play('whoosh', { volume: 0.7, rate: 1.1, pan: 0.6 }) // sfx: sao băng lớn phải → trái
+      sfx.play('sparkle', { volume: 0.6, delay: 0.6, pan: -0.5 })
       onHero?.()
     }
     state.items.forEach((item, i) => {
@@ -290,6 +295,8 @@ function Constellation({ name, keywords, accent, clock, reducedMotion, preview, 
   const text = useTextPoints(name, { count: 3500, width, maxHeight: 3.2, depth: 0 })
   const [keywordsOn, setKeywordsOn] = useState(false)
   const drawnRef = useRef(false)
+  const sfx = useSfx()
+  const sfxEdge = useRef(0) // sfx: cạnh kế tiếp được phát tiếng
   const lineRef = useRef()
 
   const shape = useMemo(() => {
@@ -362,6 +369,12 @@ function Constellation({ name, keywords, accent, clock, reducedMotion, preview, 
     })
   }, [shape, keywords, viewW])
 
+  // sfx: mỗi sao keyword hiện kèm một tiếng chuông (đúng nhịp delay của nhãn)
+  useEffect(() => {
+    if (!keywordsOn) return
+    keywordStars.forEach((k, i) => sfx.play('chime', { volume: 0.4, delay: i * 0.35, pan: (k.x / (viewW / 2)) * 0.7 }))
+  }, [keywordsOn]) // eslint-disable-line react-hooks/exhaustive-deps
+
   useFrame(() => {
     if (!shape) return
     const s = clock.t
@@ -386,6 +399,20 @@ function Constellation({ name, keywords, accent, clock, reducedMotion, preview, 
       })
       lines.instanceMatrix.needsUpdate = true
       lineMaterial.opacity = shape.per === 0 ? 0.7 * progress(s, T_DRAW, 0.6) : 0.7
+    }
+
+    // sfx: chuông tuyết theo nét đang nối (thưa ≥ 0.12 s dù có hàng trăm cạnh), pan theo x
+    if (clock.t > 0 && s >= T_DRAW && sfxEdge.current < shape.edges.length) {
+      if (shape.per === 0) {
+        sfxEdge.current = shape.edges.length
+        sfx.play('chime', { volume: 0.5 })
+      } else {
+        const k = Math.floor((s - T_DRAW) / shape.per)
+        if (k >= sfxEdge.current && k < shape.edges.length) {
+          sfxEdge.current = k + Math.max(1, Math.ceil(0.12 / shape.per))
+          sfx.play('snow_chime', { volume: 0.45, pan: (shape.stars[shape.edges[k][0] * 3] / (viewW / 2)) * 0.7 })
+        }
+      }
     }
 
     if (clock.t > shape.drawEnd && !drawnRef.current) {

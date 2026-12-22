@@ -22,6 +22,7 @@ import {
   useLatest,
   useRevealOnce,
 } from '../fireworks/kit'
+import { useSfx } from '../../stage/sfx'
 
 const BG = [
   [0, '#170B0E'],
@@ -96,22 +97,23 @@ const candlePos = Array.from({ length: CANDLES }, (_, i) => {
 // Thứ tự tắt: trái → phải như có gió thổi qua
 const blowOrder = candlePos.map((_, i) => i).sort((a, b) => candlePos[a][0] - candlePos[b][0])
 
-function Cake({ name, started, preview, reducedMotion, blown, level, onReveal }) {
+function Cake({ name, headline, started, preview, reducedMotion, blown, level, onReveal }) {
   const clock = useTimeline(started)
+  const sfx = useSfx()
   const live = useLatest({ blown })
-  const fontReady = useFontReady(`Chúc mừng sinh nhật ${name}`)
+  const fontReady = useFontReady(`${headline} ${name}`)
   const title = useDisposable(
     () =>
       fontReady
         ? makeTextTexture(
             [
-              { text: 'Chúc mừng sinh nhật', size: 96, color: '#FFE9C7' },
+              { text: headline, size: 96, color: '#FFE9C7' },
               { text: name, size: 150, color: '#FFF3E2' },
             ],
             { glow: 'rgba(255,165,90,0.8)', blur: 20 },
           )
         : null,
-    [fontReady, name],
+    [fontReady, headline, name],
   )
 
   const res = useDisposable(() => {
@@ -233,6 +235,8 @@ function Cake({ name, started, preview, reducedMotion, blown, level, onReveal })
       life: new Float32Array(smokeN),
       max: new Float32Array(smokeN),
       revealed: false,
+      sndOut: new Uint8Array(CANDLES), // sfx: nến nào đã phát tiếng tắt
+      cheered: false,
       look: new THREE.Vector3(0, -0.2, 0),
       target: new THREE.Vector3(0, 2, 0),
     }
@@ -252,7 +256,10 @@ function Cake({ name, started, preview, reducedMotion, blown, level, onReveal })
     const t = clock.t
     const time = clock.idle
 
-    if (started && live.current.blown && sim.blowAt < 0) sim.blowAt = t
+    if (started && live.current.blown && sim.blowAt < 0) {
+      sim.blowAt = t
+      sfx.play('candle_blow')
+    }
     const b = sim.blowAt < 0 ? -1 : t - sim.blowAt
 
     // Lửa
@@ -266,6 +273,10 @@ function Cake({ name, started, preview, reducedMotion, blown, level, onReveal })
       m.uniforms.uOut.value = out
       m.uniforms.uWind.value = b < 0 ? wind + Math.sin(time * 0.7 + ci) * 0.08 : 1.2
       lit += 1 - out
+      if (b >= at + 0.05 && !sim.sndOut[ci]) {
+        sim.sndOut[ci] = 1
+        sfx.play('flame_out', { pan: candlePos[ci][0] * 1.4, volume: 0.6, rate: rand(0.9, 1.15) })
+      }
       const f = flameRefs.current[ci]
       if (f) f.rotation.y = Math.atan2(camera.position.x - candlePos[ci][0], camera.position.z - candlePos[ci][1])
       halo.size[ci] = 0.9 + 0.08 * Math.sin(time * 11 + ci)
@@ -337,6 +348,11 @@ function Cake({ name, started, preview, reducedMotion, blown, level, onReveal })
     }
 
     if (b >= 0.9 && !burst) setBurst(true)
+    if (b >= 0.9 && !sim.cheered) {
+      sim.cheered = true
+      sfx.play('cheer', { volume: 0.7 })
+      sfx.play('pop', { volume: 0.5, delay: 0.05 })
+    }
     if (b >= 2.2 && !sim.revealed) {
       sim.revealed = true
       onReveal()
@@ -544,6 +560,7 @@ export default function Scene({ data = {}, started = false, preview = false, red
         <Backdrop stops={BG} />
         <Cake
           name={name}
+          headline={data.occasion?.headline || 'Chúc mừng sinh nhật'}
           started={live}
           preview={preview}
           reducedMotion={reducedMotion}
