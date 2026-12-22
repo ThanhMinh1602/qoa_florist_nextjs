@@ -8,6 +8,8 @@ import {
   validatePassword,
 } from '../services/authService.js'
 
+import { clearLoginFailures, loginKey, loginRetryAfter, recordLoginFailure } from '../utils/loginRateLimit.js'
+
 const router = Router()
 
 router.post('/login', async (req, res, next) => {
@@ -21,15 +23,27 @@ router.post('/login', async (req, res, next) => {
       })
     }
 
+    const key = loginKey(req, username)
+    const retryAfter = loginRetryAfter(key)
+    if (retryAfter) {
+      res.set('Retry-After', String(retryAfter))
+      return res.status(429).json({
+        success: false,
+        message: `Đăng nhập sai quá nhiều lần. Thử lại sau ${Math.ceil(retryAfter / 60)} phút.`,
+      })
+    }
+
     const user = await findUserByUsername(username)
 
     if (!user || !(await validatePassword(user, password))) {
+      recordLoginFailure(key)
       return res.status(401).json({
         success: false,
         message: 'Tên đăng nhập hoặc mật khẩu không đúng.',
       })
     }
 
+    clearLoginFailures(key)
     const token = signToken(user)
 
     res.json({
@@ -102,11 +116,13 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
     }
 
     user.passwordHash = await hashPassword(newPassword)
+    user.tokenVersion = (user.tokenVersion || 0) + 1 // vô hiệu hóa mọi token cũ
     await user.save()
 
     res.json({
       success: true,
       message: 'Đổi mật khẩu thành công.',
+      data: { token: signToken(user) }, // phiên hiện tại tiếp tục dùng token mới
     })
   } catch (error) {
     next(error)

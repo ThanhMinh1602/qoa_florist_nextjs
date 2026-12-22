@@ -1,3 +1,5 @@
+import { vnDateStrict, vnParts } from './vnDate.js'
+
 const STATUS_VALUES = ['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
 const SHIPPING_VALUES = ['pending', 'booking', 'booked', 'shipping', 'delivered', 'delivery_failed', 'returned', 'redelivery', 'cancelled']
 const PAYMENT_VALUES = ['unpaid', 'deposit', 'paid']
@@ -18,25 +20,16 @@ export function parseFlexibleDate(value) {
   const raw = String(value).trim()
   if (!raw) return null
 
-  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (iso) {
-    const date = new Date(`${iso[1]}-${iso[2]}-${iso[3]}T00:00:00+07:00`)
-    return Number.isNaN(date.getTime()) ? null : date
+  // Chỉ ngày (hoặc giờ không kèm múi giờ) → ngày lịch VN; có Z/offset → đúng instant đó.
+  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](.*))?$/)
+  if (iso && (!iso[4] || !/(Z|[+-]\d{2}:?\d{2})$/i.test(iso[4]))) {
+    return vnDateStrict(Number(iso[1]), Number(iso[2]), Number(iso[3]))
   }
 
-  const dmy = raw.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/)
+  // dd/mm/yyyy, d/m/yyyy; d/m (không năm) = năm hiện tại theo lịch VN.
+  const dmy = raw.match(/^(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{4}))?$/)
   if (dmy) {
-    const day = Number(dmy[1])
-    const month = Number(dmy[2])
-    const year = Number(dmy[3])
-    const date = new Date(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T00:00:00+07:00`)
-    if (
-      date.getFullYear() === year &&
-      date.getMonth() === month - 1 &&
-      date.getDate() === day
-    ) {
-      return date
-    }
+    return vnDateStrict(dmy[3] ? Number(dmy[3]) : vnParts().y, Number(dmy[2]), Number(dmy[1])) || null
   }
 
   const parsed = new Date(raw)

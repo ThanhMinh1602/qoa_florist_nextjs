@@ -1,6 +1,6 @@
-import { verifyToken } from '../services/authService.js'
+import { verifyTokenCurrent } from '../services/authService.js'
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const header = req.headers.authorization
 
   if (!header?.startsWith('Bearer ')) {
@@ -10,7 +10,7 @@ export function requireAuth(req, res, next) {
   const token = header.slice(7)
 
   try {
-    const payload = verifyToken(token)
+    const payload = await verifyTokenCurrent(token)
     req.user = payload
     next()
   } catch {
@@ -19,11 +19,11 @@ export function requireAuth(req, res, next) {
 }
 
 /** Có Bearer token hợp lệ không (không chặn request) — dùng cho route public có nhánh admin. */
-export function getOptionalUser(req) {
+export async function getOptionalUser(req) {
   const header = req.headers.authorization
   if (!header?.startsWith('Bearer ')) return null
   try {
-    return verifyToken(header.slice(7))
+    return await verifyTokenCurrent(header.slice(7))
   } catch {
     return null
   }

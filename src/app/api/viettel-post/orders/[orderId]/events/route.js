@@ -1,5 +1,5 @@
 import { connectDB } from '../../../../../../lib/db/mongoose.js'
-import { verifyToken } from '../../../../../../legacy-api/services/authService.js'
+import { verifyTokenCurrent } from '../../../../../../legacy-api/services/authService.js'
 import { CustomerRequest } from '../../../../../../legacy-api/models/CustomerRequest.js'
 import { VtpEvent } from '../../../../../../legacy-api/models/VtpEvent.js'
 import { REASON_LABELS, mapVtpStatus } from '../../../../../../lib/vtp/status.js'
@@ -10,7 +10,8 @@ export async function GET(request, { params }) {
   const auth = request.headers.get('authorization') || ''
   try {
     if (!auth.startsWith('Bearer ')) throw new Error('missing')
-    verifyToken(auth.slice(7))
+    await connectDB()
+    await verifyTokenCurrent(auth.slice(7))
   } catch {
     return Response.json({ success: false, message: 'Cần đăng nhập quản trị QOA.' }, { status: 401 })
   }

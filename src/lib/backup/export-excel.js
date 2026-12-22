@@ -15,10 +15,37 @@ function cellText(value) {
   else if (typeof value === 'boolean') return value
   else if (typeof value?.toHexString === 'function') text = value.toHexString()
   else text = BSON.EJSON.stringify(value, { relaxed: false })
-  if (text.length > MAX_CELL_LENGTH) {
-    throw new Error('Một ô dữ liệu dài hơn giới hạn Excel. Hãy dùng bản sao MongoDB để lưu trữ đầy đủ.')
-  }
+  // Ô hiển thị bị cắt (bản đầy đủ nằm ở các cột __ejson); chừa 1 ký tự cho dấu ' chống formula.
+  if (text.length > MAX_CELL_LENGTH - 1) text = text.slice(0, MAX_CELL_LENGTH - 1)
   return /^\s*[=+\-@]/.test(text) ? `'${text}` : text
+}
+
+// Không xuất bí mật: hash mật khẩu và token Google.
+const SECRET_FIELDS = {
+  users: ['passwordHash'],
+  googlecalendarintegrations: ['refreshToken', 'accessToken', 'tokenExpiryDate'],
+}
+
+function stripSecrets(collectionName, document) {
+  const secrets = SECRET_FIELDS[collectionName]
+  if (!secrets) return document
+  const copy = { ...document }
+  for (const key of secrets) delete copy[key]
+  return copy
+}
+
+/** Chia chuỗi thành các phần ≤ MAX_CELL_LENGTH, không cắt giữa cặp surrogate. */
+export function splitCell(text, size = MAX_CELL_LENGTH) {
+  const parts = []
+  let start = 0
+  while (start < text.length) {
+    let end = Math.min(start + size, text.length)
+    const last = text.charCodeAt(end - 1)
+    if (end < text.length && last >= 0xd800 && last <= 0xdbff) end -= 1
+    parts.push(text.slice(start, end))
+    start = end
+  }
+  return parts.length ? parts : ['']
 }
 
 function sheetName(collectionName, part, used) {
@@ -45,11 +72,14 @@ export async function writeExcelBackup(sourceDb, filePath) {
       if (name.startsWith('system.')) continue
       const collection = sourceDb.collection(name)
       const keys = new Set(['_id'])
+      let rawParts = 1
       for await (const document of collection.find({}).batchSize(500)) {
-        for (const key of Object.keys(document)) keys.add(key)
+        const safe = stripSecrets(name, document)
+        for (const key of Object.keys(safe)) keys.add(key)
+        rawParts = Math.max(rawParts, splitCell(BSON.EJSON.stringify(safe, { relaxed: false })).length)
       }
       const fields = [...keys].filter((key) => key !== '_id')
-      const headers = ['_id', ...fields, '__ejson']
+      const headers = ['_id', ...fields, '__ejson', ...Array.from({ length: rawParts - 1 }, (_, i) => `__ejson_${i + 2}`)]
       let part = 0
       let rowCount = 0
       let sheet
@@ -68,8 +98,13 @@ export async function writeExcelBackup(sourceDb, filePath) {
       nextSheet()
       for await (const document of collection.find({}).batchSize(500)) {
         if (rowCount === MAX_ROWS_PER_SHEET) nextSheet()
-        const raw = BSON.EJSON.stringify(document, { relaxed: false })
-        const values = [cellText(document._id), ...fields.map((key) => cellText(document[key])), cellText(raw)]
+        const safe = stripSecrets(name, document)
+        const raw = splitCell(BSON.EJSON.stringify(safe, { relaxed: false }))
+        const values = [
+          cellText(safe._id),
+          ...fields.map((key) => cellText(safe[key])),
+          ...Array.from({ length: rawParts }, (_, i) => raw[i] ?? ''),
+        ]
         sheet.addRow(values).commit()
         rowCount += 1
         count += 1

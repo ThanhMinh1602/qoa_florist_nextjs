@@ -14,8 +14,8 @@ export async function backupAuthorizationError(request) {
     return Response.json({ success: false, message: 'Phiên đăng nhập đã hết hạn.' }, { status: 401 })
   }
   await sourceDatabase()
-  const user = await User.findById(payload.sub).select('username').lean()
-  if (!user || user.username !== payload.username) {
+  const user = await User.findById(payload.sub).select('username tokenVersion').lean()
+  if (!user || user.username !== payload.username || (user.tokenVersion || 0) !== (payload.tv || 0)) {
     return Response.json({ success: false, message: 'Tài khoản không còn hợp lệ.' }, { status: 401 })
   }
   return null

@@ -2,6 +2,7 @@ import {
   PAYMENT_STATUS_OPTIONS,
   SHIPPING_STATUS_LABELS,
 } from '../constants/customRequestDefaults'
+import { getOrderDatePresetRange } from './orderDatePresets'
 import { ORDER_STATUS_OPTIONS } from '../constants/orderStatus'
 
 export const EMPTY_ORDER_FILTERS = {
@@ -31,51 +32,7 @@ export const ORDER_DATE_PRESETS = [
 
 const DATE_FIELDS = ORDER_DATE_FIELD_OPTIONS.map((item) => item.value)
 
-function pad(value) {
-  return String(value).padStart(2, '0')
-}
-
-function toIsoDate(date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-function startOfLocalDay(date = new Date()) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-export function getOrderDatePresetRange(preset, now = new Date()) {
-  const today = startOfLocalDay(now)
-
-  if (preset === 'today') {
-    const iso = toIsoDate(today)
-    return { from: iso, to: iso }
-  }
-
-  if (preset === 'tomorrow') {
-    const next = new Date(today)
-    next.setDate(today.getDate() + 1)
-    const iso = toIsoDate(next)
-    return { from: iso, to: iso }
-  }
-
-  if (preset === 'week') {
-    const weekday = today.getDay()
-    const mondayOffset = weekday === 0 ? -6 : 1 - weekday
-    const start = new Date(today)
-    start.setDate(today.getDate() + mondayOffset)
-    const end = new Date(start)
-    end.setDate(start.getDate() + 6)
-    return { from: toIsoDate(start), to: toIsoDate(end) }
-  }
-
-  if (preset === 'month') {
-    const start = new Date(today.getFullYear(), today.getMonth(), 1)
-    const end = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-    return { from: toIsoDate(start), to: toIsoDate(end) }
-  }
-
-  return { from: '', to: '' }
-}
+export { getOrderDatePresetRange }
 
 export function matchOrderDatePreset(from, to, now = new Date()) {
   if (!from && !to) return ''

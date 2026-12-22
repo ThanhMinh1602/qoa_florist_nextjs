@@ -130,13 +130,28 @@ router.get('/landing', async (_req, res, next) => {
 router.put('/landing', requireAuth, async (req, res, next) => {
   try {
     const existing = await getOrCreateLandingSettings()
-    const heroImages = normalizeImages(req.body?.heroImages)
-    const priceTiers = Array.isArray(req.body?.priceTiers)
-      ? normalizePriceTiers(req.body.priceTiers)
-      : normalizePriceTiers(existing.priceTiers)
+    // Chỉ field có trong body mới bị thay; field vắng mặt giữ nguyên (và không xóa ảnh Cloudinary của nó).
+    const heroImages = Array.isArray(req.body?.heroImages)
+      ? normalizeImages(req.body.heroImages)
+      : existing.heroImages || []
+    const existingTiers = normalizePriceTiers(existing.priceTiers)
+    const sentTiers = new Map(
+      (Array.isArray(req.body?.priceTiers) ? req.body.priceTiers : []).map((tier) => [String(tier?.id || '').trim(), tier]),
+    )
+    const priceTiers = existingTiers.map((tier) => {
+      const sent = sentTiers.get(tier.id)
+      if (!sent) return tier
+      return {
+        id: tier.id,
+        description: typeof sent.description === 'string' ? sent.description.trim() : tier.description,
+        images: Array.isArray(sent.images) ? normalizeImages(sent.images) : tier.images,
+      }
+    })
     const autoPlay = Number(req.body?.heroAutoPlayMs)
     const heroAutoPlayMs =
-      Number.isFinite(autoPlay) && autoPlay >= 2000 && autoPlay <= 30000 ? autoPlay : 5000
+      req.body?.heroAutoPlayMs === undefined
+        ? existing.heroAutoPlayMs || 5000
+        : Number.isFinite(autoPlay) && autoPlay >= 2000 && autoPlay <= 30000 ? autoPlay : 5000
 
     const copy = normalizeCopy(req.body, existing)
 

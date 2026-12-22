@@ -1,4 +1,4 @@
-import { verifyToken } from '../../../../legacy-api/services/authService.js'
+import { verifyTokenCurrent } from '../../../../legacy-api/services/authService.js'
 import { Product } from '../../../../legacy-api/models/Product.js'
 import { Category } from '../../../../legacy-api/models/Category.js'
 import { Accessory } from '../../../../legacy-api/models/Accessory.js'
@@ -65,7 +65,8 @@ export async function POST(request) {
   const authorization = request.headers.get('authorization') || ''
   if (!authorization.startsWith('Bearer ')) return json({ message: 'Vui lòng đăng nhập.' }, 401)
   try {
-    verifyToken(authorization.slice(7))
+    await connectDB()
+    await verifyTokenCurrent(authorization.slice(7))
   } catch {
     return json({ message: 'Phiên đăng nhập đã hết hạn.' }, 401)
   }

@@ -2,24 +2,13 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import { CashEntry } from '../models/CashEntry.js'
 import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../models/CustomerRequest.js'
+import { vnDate, vnParts, vnStartOfDay, vnStartOfMonth, vnStartOfYear } from '../utils/vnDate.js'
 import { buildShipQueue } from '../../lib/today-ship-orders.js'
 import { buildPendingWorkProducts } from '../../lib/pending-work-products.js'
 
 const router = Router()
 
 router.use(requireAuth)
-
-function startOfDay(date = new Date()) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-function startOfMonth(date = new Date()) {
-  return new Date(date.getFullYear(), date.getMonth(), 1)
-}
-
-function startOfYear(date = new Date()) {
-  return new Date(date.getFullYear(), 0, 1)
-}
 
 function orderRevenue(order) {
   return Number(order.subtotal) || 0
@@ -51,9 +40,9 @@ function summarizeOrders(orders) {
 router.get('/overview', async (req, res, next) => {
   try {
     const now = new Date()
-    const dayStart = startOfDay(now)
-    const monthStart = startOfMonth(now)
-    const yearStart = startOfYear(now)
+    const dayStart = vnStartOfDay(now)
+    const monthStart = vnStartOfMonth(now)
+    const yearStart = vnStartOfYear(now)
     const [allOrders, dayOrders, monthOrders, yearOrders, monthCash, pendingOrderCount, pendingOrders] =
       await Promise.all([
         CustomerRequest.find(ACTIVE_ORDER_FILTER).lean(),
@@ -110,15 +99,17 @@ router.get('/overview', async (req, res, next) => {
 
     const chartMonths = []
     for (let i = 5; i >= 0; i -= 1) {
-      const start = new Date(now.getFullYear(), now.getMonth() - i, 1)
-      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1)
+      const nowVn = vnParts(now)
+      const start = vnDate(nowVn.y, nowVn.m - i, 1)
+      const end = vnDate(nowVn.y, nowVn.m - i + 1, 1)
+      const startVn = vnParts(start)
       const monthOrdersSlice = allOrders.filter((order) => {
         const created = new Date(order.createdAt)
         return created >= start && created < end
       })
       chartMonths.push({
-        key: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`,
-        label: `T${start.getMonth() + 1}/${start.getFullYear()}`,
+        key: `${startVn.y}-${String(startVn.m).padStart(2, '0')}`,
+        label: `T${startVn.m}/${startVn.y}`,
         ...summarizeOrders(monthOrdersSlice),
       })
     }

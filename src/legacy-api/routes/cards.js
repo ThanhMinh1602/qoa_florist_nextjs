@@ -158,7 +158,7 @@ router.get('/:id', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy thiệp' })
     }
     // Trang thiệp công khai (/q/:id): ẩn SĐT + nhãn nội bộ nếu không phải admin.
-    if (!getOptionalUser(req)) {
+    if (!(await getOptionalUser(req))) {
       const { phone: _phone, label: _label, _id, ...publicCard } = card
       return res.json({ success: true, data: publicCard })
     }

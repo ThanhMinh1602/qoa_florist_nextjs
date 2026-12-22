@@ -10,6 +10,10 @@ const MAX_COLLECTIONS = 100
 const MAX_SHEETS = 250
 const BATCH_SIZE = 250
 
+// Không bao giờ ghi đè tài khoản/token từ file backup (export đã bỏ bí mật).
+const NEVER_IMPORT = new Set(['users', 'googlecalendarintegrations'])
+const STATE_COLLECTIONS = new Set(['_qoa_backup_state', '_qoa_backup_runs'])
+
 function invalid(message) {
   throw new Error(`File backup không hợp lệ: ${message}`)
 }
@@ -36,6 +40,7 @@ export async function parseExcelBackup(buffer) {
   const dataSheets = workbook.worksheets.filter((sheet) => sheet !== info)
   if (dataSheets.length > MAX_SHEETS) invalid('quá nhiều sheet dữ liệu.')
   const entries = []
+  const skipped = []
   const usedSheets = new Set()
   const usedCollections = new Set()
   let nextSheet = 0
@@ -45,7 +50,7 @@ export async function parseExcelBackup(buffer) {
     const row = info.getRow(index)
     const collection = cellString(row, 1)
     if (!collection && row.values.length <= 1) continue
-    if (!collection || collection.startsWith('system.') || collection === '_qoa_backup_runs' || collection.includes('\0') || usedCollections.has(collection)) {
+    if (!collection || collection.startsWith('system.') || STATE_COLLECTIONS.has(collection) || collection.includes('\0') || usedCollections.has(collection)) {
       invalid(`tên collection ở dòng ${index} không hợp lệ.`)
     }
     usedCollections.add(collection)
@@ -79,10 +84,12 @@ export async function parseExcelBackup(buffer) {
       usedSheets.add(sheet.id)
       const header = sheet.getRow(1).values
       const rawColumn = header.indexOf('__ejson')
+      // Bản ghi dài được chia sang các cột __ejson_2, __ejson_3... → nối lại.
+      const rawColumns = [rawColumn, ...header.map((name, column) => (/^__ejson_\d+$/.test(name) ? column : 0)).filter(Boolean)]
       if (header.indexOf('_id') < 1 || rawColumn < 1) invalid(`sheet ${sheet.name} thiếu cột dữ liệu gốc.`)
       sheet.eachRow({ includeEmpty: false }, (dataRow, rowNumber) => {
         if (rowNumber === 1) return
-        const raw = cellString(dataRow, rawColumn)
+        const raw = rawColumns.map((column) => cellString(dataRow, column)).join('')
         if (!raw) invalid(`sheet ${sheet.name}, dòng ${rowNumber} thiếu __ejson.`)
         let document
         try {
@@ -102,15 +109,17 @@ export async function parseExcelBackup(buffer) {
       })
     }
     if (documents.length !== declaredRows) invalid(`số bản ghi của ${collection} không khớp.`)
-    entries.push({ collection, rows: documents.length, documents })
+    if (NEVER_IMPORT.has(collection)) skipped.push(collection)
+    else entries.push({ collection, rows: documents.length, documents })
   }
-  if (!entries.length || usedSheets.size !== dataSheets.length) invalid('danh sách collection và sheet không khớp.')
+  if ((!entries.length && !skipped.length) || usedSheets.size !== dataSheets.length) invalid('danh sách collection và sheet không khớp.')
   return {
     digest: createHash('sha256').update(buffer).digest('hex'),
     sourceDatabase: cellString(info.getRow(1), 2),
     exportedAt: cellString(info.getRow(2), 2),
-    totalRows,
+    totalRows: entries.reduce((sum, entry) => sum + entry.rows, 0),
     collections: entries,
+    skippedCollections: skipped,
   }
 }
 
@@ -121,6 +130,12 @@ export function backupPreview(plan) {
     exportedAt: plan.exportedAt,
     totalRows: plan.totalRows,
     collections: plan.collections.map(({ collection, rows }) => ({ collection, rows })),
+    warnings: [
+      ...(plan.collections.some(({ collection }) => /^products?$/i.test(collection))
+        ? ['Tồn kho (stock) của Sản phẩm sẽ bị ghi đè bằng số trong file; đơn đã tạo sau thời điểm backup không được trừ lại.']
+        : []),
+      ...(plan.skippedCollections || []).map((name) => `Bỏ qua collection ${name} (tài khoản/token không được nhập từ backup).`),
+    ],
   }
 }
 

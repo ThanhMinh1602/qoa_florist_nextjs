@@ -14,6 +14,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Tăng khi đổi mật khẩu để vô hiệu hóa token cũ (thiếu = 0).
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     versionKey: false,

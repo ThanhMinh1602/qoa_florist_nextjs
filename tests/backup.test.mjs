@@ -20,7 +20,7 @@ test('Excel chứa mọi collection và giữ bản ghi BSON đầy đủ', asyn
   const id = new mongoose.Types.ObjectId()
   const collections = {
     orders: [{ _id: id, customerName: '=HYPERLINK("bad")', createdAt: new Date('2026-10-24T12:00:00Z'), items: [{ quantity: 2 }] }],
-    users: [{ _id: new mongoose.Types.ObjectId(), username: 'admin' }],
+    users: [{ _id: new mongoose.Types.ObjectId(), username: 'admin', passwordHash: 'secret-hash' }],
   }
   const sourceDb = {
     databaseName: 'qoa_source',
@@ -40,12 +40,16 @@ test('Excel chứa mọi collection và giữ bản ghi BSON đầy đủ', asyn
     assert.equal(raw._id.$oid, id.toHexString())
     assert.equal(raw.createdAt.$date.$numberLong, String(new Date('2026-10-24T12:00:00Z').getTime()))
     assert.equal(workbook.getWorksheet('users').rowCount, 2)
+    assert.ok(!workbook.getWorksheet('users').getRow(1).values.includes('passwordHash'))
+    assert.ok(!(workbook.getWorksheet('users').getRow(2).values.join('|')).includes('secret-hash'))
 
     const plan = await parseExcelBackup(await readFile(file))
-    assert.equal(plan.totalRows, 2)
+    assert.equal(plan.totalRows, 1)
+    assert.deepEqual(plan.skippedCollections, ['users'])
     assert.equal(plan.collections[0].documents[0]._id.toHexString(), id.toHexString())
     assert.equal(plan.collections[0].documents[0].createdAt.toISOString(), '2026-10-24T12:00:00.000Z')
-    assert.deepEqual(backupPreview(plan).collections, [{ collection: 'orders', rows: 1 }, { collection: 'users', rows: 1 }])
+    assert.deepEqual(backupPreview(plan).collections, [{ collection: 'orders', rows: 1 }])
+    assert.equal(backupPreview(plan).warnings.length, 1)
 
     const current = new Map([[id.toHexString(), { _id: id, customerName: 'Bản hiện tại' }], ['extra', { _id: 'extra', customerName: 'Giữ lại' }]])
     let transactions = 0
@@ -72,7 +76,7 @@ test('Excel chứa mọi collection và giữ bản ghi BSON đầy đủ', asyn
     info.getRow(4).getCell(4).value = null
     info.getRow(5).getCell(4).value = null
     info.getRow(6).getCell(4).value = null
-    assert.equal((await parseExcelBackup(await workbook.xlsx.writeBuffer())).totalRows, 2)
+    assert.equal((await parseExcelBackup(await workbook.xlsx.writeBuffer())).totalRows, 1)
 
     sheet.getRow(2).getCell(header.indexOf('__ejson')).value = '{broken json'
     await assert.rejects(parseExcelBackup(await workbook.xlsx.writeBuffer()), /__ejson không hợp lệ/)
@@ -170,4 +174,26 @@ test('mỗi ngày cập nhật cùng một DB, nút thủ công ghi đè và gia
   await assert.rejects(runDailySnapshot({ sourceDb, backupClient, date, force: true }), /test write failure/)
   assert.equal(backupData.get('products')[0].name, 'Hoa mới')
   assert.equal(state.status, 'failed')
+})
+
+test('ô dài hơn 32767 ký tự được chia, không lỗi, và import ghép lại đủ', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'qoa-backup-long-'))
+  const file = join(directory, 'long.xlsx')
+  const note = 'x'.repeat(70_000)
+  const id = new mongoose.Types.ObjectId()
+  const collections = { products: [{ _id: id, name: 'A', note }] }
+  const sourceDb = {
+    databaseName: 'qoa_source',
+    listCollections: () => ({ toArray: async () => [{ name: 'products' }] }),
+    collection: (name) => ({ find: () => ({ batchSize: () => collections[name] }) }),
+  }
+  try {
+    await writeExcelBackup(sourceDb, file)
+    const plan = await parseExcelBackup(await readFile(file))
+    assert.equal(plan.collections[0].documents[0].note.length, 70_000)
+    assert.match(backupPreview(plan).warnings[0], /stock/)
+  } finally {
+    await unlink(file).catch(() => {})
+    await rmdir(directory)
+  }
 })

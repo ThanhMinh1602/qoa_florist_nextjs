@@ -1,4 +1,4 @@
-import { getAuthToken, notifyAuthExpired } from '../utils/authStorage'
+import { getAuthToken, getAuthUsername, notifyAuthExpired, saveAuthSession } from '../utils/authStorage'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? '/api'
 
@@ -45,10 +45,13 @@ export function fetchMeApi() {
   return request('/auth/me')
 }
 
-export function changePasswordApi({ currentPassword, newPassword, confirmPassword }) {
-  return request('/auth/change-password', {
+export async function changePasswordApi({ currentPassword, newPassword, confirmPassword }) {
+  const result = await request('/auth/change-password', {
     method: 'POST',
     body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
   })
+  // Token cũ bị thu hồi sau khi đổi mật khẩu → giữ phiên bằng token mới.
+  if (result?.data?.token) saveAuthSession(result.data.token, getAuthUsername())
+  return result
 }
 

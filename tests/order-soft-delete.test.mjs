@@ -3,10 +3,12 @@ import { after, test } from 'node:test'
 
 process.env.JWT_SECRET = 'order-soft-delete-test-secret'
 
-const [{ default: router }, { CustomerRequest }, { Notification }, { GoogleCalendarIntegration }, { signToken }] = await Promise.all([
+const [{ default: router }, { CustomerRequest }, { Notification }, { CashEntry }, { User }, { GoogleCalendarIntegration }, { signToken }] = await Promise.all([
   import('../src/legacy-api/routes/customRequests.js'),
   import('../src/legacy-api/models/CustomerRequest.js'),
   import('../src/legacy-api/models/Notification.js'),
+  import('../src/legacy-api/models/CashEntry.js'),
+  import('../src/legacy-api/models/User.js'),
   import('../src/legacy-api/models/GoogleCalendarIntegration.js'),
   import('../src/legacy-api/services/authService.js'),
 ])
@@ -78,6 +80,8 @@ test('single and bulk order deletion retain records but hide them from order API
     })
     return { acknowledged: true }
   }
+  CashEntry.updateMany = async () => ({ acknowledged: true })
+  User.findById = () => ({ select: () => ({ lean: async () => ({ tokenVersion: 0 }) }) })
   GoogleCalendarIntegration.findOne = async () => ({ notifyTimes: ['08:00'], refreshToken: '', calendarId: '' })
 
   const headers = { authorization: `Bearer ${signToken({ _id: 'test', username: 'admin' })}` }

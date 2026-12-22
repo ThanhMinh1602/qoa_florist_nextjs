@@ -28,9 +28,33 @@ function resolveColorIndex(colors = [], colorName = '') {
   const list = Array.isArray(colors) ? colors : []
   if (!list.length) return -1
   const key = normalizeColorKey(colorName)
-  if (!key) return list.length === 1 ? 0 : 0
+  if (!key) return 0
   const matched = list.findIndex((color) => normalizeColorKey(color.name) === key)
   return matched >= 0 ? matched : 0
+}
+
+/** SP nhiều màu mà màu trên dòng đơn trống/không khớp → kho sẽ rơi vào màu đầu tiên. */
+export async function getColorMismatches(items = []) {
+  const quantities = quantitiesByProductColor(items)
+  if (!quantities.size) return []
+  const productIds = [...new Set([...quantities.keys()].map((key) => key.split('||')[0]))]
+  const products = await Product.find({ id: { $in: productIds }, deletedAt: null }).select('id name colors').lean()
+  const byId = new Map(products.map((product) => [product.id, product]))
+  const mismatches = []
+  for (const [mapKey, requested] of quantities) {
+    const [productId, colorKey] = mapKey.split('||')
+    const colors = byId.get(productId)?.colors
+    if (!Array.isArray(colors) || colors.length < 2) continue
+    if (colorKey && colors.some((color) => normalizeColorKey(color.name) === colorKey)) continue
+    mismatches.push({
+      productId,
+      productName: byId.get(productId).name,
+      color: colorKey,
+      requested,
+      availableColors: colors.map((color) => color.name),
+    })
+  }
+  return mismatches
 }
 
 /** Gom SL theo productId + màu (key màu đã chuẩn hóa). */
@@ -186,6 +210,7 @@ export async function syncOrderStockChange({
   previousItems = [],
   nextItems = [],
   confirmNegativeStock = false,
+  confirmColorFallback = false,
 }) {
   const wasHeld = orderHoldsStock(previousShippingStatus)
   const willHold = orderHoldsStock(nextShippingStatus)
@@ -196,6 +221,16 @@ export async function syncOrderStockChange({
 
   let shortages = []
   if (willHold) {
+    if (confirmColorFallback !== true) {
+      const mismatches = await getColorMismatches(nextItems)
+      if (mismatches.length) {
+        const error = new Error('Có sản phẩm nhiều màu chưa chọn đúng màu. Hãy chọn màu trước khi trừ kho.')
+        error.status = 409
+        error.code = 'COLOR_NOT_MATCHED'
+        error.mismatches = mismatches
+        throw error
+      }
+    }
     shortages = await getStockShortages(nextItems, wasHeld ? previousItems : [])
     if (shortages.length && confirmNegativeStock !== true) {
       const error = new Error('Đơn hàng sẽ làm tồn kho âm. Vui lòng xác nhận trước khi tiếp tục.')

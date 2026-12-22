@@ -26,6 +26,7 @@ import { emitNewNotification, emitNewRequest } from '../socket.js'
 import { createUniqueInvoiceCode, isInvoiceCodeConflict } from '../utils/invoiceCode.js'
 import {
   deductOrderStock,
+  getColorMismatches,
   getStockShortages,
   orderHoldsStock,
   restoreOrderStock,
@@ -213,14 +214,14 @@ function inferPaymentStatus({ deposit, paidAmount, subtotal, paymentStatus }) {
   return 'unpaid'
 }
 
-async function maybeCreateIncomeEntry({ order, amount, content, existingDeposit = 0 }) {
+async function maybeCreateIncomeEntry({ order, amount, content, existingDeposit = 0, date }) {
   const delta = Math.max(0, Number(amount) - Number(existingDeposit))
   if (delta <= 0) return null
 
   return CashEntry.create({
     id: randomUUID(),
     type: 'income',
-    date: new Date(),
+    date: date || new Date(),
     amount: delta,
     content,
     note: order.invoiceCode,
@@ -270,7 +271,7 @@ router.post('/', async (req, res, next) => {
     } = req.body
 
     // Không có token admin hợp lệ → không tin source 'admin', tiền thu, cọc/COD, giá client.
-    const trusted = Boolean(getOptionalUser(req))
+    const trusted = Boolean(await getOptionalUser(req))
     const createCashEntry = trusted ? rawCreateCashEntry : false
     const idempotencyKey = String(req.body.idempotencyKey || '').trim().slice(0, 120)
     if (idempotencyKey) {
@@ -580,6 +581,22 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
       })
     }
 
+    if (req.body.confirmColorFallback !== true) {
+      const colorMismatches = await getColorMismatches(
+        stockBoundOrders.flatMap((order) =>
+          linkOrderItemsToCatalog(normalizeItems(order?.items), catalogProducts),
+        ),
+      )
+      if (colorMismatches.length) {
+        return res.status(409).json({
+          success: false,
+          code: 'COLOR_NOT_MATCHED',
+          message: 'Có sản phẩm nhiều màu chưa khớp màu. Hãy sửa màu trong Sheet trước khi import.',
+          mismatches: colorMismatches,
+        })
+      }
+    }
+
     const created = []
     const errors = []
     let duplicateCount = 0
@@ -722,6 +739,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
             order: request,
             amount: paidAmountValue,
             content: `Thu đơn ${invoiceCode} (import)`,
+            date: parseShipDate(body.orderDate) || undefined,
           })
         }
 
@@ -737,7 +755,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
     if (created.length > 0) {
       const notification = await Notification.create({
         id: randomUUID(),
-        type: 'custom_request',
+        type: 'order_import', // gộp nhiều đơn: xóa 1 đơn không được xóa thông báo này
         title: `Import ${created.length} đơn từ Sheet`,
         body:
           errors.length > 0
@@ -769,6 +787,12 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
   }
 })
 
+/** Đơn bị xóa/hủy: giữ bút toán sổ quỹ nhưng gắn cờ để sổ quỹ hiển thị. */
+async function setOrderCashVoided(orderIds, voided) {
+  if (!orderIds.length) return
+  await CashEntry.updateMany({ orderId: { $in: orderIds } }, { $set: { orderVoided: voided } }).catch(() => null)
+}
+
 function normalizeIdList(raw) {
   return [
     ...new Set(
@@ -781,6 +805,8 @@ function normalizeIdList(raw) {
 
 async function purgeExpiredDeletedOrders() {
   const cutoff = orderTrashCutoffDate()
+  const expired = await CustomerRequest.find({ deletedAt: { $ne: null, $lte: cutoff } }).select('id').lean()
+  await setOrderCashVoided(expired.map((order) => order.id), true)
   const result = await CustomerRequest.deleteMany({
     deletedAt: { $ne: null, $lte: cutoff },
   })
@@ -1020,10 +1046,16 @@ router.post('/trash/restore', requireAuth, async (req, res, next) => {
       { $set: { deletedAt: null } },
     )
 
-    toRestore.forEach((order) => {
+    for (const order of toRestore) {
+      // Thông báo bị xóa cùng đơn (cùng deletedAt) → hiện lại; đơn hủy trước đó thì gỡ cờ bút toán.
+      await Notification.updateMany(
+        { referenceId: order.id, type: { $ne: 'order_import' }, deletedAt: order.deletedAt },
+        { $set: { deletedAt: null } },
+      ).catch(() => null)
+      await setOrderCashVoided([order.id], order.status === 'cancelled')
       order.deletedAt = null
       queueOrderCalendarSync(order)
-    })
+    }
 
     res.json({
       success: true,
@@ -1049,6 +1081,7 @@ router.post('/trash/purge', requireAuth, async (req, res, next) => {
 
     const purgeIds = toPurge.map((order) => order.id)
     const result = await CustomerRequest.deleteMany({ id: { $in: purgeIds }, ...DELETED_ORDER_FILTER })
+    await setOrderCashVoided(purgeIds, true)
     toPurge.forEach((order) => queueOrderCalendarRemove(order))
 
     res.json({
@@ -1065,6 +1098,7 @@ router.post('/trash/empty', requireAuth, async (req, res, next) => {
   try {
     const toPurge = await CustomerRequest.find(DELETED_ORDER_FILTER).lean()
     const result = await CustomerRequest.deleteMany(DELETED_ORDER_FILTER)
+    await setOrderCashVoided(toPurge.map((order) => order.id), true)
     toPurge.forEach((order) => queueOrderCalendarRemove(order))
     res.json({
       success: true,
@@ -1141,6 +1175,17 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     } = req.body
 
     const previousPaid = existing.paidAmount || 0
+    const wasCancelled = existing.status === 'cancelled' || existing.shippingStatus === 'cancelled'
+    // COD tự tính trước khi sửa: nếu COD đang lưu khác giá trị này thì là COD nhập tay → giữ.
+    const previousAutoCod = calcOrderTotals({
+      productsTotal: existing.productsTotal || calcSubtotal(previousItems),
+      addOnAmount: existing.addOnAmount,
+      deposit: existing.deposit,
+      shippingFee: existing.shippingFee,
+      actualShippingFee: existing.actualShippingFee,
+      incidentalAmount: existing.incidentalAmount,
+    }).codAmount
+    const codWasManual = (Number(existing.codAmount) || 0) !== previousAutoCod
 
     if (status) {
       const allowed = ['pending', 'waiting_stock', 'arranging', 'ready', 'done', 'reviewed', 'cancelled']
@@ -1266,7 +1311,7 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       existing.shippingFee = money.shippingFee
       existing.actualShippingFee = money.actualShippingFee
       existing.incidentalAmount = money.incidentalAmount
-      existing.codAmount = money.codAmount
+      if (codAmount !== undefined || !codWasManual) existing.codAmount = money.codAmount
     }
 
     if (paidAmount !== undefined) existing.paidAmount = Math.max(0, Number(paidAmount) || 0)
@@ -1311,39 +1356,72 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
       })
     }
 
+    const stockArgs = {
+      previousShippingStatus,
+      nextShippingStatus: existing.shippingStatus || 'pending',
+      previousItems,
+      nextItems: existing.items || [],
+    }
     try {
       await syncOrderStockChange({
-        previousShippingStatus,
-        nextShippingStatus: existing.shippingStatus || 'pending',
-        previousItems,
-        nextItems: existing.items || [],
+        ...stockArgs,
         confirmNegativeStock: req.body.confirmNegativeStock === true,
+        confirmColorFallback: req.body.confirmColorFallback === true,
       })
     } catch (stockError) {
-      if (stockError.code === 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED') {
+      if (['NEGATIVE_STOCK_CONFIRMATION_REQUIRED', 'COLOR_NOT_MATCHED'].includes(stockError.code)) {
         return res.status(409).json({
           success: false,
           code: stockError.code,
           message: stockError.message,
           shortages: stockError.shortages || [],
+          mismatches: stockError.mismatches || [],
         })
       }
       throw stockError
     }
 
-    await existing.save()
+    try {
+      await existing.save()
+    } catch (saveError) {
+      // Kho đã đổi mà đơn chưa lưu được → đảo kho về như cũ.
+      await syncOrderStockChange({
+        previousShippingStatus: stockArgs.nextShippingStatus,
+        nextShippingStatus: previousShippingStatus,
+        previousItems: stockArgs.nextItems,
+        nextItems: previousItems,
+        confirmNegativeStock: true,
+        confirmColorFallback: true,
+      }).catch(() => null)
+      throw saveError
+    }
 
-    if (
-      createCashEntry !== false &&
-      createCashEntry !== 'false' &&
-      existing.paidAmount > previousPaid
-    ) {
-      await maybeCreateIncomeEntry({
-        order: existing,
-        amount: existing.paidAmount,
-        content: `Thu bổ sung đơn ${existing.invoiceCode}`,
-        existingDeposit: previousPaid,
-      })
+    const isCancelled = existing.status === 'cancelled' || existing.shippingStatus === 'cancelled'
+    if (isCancelled !== wasCancelled) await setOrderCashVoided([existing.id], isCancelled)
+
+    if (createCashEntry !== false && createCashEntry !== 'false') {
+      if (existing.paidAmount > previousPaid) {
+        await maybeCreateIncomeEntry({
+          order: existing,
+          amount: existing.paidAmount,
+          content: `Thu bổ sung đơn ${existing.invoiceCode}`,
+          existingDeposit: previousPaid,
+        })
+      } else if (existing.paidAmount < previousPaid) {
+        await CashEntry.create({
+          id: randomUUID(),
+          type: 'expense',
+          date: new Date(),
+          amount: previousPaid - existing.paidAmount,
+          content: `Hoàn tiền đơn ${existing.invoiceCode}`,
+          note: existing.invoiceCode,
+          counterparty: existing.customerName,
+          isDebt: false,
+          orderId: existing.id,
+          orderVoided: isCancelled,
+          createdAt: new Date(),
+        })
+      }
     }
 
     queueOrderCalendarSync(existing, { previousDateKey })
@@ -1435,9 +1513,10 @@ router.post('/bulk-delete', requireAuth, async (req, res, next) => {
     toDelete.forEach((order) => queueOrderCalendarRemove(order))
     if (activeIds.length) {
       await Notification.updateMany(
-        { referenceId: { $in: activeIds }, ...ACTIVE_NOTIFICATION_FILTER },
+        { referenceId: { $in: activeIds }, type: { $ne: 'order_import' }, ...ACTIVE_NOTIFICATION_FILTER },
         { $set: { deletedAt, read: true } },
       ).catch(() => null)
+      await setOrderCashVoided(activeIds, true)
     }
 
     res.json({
@@ -1467,9 +1546,10 @@ router.delete('/:id', requireAuth, async (req, res, next) => {
 
     queueOrderCalendarRemove(existing)
     await Notification.updateMany(
-      { referenceId: existing.id, ...ACTIVE_NOTIFICATION_FILTER },
+      { referenceId: existing.id, type: { $ne: 'order_import' }, ...ACTIVE_NOTIFICATION_FILTER },
       { $set: { deletedAt, read: true } },
     ).catch(() => null)
+    await setOrderCashVoided([existing.id], true)
 
     res.json({
       success: true,

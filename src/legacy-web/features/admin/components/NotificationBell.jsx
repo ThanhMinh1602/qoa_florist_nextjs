@@ -58,7 +58,11 @@ function NotificationBell({ mobile = false, compact = false }) {
 
   async function handleNotificationClick(notification) {
     if (!notification.read) {
-      await markRead(notification.id)
+      try {
+        await markRead(notification.id)
+      } catch {
+        // Lỗi đánh dấu đã đọc không được chặn điều hướng.
+      }
     }
 
     setIsOpen(false)

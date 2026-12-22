@@ -14,6 +14,24 @@ const escapeRegex = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g
 /** Chưa xóa mềm */
 const NOT_DELETED = { deletedAt: null }
 
+/** Số đơn đang mở (chưa giao xong/hủy, chưa xóa) có chứa các sản phẩm này. */
+function countOpenOrdersWithProducts(ids) {
+  return CustomerRequest.countDocuments({
+    ...ACTIVE_ORDER_FILTER,
+    'items.productId': { $in: ids },
+    shippingStatus: { $in: ['pending', 'booking', 'booked', 'shipping', 'redelivery'] },
+  })
+}
+
+function openOrdersConflict(res, count) {
+  return res.status(409).json({
+    success: false,
+    code: 'PRODUCT_IN_OPEN_ORDERS',
+    openOrderCount: count,
+    message: `Sản phẩm đang nằm trong ${count} đơn chưa giao xong. Thêm ?force=1 để vẫn xóa.`,
+  })
+}
+
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 
 function generateProductCode(length = 8) {
@@ -726,6 +744,11 @@ router.post('/bulk-delete', async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Chưa chọn sản phẩm để xóa.' })
     }
 
+    if (req.query.force !== '1' && req.body?.force !== true) {
+      const openOrders = await countOpenOrdersWithProducts(ids)
+      if (openOrders) return openOrdersConflict(res, openOrders)
+    }
+
     const result = await Product.updateMany(
       { id: { $in: ids }, ...NOT_DELETED },
       { $set: { deletedAt: new Date(), active: false } },
@@ -743,6 +766,10 @@ router.post('/bulk-delete', async (req, res, next) => {
 
 router.delete('/:id', async (req, res, next) => {
   try {
+    if (req.query.force !== '1') {
+      const openOrders = await countOpenOrdersWithProducts([req.params.id])
+      if (openOrders) return openOrdersConflict(res, openOrders)
+    }
     const product = await Product.findOneAndUpdate(
       { id: req.params.id, ...NOT_DELETED },
       { $set: { deletedAt: new Date(), active: false } },

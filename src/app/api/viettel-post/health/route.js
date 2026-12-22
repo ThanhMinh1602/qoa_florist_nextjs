@@ -1,4 +1,5 @@
-import { verifyToken } from '../../../../legacy-api/services/authService.js'
+import { verifyTokenCurrent } from '../../../../legacy-api/services/authService.js'
+import { connectDB } from '../../../../lib/db/mongoose.js'
 import { getPartnerAuth } from '../../../../lib/vtp/client.js'
 
 export const runtime = 'nodejs'
@@ -7,7 +8,8 @@ export async function GET(request) {
   const auth = request.headers.get('authorization') || ''
   try {
     if (!auth.startsWith('Bearer ')) throw new Error('missing')
-    verifyToken(auth.slice(7))
+    await connectDB()
+    await verifyTokenCurrent(auth.slice(7))
   } catch {
     return Response.json({ success: false, message: 'Cần đăng nhập quản trị QOA.' }, { status: 401 })
   }

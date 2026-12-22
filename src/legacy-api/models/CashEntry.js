@@ -49,6 +49,11 @@ const cashEntrySchema = new mongoose.Schema(
       default: '',
       index: true,
     },
+    // Đơn liên kết đã xóa/hủy: bút toán giữ nguyên, chỉ gắn cờ để sổ quỹ hiển thị.
+    orderVoided: {
+      type: Boolean,
+      default: false,
+    },
     createdAt: {
       type: Date,
       default: Date.now,

@@ -3,7 +3,7 @@ function isIsoDate(value) {
 }
 
 export function buildDateRangeFilter(dateField, from, to) {
-  const field = ['shipDate', 'orderDate', 'createdAt'].includes(dateField) ? dateField : 'shipDate'
+  const field = ['shipDate', 'orderDate', 'createdAt', 'date'].includes(dateField) ? dateField : 'shipDate'
   const fromIso = isIsoDate(from) ? from : ''
   const toIso = isIsoDate(to) ? to : ''
   if (!fromIso && !toIso) return null
