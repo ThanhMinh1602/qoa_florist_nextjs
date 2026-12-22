@@ -43,7 +43,7 @@ function AdminMobileFormActions({ children, className = '' }) {
   return (
     <div
       className={[
-        'shrink-0 border-t border-outline-variant/20 bg-surface-container-lowest pb-[max(0.5rem,env(safe-area-inset-bottom))]',
+        'shrink-0 border-t border-line bg-surface-container-lowest pb-[max(0.75rem,env(safe-area-inset-bottom))]',
         className,
       ]
         .filter(Boolean)

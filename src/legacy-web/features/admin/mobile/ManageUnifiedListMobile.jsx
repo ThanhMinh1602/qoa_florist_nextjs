@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import {
-  SHIPPING_STATUS_META,
-} from '../../../constants/customRequestDefaults'
-import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
+import { EmptyState, MoneyText } from '../../../components/ui'
 import OrderStatusOptions from '../components/OrderStatusOptions'
 import ShippingStatusOptions from '../components/ShippingStatusOptions'
-import { formatMoney } from '../../../utils/money'
 import { getOrderDeliveryTone, ORDER_DELIVERY_ROW_CLASS } from '../../../utils/orderDeliveryTone'
 import { formatShipDate } from '../components/ManageUnifiedTable'
 import OrderCardCopyFields from '../components/OrderCardCopyFields'
@@ -42,20 +38,18 @@ function ManageUnifiedListMobile({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-outline-variant/40 px-3 py-8 text-center text-xs text-on-surface-variant">
-        {emptyLabel}
+      <div className="rounded-2xl border border-line bg-surface-container-lowest">
+        <EmptyState icon="receipt_long" title={emptyLabel} />
       </div>
     )
   }
 
   return (
     <>
-    <div className="divide-y divide-outline-variant/20 overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest">
+    <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-container-lowest shadow-card">
       {items.map((item) => {
         const shipKey = item.shippingStatus || 'pending'
-        const shipMeta = SHIPPING_STATUS_META[shipKey] ?? SHIPPING_STATUS_META.pending
         const orderKey = item.status || 'pending'
-        const orderMeta = ORDER_STATUS_LABELS[orderKey] ?? ORDER_STATUS_LABELS.pending
         const rowTone = getOrderDeliveryTone(item)
         const checked = selectedIds.includes(item.id)
         const itemActionLabel = selectionMode ? (checked ? 'Bỏ chọn' : 'Chọn') : 'Xem chi tiết'
@@ -64,7 +58,7 @@ function ManageUnifiedListMobile({
         return (
           <div
             key={`${item.kind}-${item.id}`}
-            className={`px-2.5 py-2 transition-colors ${ORDER_DELIVERY_ROW_CLASS[rowTone]} ${selectionMode ? 'cursor-pointer' : ''} ${checked ? 'ring-2 ring-inset ring-primary/60' : ''}`}
+            className={`px-3 py-3 transition-colors ${ORDER_DELIVERY_ROW_CLASS[rowTone]} ${selectionMode ? 'cursor-pointer' : ''} ${checked ? 'ring-2 ring-inset ring-primary/60' : ''}`}
             onClick={selectionMode ? () => { if (!busy) onSelect(item) } : undefined}
             onKeyDown={selectionMode ? (event) => {
               if (event.target !== event.currentTarget || busy) return
@@ -83,7 +77,7 @@ function ManageUnifiedListMobile({
                 disabled={busy}
                 onClick={(event) => event.stopPropagation()}
                 onChange={() => onToggleSelect?.(item.id)}
-                className="mt-1 h-3.5 w-3.5 rounded border-outline-variant"
+                className="mt-1 h-5 w-5 rounded accent-primary"
                 aria-label={`Chọn ${item.code}`}
               />
               <div className="min-w-0 flex-1">
@@ -98,40 +92,40 @@ function ManageUnifiedListMobile({
                       <p className="min-w-0 truncate text-sm font-semibold text-on-surface">
                         {item.primaryName}
                       </p>
-                      <p className="shrink-0 text-sm font-semibold text-primary">
-                        {formatMoney(item.subtotal)}
+                      <p className="shrink-0 text-sm font-semibold tabular-nums text-primary">
+                        <MoneyText value={item.subtotal} />
                       </p>
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] text-on-surface-variant">
+                    <p className="mt-0.5 truncate text-[13px] text-rose">
                       Giao: {formatShipDate(item.neededDate)}
                     </p>
-                    <p className="mt-0.5 line-clamp-1 text-[11px] text-outline">{item.productsLine}</p>
-                    <p className="mt-0.5 text-[10px] text-on-surface-variant">
-                      Cọc {formatMoney(item.deposit)} · Ship {formatMoney(item.shippingFee)} · COD{' '}
-                      {formatMoney(item.codAmount)}
+                    <p className="mt-0.5 line-clamp-1 text-[13px] text-on-surface-variant">{item.productsLine}</p>
+                    <p className="mt-0.5 text-xs text-on-surface-variant">
+                      Cọc <MoneyText value={item.deposit} /> · Ship <MoneyText value={item.shippingFee} /> ·{' '}
+                      {item.codAmount < 0 ? 'Hoàn khách' : 'COD'} <MoneyText value={item.codAmount} />
                     </p>
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={(event) => { event.stopPropagation(); onDelete?.(item) }}
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-danger hover:bg-danger-soft disabled:opacity-50"
                     aria-label="Xóa"
                   >
-                    <MaterialIcon name="delete" className="text-[1.05rem]" />
+                    <MaterialIcon name="delete" className="text-[1.25rem]" />
                   </button>
                 </div>
                 <div className="mt-1.5">
                   <OrderCardCopyFields item={item} onCopy={handleCopyField} />
                 </div>
-                <div className="mt-1.5 flex flex-wrap justify-end gap-1">
+                <div className="mt-2 flex flex-wrap justify-end gap-2">
                   <select
                     value={orderKey}
                     disabled={busy || isRowUpdating}
                     onClick={(event) => event.stopPropagation()}
                     onChange={(event) => onOrderStatusChange?.(item.id, event.target.value)}
                     aria-label="Trạng thái làm hàng"
-                    className={`max-w-[6.5rem] rounded border-0 px-1.5 py-0.5 text-[10px] font-medium leading-tight outline-none ring-1 focus:ring-1 focus:ring-primary/20 disabled:opacity-60 ${orderMeta.className}`}
+                    className="h-9 max-w-[8rem] rounded-lg border border-line-strong bg-surface-container-lowest px-2 text-xs font-medium text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12 disabled:opacity-60"
                   >
                     <OrderStatusOptions />
                   </select>
@@ -141,7 +135,7 @@ function ManageUnifiedListMobile({
                     onClick={(event) => event.stopPropagation()}
                     onChange={(event) => onShippingStatusChange?.(item.id, event.target.value)}
                     aria-label="Trạng thái giao hàng"
-                    className={`max-w-[5.75rem] rounded border-0 px-1.5 py-0.5 text-[10px] font-medium leading-tight outline-none focus:ring-1 focus:ring-primary/20 disabled:opacity-60 ${shipMeta.className}`}
+                    className="h-9 max-w-[8rem] rounded-lg border border-line-strong bg-surface-container-lowest px-2 text-xs font-medium text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12 disabled:opacity-60"
                   >
                     <ShippingStatusOptions />
                   </select>
@@ -153,7 +147,7 @@ function ManageUnifiedListMobile({
       })}
     </div>
     {copyFeedback ? (
-      <div role="status" className="fixed bottom-5 right-5 z-[110] max-w-[min(24rem,calc(100vw-2rem))] rounded-xl bg-emerald-950 px-4 py-3 text-sm text-white shadow-xl">{copyFeedback}</div>
+      <div role="status" className="fixed bottom-5 right-5 z-[110] max-w-[min(24rem,calc(100vw-2rem))] rounded-xl bg-on-surface px-4 py-3 text-sm text-surface shadow-modal">{copyFeedback}</div>
     ) : null}
     </>
   )
@@ -163,11 +157,11 @@ export default ManageUnifiedListMobile
 
 export function ManageUnifiedListMobileSkeleton({ rows = 8 }) {
   return (
-    <div className="divide-y divide-outline-variant/20 overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest">
+    <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-container-lowest shadow-card">
       {Array.from({ length: rows }).map((_, index) => (
-        <div key={index} className="px-2.5 py-2.5">
+        <div key={index} className="px-3 py-3">
           <div className="flex items-start gap-2">
-            <div className="img-shimmer mt-1 h-3.5 w-3.5 shrink-0 rounded" />
+            <div className="img-shimmer mt-1 h-5 w-5 shrink-0 rounded" />
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1 space-y-1.5">

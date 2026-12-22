@@ -6,10 +6,23 @@ import {
   purgeDeletedOrdersApi,
   restoreDeletedOrdersApi,
 } from '../../../api/notificationsApi'
-import { ImeInput } from '../../../components/common/ImeTextField'
-import MaterialIcon from '../../../components/common/MaterialIcon'
-import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
-import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  MoneyText,
+  PageHeader,
+  Skeleton,
+  StatCard,
+  StatusBadge,
+  Table,
+  Td,
+  Th,
+  Toolbar,
+  Tr,
+} from '../../../components/ui'
 import { useDialog } from '../../../context/DialogContext'
 import { formatViDate, isoToDmY } from '../../../utils/dateFormat'
 
@@ -29,7 +42,6 @@ function formatDeletedAt(value) {
 }
 import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
 import { getInvoiceCode } from '../../../utils/invoiceCode'
-import { formatMoney } from '../../../utils/money'
 
 const PAGE_SIZE = 25
 
@@ -60,6 +72,12 @@ function DeletedOrdersPage() {
     setErrorMessage('')
     try {
       const result = await fetchDeletedOrdersApi({ page: nextPage, limit: PAGE_SIZE, q: nextQuery })
+      // Xóa/khôi phục hết trang cuối: lùi về trang cuối còn lại (effect [page] sẽ tải lại).
+      const lastPage = Math.max(1, Number(result.pagination?.totalPages) || 1)
+      if (nextPage > lastPage) {
+        setPage(lastPage)
+        return
+      }
       setOrders(result.data || [])
       setPagination(result.pagination || { page: nextPage, total: 0, totalPages: 1 })
       setRetentionDays(result.meta?.retentionDays || 30)
@@ -184,255 +202,177 @@ function DeletedOrdersPage() {
     }
   }
 
+  const hasQuery = Boolean(query.trim())
+
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="border-b border-outline-variant/20 bg-surface-container-lowest/70 px-4 py-3 backdrop-blur-xl lg:px-8 lg:py-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                to="/admin/manage"
-                className="inline-flex items-center gap-1 text-xs font-medium text-on-surface-variant hover:text-primary"
-              >
-                <MaterialIcon name="arrow_back" className="text-sm" />
-                Quản lý đơn
-              </Link>
-            </div>
-            <h2 className="font-display mt-1 text-lg text-primary lg:text-3xl">Đơn hàng đã xóa</h2>
-            <p className="mt-1 text-sm text-on-surface-variant">
-              Đơn trong thùng rác tự xóa vĩnh viễn sau {retentionDays} ngày. Có thể khôi phục trước hạn.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy || pagination.total === 0 || Boolean(query.trim())}
-              title={query.trim() ? 'Xóa bộ lọc tìm kiếm để dọn toàn bộ thùng rác' : undefined}
+    <div className="space-y-4 p-4 lg:p-6">
+      <PageHeader
+        title="Đơn hàng đã xóa"
+        subtitle={`Đơn trong thùng rác tự xóa vĩnh viễn sau ${retentionDays} ngày. Có thể khôi phục trước hạn.`}
+        breadcrumbs={[{ label: 'Quản lý đơn', to: '/admin/manage' }, { label: 'Đã xóa' }]}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              icon="delete_forever"
+              disabled={busy || pagination.total === 0 || hasQuery}
+              title={hasQuery ? 'Xóa bộ lọc tìm kiếm để dọn toàn bộ thùng rác' : undefined}
               onClick={() => void emptyTrash()}
-              className="btn-glass !px-3 !py-2 text-xs text-red-700 disabled:opacity-50"
+              className="text-danger"
             >
-              <MaterialIcon name="delete_forever" className="text-lg" />
               Dọn thùng rác
-            </button>
-            <Link to="/admin/manage" className="btn-primary !px-3 !py-2 text-xs">
-              <MaterialIcon name="receipt_long" className="text-lg" />
+            </Button>
+            <Button as={Link} to="/admin/manage" icon="receipt_long">
               Danh sách đơn
-            </Link>
-          </div>
-        </div>
-      </header>
+            </Button>
+          </>
+        }
+      />
 
-      <div className="flex flex-1 flex-col gap-4 p-4 lg:p-8">
-        <div className="grid gap-2 sm:grid-cols-3">
-          <div className="glass-card px-4 py-3">
-            <p className="label-caps text-[10px] text-outline">Trong thùng rác</p>
-            <p className="mt-1 font-display text-2xl text-on-surface">{pagination.total}</p>
-          </div>
-          <div className="glass-card px-4 py-3">
-            <p className="label-caps text-[10px] text-outline">Sắp hết hạn (≤7 ngày)</p>
-            <p className="mt-1 font-display text-2xl text-amber-700">{summary.expiringSoon}</p>
-          </div>
-          <div className="glass-card px-4 py-3">
-            <p className="label-caps text-[10px] text-outline">Giữ tối đa</p>
-            <p className="mt-1 font-display text-2xl text-primary">{retentionDays} ngày</p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <MaterialIcon
-              name="search"
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-base text-outline"
-            />
-            <ImeInput
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm mã đơn, khách, SĐT, sản phẩm…"
-              className="h-10 w-full rounded-xl border border-outline-variant/30 bg-white pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-          {selectedCount > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-medium text-on-surface-variant">Đã chọn {selectedCount}</span>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void restoreIds(selectedIds)}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-on-primary disabled:opacity-50"
-              >
-                <MaterialIcon name="restore_from_trash" className="text-base" />
-                Khôi phục
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void purgeIds(selectedIds)}
-                className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-              >
-                <MaterialIcon name="delete_forever" className="text-base" />
-                Xóa vĩnh viễn
-              </button>
-            </div>
-          ) : null}
-        </div>
-
-        {errorMessage ? (
-          <p className="rounded-xl bg-error-container px-4 py-3 text-sm text-on-error-container">{errorMessage}</p>
-        ) : null}
-
-        <div className="overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm">
-          {isLoading ? (
-            <p className="px-4 py-12 text-center text-sm text-on-surface-variant">Đang tải thùng rác…</p>
-          ) : orders.length === 0 ? (
-            <div className="px-4 py-14 text-center">
-              <MaterialIcon name="delete" className="text-4xl text-outline" />
-              <p className="mt-2 text-sm font-medium text-on-surface">Thùng rác trống</p>
-              <p className="mt-1 text-xs text-outline">Đơn xóa từ Quản lý đơn sẽ xuất hiện tại đây.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-outline-variant/25 bg-surface-container-low/60 text-[11px] uppercase tracking-wide text-on-surface-variant">
-                  <tr>
-                    <th className="px-3 py-2.5">
-                      <input
-                        type="checkbox"
-                        checked={allSelected}
-                        onChange={toggleSelectAll}
-                        aria-label="Chọn tất cả trên trang"
-                      />
-                    </th>
-                    <th className="px-3 py-2.5 font-semibold">Đơn</th>
-                    <th className="px-3 py-2.5 font-semibold">Khách / nhận</th>
-                    <th className="px-3 py-2.5 font-semibold">Sản phẩm</th>
-                    <th className="px-3 py-2.5 font-semibold">Đã xóa</th>
-                    <th className="px-3 py-2.5 font-semibold">Tự xóa còn</th>
-                    <th className="px-3 py-2.5 font-semibold">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant/20">
-                  {orders.map((order) => {
-                    const code = getInvoiceCode(order)
-                    const orderStatus = ORDER_STATUS_LABELS[order.status] ?? ORDER_STATUS_LABELS.pending
-                    const shipStatus = SHIPPING_STATUS_META[order.shippingStatus] ?? SHIPPING_STATUS_META.pending
-                    const products = (order.items || [])
-                      .map((item) => `${item.productName || 'SP'} ×${item.quantity || 1}`)
-                      .join(', ')
-                    const daysLeft = order.trashDaysLeft ?? 0
-                    const urgent = daysLeft <= 7
-                    return (
-                      <tr key={order.id} className="align-top hover:bg-primary/5">
-                        <td className="px-3 py-3">
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(order.id)}
-                            onChange={() => toggleSelect(order.id)}
-                            aria-label={`Chọn đơn ${code}`}
-                          />
-                        </td>
-                        <td className="px-3 py-3">
-                          <p className="font-mono text-xs font-bold text-secondary">#{code}</p>
-                          <p className="mt-1 text-xs font-semibold text-primary">{formatMoney(order.subtotal)}</p>
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${orderStatus.className}`}>
-                              {orderStatus.label}
-                            </span>
-                            <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${shipStatus.className}`}>
-                              {shipStatus.label}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-3">
-                          <p className="font-semibold text-on-surface">{order.customerName || '—'}</p>
-                          <p className="text-xs text-on-surface-variant">{order.customerPhone || '—'}</p>
-                          <p className="mt-1 text-xs text-outline">
-                            Nhận: {order.deliveryRecipientName || '—'}
-                            {order.deliveryDate ? ` · ${isoToDmY(order.deliveryDate) || order.deliveryDate}` : ''}
-                          </p>
-                        </td>
-                        <td className="max-w-[16rem] px-3 py-3">
-                          <p className="line-clamp-3 text-xs text-on-surface" title={products}>
-                            {products || '—'}
-                          </p>
-                          {order.note ? (
-                            <p className="mt-1 line-clamp-2 text-[11px] text-outline" title={order.note}>
-                              Ghi chú: {order.note}
-                            </p>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-3 text-xs text-on-surface-variant">
-                          {formatDeletedAt(order.deletedAt)}
-                        </td>
-                        <td className="px-3 py-3">
-                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            urgent ? 'bg-amber-100 text-amber-800' : 'bg-surface-container text-on-surface-variant'
-                          }`}>
-                            {daysLabel(daysLeft)}
-                          </span>
-                          {order.trashExpiresAt ? (
-                            <p className="mt-1 text-[10px] text-outline">
-                              Hết hạn {formatDeletedAt(order.trashExpiresAt)}
-                            </p>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="flex flex-col gap-1">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void restoreIds([order.id])}
-                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
-                            >
-                              <MaterialIcon name="restore_from_trash" className="text-base" />
-                              Khôi phục
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void purgeIds([order.id])}
-                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-                            >
-                              <MaterialIcon name="delete_forever" className="text-base" />
-                              Xóa vĩnh viễn
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {pagination.totalPages > 1 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p className="text-on-surface-variant">
-              Trang {pagination.page}/{pagination.totalPages}
-            </p>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                disabled={busy || page <= 1}
-                onClick={() => setPage((value) => Math.max(1, value - 1))}
-                className="rounded-lg border border-outline-variant/30 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-              >
-                Trước
-              </button>
-              <button
-                type="button"
-                disabled={busy || page >= pagination.totalPages}
-                onClick={() => setPage((value) => value + 1)}
-                className="rounded-lg border border-outline-variant/30 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-              >
-                Sau
-              </button>
-            </div>
-          </div>
-        ) : null}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard label="Trong thùng rác" value={pagination.total} icon="delete" />
+        <StatCard label="Sắp hết hạn (≤7 ngày)" value={summary.expiringSoon} icon="schedule" tone="warning" />
+        <StatCard label="Giữ tối đa" value={`${retentionDays} ngày`} icon="inventory_2" tone="info" />
       </div>
+
+      <Toolbar
+        end={
+          selectedCount > 0 ? (
+            <>
+              <span className="text-[13px] font-medium text-on-surface-variant" aria-live="polite">Đã chọn {selectedCount}</span>
+              <Button size="sm" icon="restore_from_trash" disabled={busy} onClick={() => void restoreIds(selectedIds)}>
+                Khôi phục
+              </Button>
+              <Button size="sm" variant="danger" icon="delete_forever" disabled={busy} onClick={() => void purgeIds(selectedIds)}>
+                Xóa vĩnh viễn
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        <Input
+          type="search"
+          icon="search"
+          aria-label="Tìm đơn đã xóa"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Tìm mã đơn, khách, SĐT, sản phẩm…"
+          className="w-full sm:w-96"
+        />
+      </Toolbar>
+
+      {errorMessage ? (
+        <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{errorMessage}</p>
+      ) : null}
+
+      {isLoading ? (
+        <div className="space-y-2" aria-busy="true" aria-label="Đang tải thùng rác">
+          {[0, 1, 2, 3].map((index) => <Skeleton key={index} className="h-16 w-full rounded-xl" />)}
+        </div>
+      ) : orders.length === 0 ? (
+        <Card padding="none">
+          <EmptyState icon="delete" title="Thùng rác trống" description="Đơn xóa từ Quản lý đơn sẽ xuất hiện tại đây." />
+        </Card>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th className="w-10">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-primary"
+                  checked={allSelected}
+                  onChange={toggleSelectAll}
+                  aria-label="Chọn tất cả trên trang"
+                />
+              </Th>
+              <Th>Đơn</Th>
+              <Th>Khách / nhận</Th>
+              <Th>Sản phẩm</Th>
+              <Th>Đã xóa</Th>
+              <Th>Tự xóa còn</Th>
+              <Th>Thao tác</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {orders.map((order) => {
+              const code = getInvoiceCode(order)
+              const products = (order.items || [])
+                .map((item) => `${item.productName || 'SP'} ×${item.quantity || 1}`)
+                .join(', ')
+              const daysLeft = order.trashDaysLeft ?? 0
+              return (
+                <Tr key={order.id} className="align-top">
+                  <Td>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-primary"
+                      checked={selectedIds.includes(order.id)}
+                      onChange={() => toggleSelect(order.id)}
+                      aria-label={`Chọn đơn ${code}`}
+                    />
+                  </Td>
+                  <Td>
+                    <p className="font-mono text-[13px] font-semibold text-on-surface">#{code}</p>
+                    <p className="mt-0.5 text-[13px] font-semibold text-primary"><MoneyText value={order.subtotal} /></p>
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      <StatusBadge kind="order" value={order.status || 'pending'} />
+                      <StatusBadge kind="shipping" value={order.shippingStatus || 'pending'} />
+                    </div>
+                  </Td>
+                  <Td>
+                    <p className="font-semibold text-on-surface">{order.customerName || '—'}</p>
+                    <p className="text-[13px] text-on-surface-variant">{order.customerPhone || '—'}</p>
+                    <p className="mt-1 text-xs text-outline">
+                      Nhận: {order.deliveryRecipientName || '—'}
+                      {order.deliveryDate ? ` · ${isoToDmY(order.deliveryDate) || order.deliveryDate}` : ''}
+                    </p>
+                  </Td>
+                  <Td className="max-w-[16rem]">
+                    <p className="line-clamp-3 text-[13px] text-on-surface" title={products}>{products || '—'}</p>
+                    {order.note ? (
+                      <p className="mt-1 line-clamp-2 text-xs text-outline" title={order.note}>Ghi chú: {order.note}</p>
+                    ) : null}
+                  </Td>
+                  <Td className="whitespace-nowrap text-[13px] text-on-surface-variant">{formatDeletedAt(order.deletedAt)}</Td>
+                  <Td>
+                    <Badge tone={daysLeft <= 7 ? 'warning' : 'neutral'}>{daysLabel(daysLeft)}</Badge>
+                    {order.trashExpiresAt ? (
+                      <p className="mt-1 text-xs text-outline">Hết hạn {formatDeletedAt(order.trashExpiresAt)}</p>
+                    ) : null}
+                  </Td>
+                  <Td>
+                    <div className="flex flex-col items-start gap-1">
+                      <Button size="sm" variant="ghost" icon="restore_from_trash" disabled={busy} onClick={() => void restoreIds([order.id])}>
+                        Khôi phục
+                      </Button>
+                      <Button size="sm" variant="ghost" icon="delete_forever" disabled={busy} onClick={() => void purgeIds([order.id])} className="text-danger hover:bg-danger-soft hover:text-danger">
+                        Xóa vĩnh viễn
+                      </Button>
+                    </div>
+                  </Td>
+                </Tr>
+              )
+            })}
+          </tbody>
+        </Table>
+      )}
+
+      {pagination.totalPages > 1 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p className="tabular-nums text-on-surface-variant">
+            Trang {pagination.page}/{pagination.totalPages}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" disabled={busy || page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
+              Trước
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy || page >= pagination.totalPages} onClick={() => setPage((value) => value + 1)}>
+              Sau
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

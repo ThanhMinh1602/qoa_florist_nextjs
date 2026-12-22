@@ -5,11 +5,6 @@ import { calcOrderMoney } from './orderMoney'
 import { normalizeTrackingCode } from './trackingCode'
 import { editableAddOnItems } from '../../lib/order-add-ons'
 
-function safeTime(value) {
-  const time = new Date(value).getTime()
-  return Number.isFinite(time) ? time : 0
-}
-
 /**
  * Danh sách đơn hàng — map theo sổ ĐƠN HÀNG QOA.
  */
@@ -77,5 +72,5 @@ export function buildUnifiedManageItems(orders = []) {
         shipDate,
       }
     })
-    .sort((a, b) => safeTime(b.neededDate || b.createdAt) - safeTime(a.neededDate || a.createdAt))
+  // Server đã sắp xếp theo ngày giao; không sắp lại ở client (dd/mm/yyyy không parse được bằng new Date).
 }

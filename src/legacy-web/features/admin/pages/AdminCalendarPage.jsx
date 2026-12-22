@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchCustomRequestsApi } from '../../../api/customRequestsApi'
 import { fetchGoogleCalendarStatusApi } from '../../../api/googleCalendarApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Button, Card, IconButton } from '../../../components/ui'
 import ViDatePicker from '../../../components/common/ViDatePicker'
 import { formatDeliverySlotDisplay, formatViDate } from '../../../utils/dateFormat'
 
@@ -31,86 +32,86 @@ const MONTH_LABELS = [
   'Tháng Mười Hai',
 ]
 
-/** Màu theo lịch giao và kết quả giao hàng. */
+/** Màu theo lịch giao và kết quả giao hàng (token trạng thái trong globals.css). */
 const TONE = {
   upcoming: {
     key: 'upcoming',
     label: 'Sắp tới',
-    cell: 'border-[#b7cdd8] bg-[#e8f2f6]',
-    cellHover: 'hover:border-[#8fb4c6] hover:bg-[#dceaf1]',
-    dayBadge: 'bg-[#3d6f84] text-white',
-    chip: 'bg-[#d7e8ef] text-[#2f5a6c] ring-[#aec9d6]',
-    legend: 'bg-[#e8f2f6] border-[#b7cdd8]',
+    cell: 'border-info/25 bg-info-soft',
+    cellHover: 'hover:border-info/50',
+    dayBadge: 'bg-info text-white',
+    chip: 'bg-info-soft text-info ring-info/30',
+    legend: 'bg-info-soft border-info/25',
   },
   today: {
     key: 'today',
     label: 'Hôm nay',
-    cell: 'border-[#c4a992] bg-[#f3ebe3]',
-    cellHover: 'hover:border-[#a88468] hover:bg-[#efe4d8]',
-    dayBadge: 'bg-[#4a3020] text-[#faf7f2]',
-    chip: 'bg-[#e8ddd2] text-[#4a3020] ring-[#cbb8a6]',
-    legend: 'bg-[#f3ebe3] border-[#c4a992]',
+    cell: 'border-primary/30 bg-primary/8',
+    cellHover: 'hover:border-primary/50',
+    dayBadge: 'bg-primary text-on-primary',
+    chip: 'bg-primary/10 text-primary ring-primary/30',
+    legend: 'bg-primary/8 border-primary/30',
   },
   overdue: {
     key: 'overdue',
     label: 'Quá hạn',
-    cell: 'border-[#d4a39a] bg-[#f7e9e6]',
-    cellHover: 'hover:border-[#c0786c] hover:bg-[#f3dfda]',
-    dayBadge: 'bg-[#a35448] text-white',
-    chip: 'bg-[#efd5d0] text-[#8a3f36] ring-[#d4a39a]',
-    legend: 'bg-[#f7e9e6] border-[#d4a39a]',
+    cell: 'border-danger/25 bg-danger-soft',
+    cellHover: 'hover:border-danger/50',
+    dayBadge: 'bg-danger text-white',
+    chip: 'bg-danger-soft text-danger ring-danger/30',
+    legend: 'bg-danger-soft border-danger/25',
   },
   failed: {
     key: 'failed',
     label: 'Giao thất bại',
-    cell: 'border-rose-300 bg-rose-50',
-    cellHover: 'hover:border-rose-400 hover:bg-rose-100',
-    dayBadge: 'bg-rose-700 text-white',
-    chip: 'bg-rose-100 text-rose-800 ring-rose-300',
-    legend: 'bg-rose-50 border-rose-300',
+    cell: 'border-danger/25 bg-danger-soft',
+    cellHover: 'hover:border-danger/50',
+    dayBadge: 'bg-danger text-white',
+    chip: 'bg-danger-soft text-danger ring-danger/30',
+    legend: 'bg-danger-soft border-danger/25',
   },
   redelivery: {
     key: 'redelivery',
     label: 'Giao lại',
-    cell: 'border-violet-300 bg-violet-50',
-    cellHover: 'hover:border-violet-400 hover:bg-violet-100',
-    dayBadge: 'bg-violet-700 text-white',
-    chip: 'bg-violet-100 text-violet-800 ring-violet-300',
-    legend: 'bg-violet-50 border-violet-300',
+    cell: 'border-rose/25 bg-rose-soft',
+    cellHover: 'hover:border-rose/50',
+    dayBadge: 'bg-rose text-white',
+    chip: 'bg-rose-soft text-rose ring-rose/30',
+    legend: 'bg-rose-soft border-rose/25',
   },
   returned: {
     key: 'returned',
     label: 'Trả hàng',
-    cell: 'border-slate-300 bg-slate-100',
-    cellHover: 'hover:border-slate-400 hover:bg-slate-200',
-    dayBadge: 'bg-slate-600 text-white',
-    chip: 'bg-slate-200 text-slate-800 ring-slate-300',
-    legend: 'bg-slate-100 border-slate-300',
+    cell: 'border-line-strong bg-surface-container',
+    cellHover: 'hover:border-outline',
+    dayBadge: 'bg-on-surface-variant text-white',
+    chip: 'bg-surface-container text-on-surface-variant ring-line-strong',
+    legend: 'bg-surface-container border-line-strong',
   },
   cancelled: {
     key: 'cancelled',
     label: 'Đơn bị hủy',
-    cell: 'border-zinc-300 bg-zinc-100',
-    cellHover: 'hover:border-zinc-400 hover:bg-zinc-200',
-    dayBadge: 'bg-zinc-700 text-white',
-    chip: 'bg-zinc-200 text-zinc-800 ring-zinc-300',
-    legend: 'bg-zinc-100 border-zinc-300',
+    cell: 'border-line-strong bg-surface-container',
+    cellHover: 'hover:border-outline',
+    dayBadge: 'bg-outline text-white',
+    chip: 'bg-surface-container text-outline ring-line-strong',
+    legend: 'bg-surface-container border-line-strong',
   },
   done: {
     key: 'done',
     label: 'Hoàn thành',
-    cell: 'border-[#a8c0a8] bg-[#e8f0e8]',
-    cellHover: 'hover:border-[#7fa07f] hover:bg-[#dce8dc]',
-    dayBadge: 'bg-[#4f6b4f] text-white',
-    chip: 'bg-[#d5e4d5] text-[#3d563d] ring-[#a8c0a8]',
-    legend: 'bg-[#e8f0e8] border-[#a8c0a8]',
+    cell: 'border-success/25 bg-success-soft',
+    cellHover: 'hover:border-success/50',
+    dayBadge: 'bg-success text-white',
+    chip: 'bg-success-soft text-success ring-success/30',
+    legend: 'bg-success-soft border-success/25',
   },
   empty: {
     key: 'empty',
     label: '',
-    cell: 'border-[#e8dfd5] bg-[#fbf8f4]',
-    cellHover: 'hover:border-[#cbb8a6] hover:bg-[#f7f1ea]',
-    dayBadge: 'text-[#5c4a3c]',
+    cell: 'border-line bg-surface-container-lowest',
+    cellHover: 'hover:border-line-strong hover:bg-surface-container-low',
+    dayBadge: 'text-on-surface-variant',
     chip: '',
     legend: '',
   },
@@ -257,6 +258,7 @@ function AdminCalendarPage() {
   const [orders, setOrders] = useState([])
   const [ordersLoading, setOrdersLoading] = useState(true)
   const [ordersError, setOrdersError] = useState('')
+  const [ordersTruncated, setOrdersTruncated] = useState(false)
   const [selectedIso, setSelectedIso] = useState(() => todayIso())
 
   const calendarId = status?.calendarId || ''
@@ -271,24 +273,37 @@ function AdminCalendarPage() {
     }
   }, [])
 
+  const loadSeqRef = useRef(0)
   const loadOrders = useCallback(async () => {
+    const seq = ++loadSeqRef.current
     setOrdersLoading(true)
     setOrdersError('')
+    setOrdersTruncated(false)
     try {
       const { from, to } = monthBounds(year, month)
-      const result = await fetchCustomRequestsApi({
-        page: 1,
-        limit: 300,
-        dateField: 'shipDate',
-        from,
-        to,
-      })
-      setOrders(Array.isArray(result.data) ? result.data : [])
+      // Duyệt hết các trang (tối đa 10) để không cắt đơn thầm lặng.
+      const all = []
+      let totalPages = 1
+      for (let page = 1; page <= Math.min(totalPages, 10); page += 1) {
+        const result = await fetchCustomRequestsApi({
+          page,
+          limit: 300,
+          dateField: 'shipDate',
+          from,
+          to,
+        })
+        if (seq !== loadSeqRef.current) return
+        all.push(...(Array.isArray(result.data) ? result.data : []))
+        totalPages = Number(result.pagination?.totalPages) || 1
+      }
+      setOrders(all)
+      setOrdersTruncated(totalPages > 10)
     } catch (err) {
+      if (seq !== loadSeqRef.current) return
       setOrdersError(err.message || 'Không tải được đơn theo tháng.')
       setOrders([])
     } finally {
-      setOrdersLoading(false)
+      if (seq === loadSeqRef.current) setOrdersLoading(false)
     }
   }, [month, year])
 
@@ -363,8 +378,8 @@ function AdminCalendarPage() {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 pb-4 lg:flex-row lg:gap-4 lg:p-6 lg:pb-6">
-        <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-outline-variant/20 px-4 py-3 sm:px-5">
+        <Card as="section" padding="none" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <div className="min-w-0">
               <h3 className="text-base font-semibold text-primary">{monthLabel}</h3>
               <p className="text-xs text-on-surface-variant">
@@ -373,69 +388,37 @@ function AdminCalendarPage() {
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <div className="w-40" title="Nhập ngày hoặc chọn từ lịch">
-                <ViDatePicker label="Chọn ngày xem" value={selectedIso} onChange={jumpToDay} className="h-9 w-full rounded-xl border border-outline-variant/30 bg-white px-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20" />
+                <ViDatePicker label="Chọn ngày xem" value={selectedIso} onChange={jumpToDay} className="h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12" />
               </div>
-              <button
-                type="button"
-                onClick={() => shiftMonth(-1)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-outline-variant/30 text-on-surface-variant hover:bg-surface-container-low"
-                aria-label="Tháng trước"
-              >
-                <MaterialIcon name="chevron_left" />
-              </button>
-              <button
-                type="button"
-                onClick={goToToday}
-                className="btn-glass px-3 py-1.5 text-xs"
-              >
+              <IconButton variant="secondary" icon="chevron_left" label="Tháng trước" onClick={() => shiftMonth(-1)} />
+              <Button variant="secondary" onClick={goToToday}>
                 Hôm nay
-              </button>
-              <button
-                type="button"
-                onClick={() => shiftMonth(1)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-outline-variant/30 text-on-surface-variant hover:bg-surface-container-low"
-                aria-label="Tháng sau"
-              >
-                <MaterialIcon name="chevron_right" />
-              </button>
-              <span className="mx-0.5 hidden h-5 w-px bg-outline-variant/30 sm:block" aria-hidden />
+              </Button>
+              <IconButton variant="secondary" icon="chevron_right" label="Tháng sau" onClick={() => shiftMonth(1)} />
+              <span className="mx-0.5 hidden h-5 w-px bg-line-strong sm:block" aria-hidden />
               {googleReady ? (
-                <a
-                  href={buildOpenUrl(calendarId)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-glass inline-flex items-center gap-1.5"
-                >
-                  <MaterialIcon name="open_in_new" className="text-lg" />
+                <Button as="a" variant="secondary" icon="open_in_new" href={buildOpenUrl(calendarId)} target="_blank" rel="noreferrer">
                   <span className="hidden sm:inline">Google Calendar</span>
-                </a>
+                </Button>
               ) : (
-                <Link
-                  to="/admin/settings/google-calendar"
-                  className="btn-glass inline-flex items-center gap-1.5"
-                >
-                  <MaterialIcon name="link" className="text-lg" />
+                <Button as={Link} variant="secondary" icon="link" to="/admin/settings/google-calendar">
                   <span className="hidden sm:inline">Kết nối Google</span>
-                </Link>
+                </Button>
               )}
-              <Link
-                to="/admin/settings/google-calendar"
-                className="btn-glass inline-flex items-center gap-1.5"
-              >
-                <MaterialIcon name="tune" className="text-lg" />
+              <Button as={Link} variant="secondary" icon="tune" to="/admin/settings/google-calendar">
                 <span className="hidden sm:inline">Cấu hình</span>
-              </Link>
+              </Button>
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap gap-2 border-b border-outline-variant/15 px-4 py-2.5 sm:px-5">
+          <div className="flex shrink-0 flex-wrap gap-2 border-b border-line px-4 py-2.5 sm:px-5">
             {['upcoming', 'today', 'overdue', 'failed', 'redelivery', 'returned', 'cancelled', 'done'].map((key) => {
               const tone = TONE[key]
               return (
                 <span
                   key={key}
                   className={[
-                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium text-on-surface',
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-on-surface',
                     tone.legend,
                   ].join(' ')}
                 >
@@ -447,8 +430,14 @@ function AdminCalendarPage() {
           </div>
 
           {ordersError ? (
-            <p className="mx-4 mt-3 shrink-0 rounded-xl bg-error-container/50 px-3 py-2 text-sm text-error sm:mx-5">
+            <p className="mx-4 mt-3 shrink-0 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger sm:mx-5" role="alert">
               {ordersError}
+            </p>
+          ) : null}
+
+          {ordersTruncated ? (
+            <p className="mx-4 mt-3 shrink-0 rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning sm:mx-5" role="status">
+              Tháng này có quá nhiều đơn nên chưa hiển thị đủ. Hãy lọc theo ngày trong trang Đơn hàng để xem phần còn lại.
             </p>
           ) : null}
 
@@ -458,7 +447,7 @@ function AdminCalendarPage() {
                 {WEEKDAY_LABELS.map((label) => (
                   <div
                     key={label}
-                    className="px-1 py-1 text-center text-[10px] font-semibold text-on-surface-variant sm:py-1.5 sm:text-[11px]"
+                    className="px-1 py-1 text-center text-xs font-semibold text-on-surface-variant sm:py-1.5"
                   >
                     {label}
                   </div>
@@ -491,20 +480,20 @@ function AdminCalendarPage() {
                         'flex h-full min-h-0 flex-col overflow-hidden rounded-xl border p-1 text-left transition sm:p-1.5',
                         cell.inMonth
                           ? [tone.cell, tone.cellHover].join(' ')
-                          : 'cursor-default border-transparent bg-[#f3eee8]/50 opacity-50',
+                          : 'cursor-default border-transparent bg-surface-container-low/50 opacity-50',
                         isSelected
-                          ? 'shadow-[inset_0_0_0_2px_rgba(74,48,32,0.35)]'
+                          ? 'ring-2 ring-primary'
                           : '',
                       ].join(' ')}
                     >
                       <span
                         className={[
-                          'mb-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold sm:mb-1 sm:h-6 sm:w-6 sm:text-xs',
+                          'mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold sm:mb-1',
                           cell.inMonth && dayToneKey !== 'empty'
                             ? tone.dayBadge
                             : cell.inMonth
-                              ? 'text-[#5c4a3c]'
-                              : 'text-[#a89888]',
+                              ? 'text-on-surface-variant'
+                              : 'text-outline',
                         ].join(' ')}
                       >
                         {cell.day}
@@ -517,7 +506,7 @@ function AdminCalendarPage() {
                             <span
                               key={order.id}
                               className={[
-                                'truncate rounded-md px-1 py-0.5 text-[9px] font-medium leading-tight ring-1 ring-inset sm:text-[10px]',
+                                'truncate rounded-md px-1 py-0.5 text-[11px] font-medium leading-tight ring-1 ring-inset',
                                 orderTone.chip,
                               ].join(' ')}
                               title={`${order.invoiceCode} · ${orderTone.label} · ${order.deliveryRecipientName || order.customerName || ''}`}
@@ -527,7 +516,7 @@ function AdminCalendarPage() {
                           )
                         })}
                         {more > 0 ? (
-                          <span className="pointer-events-none absolute bottom-0 right-0 rounded-md bg-white/85 px-1 py-0.5 text-[9px] font-semibold leading-none text-[#7a5c48] sm:text-[10px]">
+                          <span className="pointer-events-none absolute bottom-0 right-0 rounded-md bg-surface-container-lowest/90 px-1 py-0.5 text-[11px] font-semibold leading-none text-on-surface-variant">
                             +{more}
                           </span>
                         ) : null}
@@ -538,10 +527,10 @@ function AdminCalendarPage() {
               </div>
             </div>
           </div>
-        </section>
+        </Card>
 
-        <aside className="glass-card flex min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-2xl max-lg:max-h-[40%] lg:w-[22rem] xl:w-[26rem]">
-          <div className="shrink-0 border-b border-outline-variant/15 px-4 py-3 sm:px-5">
+        <Card as="aside" padding="none" className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden max-lg:max-h-[40%] lg:w-[22rem] xl:w-[26rem]">
+          <div className="shrink-0 border-b border-line px-4 py-3 sm:px-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="text-base font-semibold text-primary">Chi tiết ngày</h3>
@@ -553,7 +542,7 @@ function AdminCalendarPage() {
                 {selectedDayToneKey !== 'empty' ? (
                   <span
                     className={[
-                      'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                      'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold',
                       selectedDayTone.legend,
                     ].join(' ')}
                   >
@@ -567,7 +556,7 @@ function AdminCalendarPage() {
               <button
                 type="button"
                 onClick={goToToday}
-                className="mt-2 text-xs font-medium text-primary hover:underline"
+                className="mt-2 min-h-9 text-[13px] font-medium text-primary hover:underline"
               >
                 Về hôm nay
               </button>
@@ -576,7 +565,7 @@ function AdminCalendarPage() {
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5">
             {ordersLoading ? (
-              <p className="py-6 text-sm text-on-surface-variant">Đang tải...</p>
+              <p className="py-6 text-sm text-on-surface-variant" aria-busy="true">Đang tải...</p>
             ) : selectedOrders.length === 0 ? (
               <p className="py-6 text-sm text-on-surface-variant">Không có đơn giao ngày này.</p>
             ) : (
@@ -587,11 +576,11 @@ function AdminCalendarPage() {
                     <li key={order.id}>
                       <Link
                         to={`/admin/manage?highlight=${encodeURIComponent(order.id)}`}
-                        className="flex items-start gap-3 py-3 transition hover:bg-surface-container-low/60"
+                        className="flex items-start gap-3 py-3 transition hover:bg-surface-container-low/70"
                       >
                         <span
                           className={[
-                            'mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset',
+                            'mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset',
                             orderTone.chip,
                           ].join(' ')}
                         >
@@ -606,7 +595,7 @@ function AdminCalendarPage() {
                             {orderDetailMeta(order)}
                           </span>
                           {formatViDate(order.shipDate || order.deliveryDate) ? (
-                            <span className="mt-0.5 block text-[11px] text-outline">
+                            <span className="mt-0.5 block text-xs text-outline">
                               Ngày giao: {formatViDate(order.shipDate || order.deliveryDate)}
                             </span>
                           ) : null}
@@ -619,7 +608,7 @@ function AdminCalendarPage() {
               </ul>
             )}
           </div>
-        </aside>
+        </Card>
       </div>
     </div>
   )

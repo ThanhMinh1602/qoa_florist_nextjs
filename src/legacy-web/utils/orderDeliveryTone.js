@@ -35,12 +35,13 @@ export function getOrderDeliveryTone(order, now = new Date()) {
   return 'default'
 }
 
+// Nền nhạt theo token trạng thái; hàng bình thường chỉ đổi nền khi hover.
 export const ORDER_DELIVERY_ROW_CLASS = {
-  default: 'hover:bg-emerald-50/60',
-  delivered: 'bg-emerald-50/80 hover:bg-emerald-100/80',
-  returned: 'bg-slate-100/80 hover:bg-slate-200/80',
-  cancelled: 'bg-zinc-100/80 hover:bg-zinc-200/80',
-  failed: 'bg-rose-50/90 hover:bg-rose-100/90',
-  late: 'bg-rose-50/90 hover:bg-rose-100/90',
-  soon: 'bg-amber-50/90 hover:bg-amber-100/90',
+  default: 'hover:bg-surface-container-low/70',
+  delivered: 'bg-success-soft/50 hover:bg-success-soft',
+  returned: 'bg-surface-container/60 hover:bg-surface-container',
+  cancelled: 'bg-surface-container/60 text-on-surface-variant hover:bg-surface-container',
+  failed: 'bg-danger-soft/60 hover:bg-danger-soft',
+  late: 'bg-danger-soft/60 hover:bg-danger-soft',
+  soon: 'bg-warning-soft/60 hover:bg-warning-soft',
 }

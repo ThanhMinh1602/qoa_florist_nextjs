@@ -1,6 +1,7 @@
 import { ImeInput, ImeTextarea } from '../../../components/common/ImeTextField'
 import { useEffect, useRef, useState } from 'react'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import { MoneyText } from '../../../components/ui'
 import { formatMoney } from '../../../utils/money'
 import { matchesSearch } from '../../../utils/searchText'
 import { resolveOrderItemCatalog } from '../../../../lib/catalog-product-match'
@@ -121,30 +122,31 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
   )
 
   const lineInput =
-    'rounded-md border border-outline-variant/25 bg-surface-container-lowest px-2 py-1.5 text-sm outline-none placeholder:text-outline/55 focus:ring-2 focus:ring-primary/20'
+    'h-10 rounded-xl border border-line-strong bg-surface-container-lowest px-2.5 text-sm outline-none placeholder:text-outline/75 hover:border-primary/30 focus:border-primary focus:ring-[3px] focus:ring-primary/12'
 
   return (
     <div className="min-w-0 space-y-2">
       {items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-outline-variant/40 px-3 py-4 text-center text-xs text-on-surface-variant">
+        <p className="rounded-xl border border-dashed border-line-strong px-3 py-5 text-center text-[13px] text-on-surface-variant">
           Chưa có SP — chọn catalog hoặc tùy chỉnh.
         </p>
       ) : (
-        <div className="min-w-0 space-y-1.5">
+        <div className="min-w-0 space-y-2">
           {items.map((item, index) => {
             const lineTotal = (Number(item.unitPrice) || 0) * (Number(item.quantity) || 1)
             const linked = Boolean(item.productId)
             return (
               <div
                 key={`${item.productId || 'custom'}-${index}`}
-                className="min-w-0 max-w-full rounded-lg border border-outline-variant/25 bg-surface-container-low/15 p-2"
+                className="min-w-0 max-w-full rounded-xl border border-line bg-surface-container-low/40 p-2.5"
               >
-                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.25rem_minmax(0,6.5rem)_auto] items-center gap-1.5 sm:grid-cols-[minmax(0,1.4fr)_3.25rem_minmax(0,6.5rem)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,7rem)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.4fr)_3.5rem_minmax(0,7rem)_minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <ImeInput
                     value={item.productName || ''}
                     onChange={(e) => updateItem(index, { productName: e.target.value, productId: '' })}
                     onBlur={(e) => syncItemWithCatalog(index, { productName: e.target.value })}
                     placeholder="Tên SP"
+                    aria-label="Tên sản phẩm"
                     className={`${lineInput} min-w-0`}
                   />
                   <NumericInput
@@ -159,6 +161,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                     }}
                     className={`${lineInput} min-w-0 w-full text-center tabular-nums`}
                     title="Số lượng"
+                    aria-label="Số lượng"
                     placeholder="SL"
                   />
                   <MoneyInput
@@ -166,6 +169,7 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                     onChange={(next) => updateItem(index, { unitPrice: next === '' ? 0 : next })}
                     className={`${lineInput} min-w-0 w-full text-right`}
                     title="Đơn giá"
+                    aria-label="Đơn giá"
                     placeholder="Giá"
                   />
                   <ImeInput
@@ -173,25 +177,26 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                     onChange={(e) => updateItem(index, { color: e.target.value })}
                     onBlur={(e) => syncItemWithCatalog(index, { color: e.target.value })}
                     placeholder="Màu"
+                    aria-label="Màu"
                     className={`${lineInput} col-span-3 min-w-0 sm:col-span-1`}
                   />
-                  <p className="hidden min-w-0 truncate text-right text-xs font-semibold text-on-surface sm:block" title={formatMoney(lineTotal)}>
-                    {formatMoney(lineTotal)}
+                  <p className="hidden min-w-0 truncate text-right text-sm font-semibold tabular-nums text-on-surface sm:block" title={formatMoney(lineTotal)}>
+                    <MoneyText value={lineTotal} />
                   </p>
                   <button
                     type="button"
                     onClick={() => removeItem(index)}
-                    className="rounded-md px-1.5 py-1 text-xs text-outline hover:bg-surface-container-lowest hover:text-red-500"
+                    className="min-h-10 rounded-lg px-2.5 text-[13px] font-medium text-outline hover:bg-danger-soft hover:text-danger"
                   >
                     Xóa
                   </button>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
                   <span
-                    className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${
                       linked
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-amber-50 text-amber-800'
+                        ? 'bg-success-soft text-success'
+                        : 'bg-warning-soft text-warning'
                     }`}
                   >
                     <MaterialIcon name={linked ? 'link' : 'link_off'} className="text-xs" />
@@ -203,10 +208,10 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
                   value={item.note || ''}
                   onChange={(e) => updateItem(index, { note: e.target.value })}
                   placeholder="Note sản phẩm"
-                  className={`${lineInput} mt-1.5 w-full resize-y leading-snug`}
+                  className={`${lineInput} mt-2 h-auto min-h-16 w-full resize-y py-2 leading-snug`}
                 />
-                <p className="mt-1 break-all text-right text-xs font-medium text-on-surface sm:hidden">
-                  {formatMoney(lineTotal)}
+                <p className="mt-2 text-right text-sm font-semibold tabular-nums text-on-surface sm:hidden">
+                  <MoneyText value={lineTotal} />
                 </p>
               </div>
             )
@@ -269,14 +274,14 @@ function OrderItemsEditor({ products = [], items = [], onChange }) {
         <button
           type="button"
           onClick={addCustom}
-          className="shrink-0 rounded-lg border border-outline-variant/40 px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-surface-container-low"
+          className="h-10 shrink-0 rounded-xl border border-line-strong px-4 text-[13px] font-medium text-primary hover:bg-surface-container-low"
         >
           Tùy chỉnh
         </button>
       </div>
 
-      <p className="break-all text-right text-xs font-semibold text-on-surface">
-        Tổng SP: {formatMoney(subtotal)}
+      <p className="text-right text-sm font-semibold tabular-nums text-on-surface">
+        Tổng SP: <MoneyText value={subtotal} />
       </p>
     </div>
   )

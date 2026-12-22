@@ -1,4 +1,4 @@
-import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Button, Card, CardHeader, IconButton } from '../../../components/ui'
 import {
   OrderCustomerFieldsMobile,
   OrderNoteFieldsMobile,
@@ -11,11 +11,17 @@ import OrderMoneyFields from '../components/OrderMoneyFields'
 import AdminMobileFormActions from '../components/AdminMobileFormActions'
 import QuickFillOrderButton from '../components/QuickFillOrderButton'
 
+function MobileHeader({ title, onBack, children }) {
+  return (
+    <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface-container-lowest px-2 py-2">
+      {onBack ? <IconButton icon="arrow_back" label="Quay lại" onClick={onBack} /> : <span className="w-2" />}
+      <h1 className="min-w-0 flex-1 truncate font-display text-lg text-primary">{title}</h1>
+      {children}
+    </header>
+  )
+}
+
 function CreateOrderMobileView({
-  mode = 'create',
-  title,
-  submitLabel,
-  submittingLabel,
   deliveryData,
   products = [],
   items = [],
@@ -33,38 +39,16 @@ function CreateOrderMobileView({
   onQuickFill,
   onBack,
 }) {
-  const isEdit = mode === 'edit'
-  const pageTitle = title || (isEdit ? 'Sửa đơn' : 'Lên đơn')
-  const primaryLabel = submitLabel || (isEdit ? 'Lưu đơn' : 'Tạo đơn hàng')
-  const primaryBusyLabel = submittingLabel || (isEdit ? 'Đang lưu...' : 'Đang lên đơn...')
-
-  if (savedRequest && !isEdit) {
+  if (savedRequest) {
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-        <header className="flex shrink-0 items-center gap-2 border-b border-outline-variant/25 bg-surface-container-lowest px-3 py-2">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low"
-              aria-label="Quay lại"
-            >
-              <MaterialIcon name="arrow_back" className="text-xl" />
-            </button>
-          ) : null}
-          <h2 className="min-w-0 flex-1 font-display text-base text-primary">Đơn đã tạo</h2>
-        </header>
+        <MobileHeader title="Đơn đã tạo" onBack={onBack} />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-8 [-webkit-overflow-scrolling:touch]">
           <CreateOrderSuccess request={savedRequest} onCreateAnother={onCreateAnother} compact />
           {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-outline-variant/40 px-3 py-2.5 text-sm font-medium text-primary"
-            >
-              <MaterialIcon name="receipt_long" className="text-lg" />
+            <Button variant="secondary" size="lg" block icon="receipt_long" className="mt-4" onClick={onBack}>
               Về danh sách đơn
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -73,79 +57,46 @@ function CreateOrderMobileView({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 items-center gap-2 border-b border-outline-variant/25 bg-surface-container-lowest px-3 py-2">
-        {onBack ? (
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low"
-            aria-label="Quay lại"
-          >
-            <MaterialIcon name="arrow_back" className="text-xl" />
-          </button>
-        ) : null}
-        <h2 className="min-w-0 flex-1 truncate font-display text-base text-primary">{pageTitle}</h2>
-        {onQuickFill && <QuickFillOrderButton products={products} onApply={onQuickFill} className="shrink-0 !px-2.5 !py-1.5" />}
-      </header>
+      <MobileHeader title="Lên đơn" onBack={onBack}>
+        {onQuickFill ? <QuickFillOrderButton products={products} onApply={onQuickFill} className="shrink-0" /> : null}
+      </MobileHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
-        <form id="admin-order-form-mobile" onSubmit={onSubmit} className="space-y-2.5 px-2.5 py-2.5 pb-4">
-          <section className="overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest">
-            <div className="border-b border-outline-variant/20 p-2.5">
-              <h3 className="text-[10px] font-semibold tracking-wide text-on-surface-variant uppercase">
-                Khách hàng
-              </h3>
-              <div className="mt-1.5">
-                <OrderCustomerFieldsMobile values={deliveryData} onChange={onDeliveryChange} />
-              </div>
-            </div>
-            <div className="border-b border-outline-variant/20 p-2.5">
-              <h3 className="text-[10px] font-semibold tracking-wide text-on-surface-variant uppercase">
-                Lịch & vận đơn
-              </h3>
-              <div className="mt-1.5 space-y-2">
-                <OrderScheduleFieldsMobile values={deliveryData} onChange={onDeliveryChange} />
-                <OrderTrackingFieldsMobile
-                  values={deliveryData}
-                  onChange={onDeliveryChange}
-                  onTrackingDuplicateChange={onTrackingDuplicateChange}
-                />
-              </div>
-            </div>
-            <div className="p-2.5">
-              <h3 className="text-[10px] font-semibold tracking-wide text-on-surface-variant uppercase">
-                Sản phẩm
-              </h3>
-              <div className="mt-1.5">
-                <OrderItemsEditor products={products} items={items} onChange={onItemsChange} />
-              </div>
-            </div>
-          </section>
+        <form id="admin-order-form-mobile" onSubmit={onSubmit} className="space-y-3 px-3 py-3 pb-4">
+          <Card padding="sm">
+            <CardHeader title="Khách hàng" />
+            <OrderCustomerFieldsMobile values={deliveryData} onChange={onDeliveryChange} />
+          </Card>
 
-          <section className="rounded-xl border border-outline-variant/25 bg-surface-container-lowest p-2.5">
-            <h3 className="text-[10px] font-semibold tracking-wide text-on-surface-variant uppercase">
-              Note đơn
-            </h3>
-            <div className="mt-1.5">
-              <OrderNoteFieldsMobile values={deliveryData} onChange={onDeliveryChange} />
-            </div>
-          </section>
-
-          <section className="rounded-xl border border-outline-variant/25 bg-surface-container-lowest p-2.5">
-            <h3 className="text-[10px] font-semibold tracking-wide text-on-surface-variant uppercase">
-              Tiền đơn
-            </h3>
-            <div className="mt-1.5">
-              <OrderMoneyFields
-                values={money}
-                onChange={onMoneyChange}
-                productsTotal={productsTotal}
+          <Card padding="sm">
+            <CardHeader title="Lịch & vận đơn" />
+            <div className="space-y-3">
+              <OrderScheduleFieldsMobile values={deliveryData} onChange={onDeliveryChange} />
+              <OrderTrackingFieldsMobile
+                values={deliveryData}
+                onChange={onDeliveryChange}
+                onTrackingDuplicateChange={onTrackingDuplicateChange}
               />
             </div>
-          </section>
+          </Card>
+
+          <Card padding="sm">
+            <CardHeader title="Sản phẩm" />
+            <OrderItemsEditor products={products} items={items} onChange={onItemsChange} />
+          </Card>
+
+          <Card padding="sm">
+            <CardHeader title="Note đơn" />
+            <OrderNoteFieldsMobile values={deliveryData} onChange={onDeliveryChange} />
+          </Card>
+
+          <Card padding="sm">
+            <CardHeader title="Tiền đơn" />
+            <OrderMoneyFields values={money} onChange={onMoneyChange} productsTotal={productsTotal} />
+          </Card>
 
           {error ? (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
+            <p className="rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger" role="alert">
               {error}
             </p>
           ) : null}
@@ -153,14 +104,9 @@ function CreateOrderMobileView({
       </div>
 
       <AdminMobileFormActions className="px-3 pt-2">
-        <button
-          type="submit"
-          form="admin-order-form-mobile"
-          disabled={isSubmitting}
-          className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(74,48,32,0.22)] transition active:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isSubmitting ? primaryBusyLabel : primaryLabel}
-        </button>
+        <Button type="submit" form="admin-order-form-mobile" size="lg" block loading={isSubmitting}>
+          {isSubmitting ? 'Đang lên đơn...' : 'Tạo đơn hàng'}
+        </Button>
       </AdminMobileFormActions>
     </div>
   )

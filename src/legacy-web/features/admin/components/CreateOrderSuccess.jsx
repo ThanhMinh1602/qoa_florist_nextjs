@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Button } from '../../../components/ui'
 import { buildCustomerOrderSummary } from '../../../utils/customerOrderSummary'
 import { buildUnifiedManageItems } from '../../../utils/buildUnifiedManageItems'
 import { getInvoiceCode } from '../../../utils/invoiceCode'
@@ -43,19 +44,14 @@ function CreateOrderSuccess({ request, onCreateAnother, compact = false }) {
   }
 
   return (
-    <div
-      className={[
-        'rounded-2xl border border-emerald-100 bg-surface-container-lowest shadow-sm shadow-emerald-50',
-        compact ? 'p-4' : 'p-6',
-      ].join(' ')}
-    >
+    <div className={compact ? 'p-1' : 'p-2'}>
       <div className="text-center">
-        <MaterialIcon name="check_circle" className="text-4xl text-emerald-500" filled />
-        <h3 className="mt-3 text-xl font-semibold text-on-surface">Đã lên đơn thành công</h3>
+        <MaterialIcon name="check_circle" className="text-5xl text-success" filled />
+        <h2 className="mt-3 font-display text-xl text-on-surface">Đã lên đơn thành công</h2>
 
         <p className="mt-2 text-sm text-on-surface-variant">
           Mã hóa đơn{' '}
-          <span className="rounded-md bg-surface-container px-2 py-0.5 font-mono text-sm font-bold tracking-wide text-on-surface">
+          <span className="rounded-md bg-surface-container px-2 py-0.5 font-mono text-sm font-semibold tracking-wide text-on-surface">
             {getInvoiceCode(request)}
           </span>
         </p>
@@ -65,28 +61,16 @@ function CreateOrderSuccess({ request, onCreateAnother, compact = false }) {
         </p>
       </div>
 
-      <div className={['mt-5 grid gap-2', compact ? 'grid-cols-1' : 'md:grid-cols-2'].join(' ')}>
-        <button
-          type="button"
-          onClick={() => void handleCopyConfirmation()}
-          className={['inline-flex items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary transition hover:bg-primary/15', compact ? '' : 'md:col-span-2'].join(' ')}
-        >
-          <MaterialIcon name="content_copy" className="text-lg" />
+      <div className={['mt-6 grid gap-2', compact ? 'grid-cols-1' : 'md:grid-cols-2'].join(' ')}>
+        <Button variant="secondary" size="lg" icon="content_copy" onClick={() => void handleCopyConfirmation()} className={compact ? '' : 'md:col-span-2'}>
           Sao chép thông tin xác nhận đơn
-        </button>
-        <Link
-          to={`/admin/manage?highlight=${request.id}`}
-          className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-3 text-center text-sm font-medium text-primary transition hover:bg-surface-container-low"
-        >
+        </Button>
+        <Button as={Link} to={`/admin/manage?highlight=${request.id}`} variant="secondary" size="lg">
           Xem trong Đơn hàng
-        </Link>
-        <button
-          type="button"
-          onClick={onCreateAnother}
-          className="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary-container"
-        >
+        </Button>
+        <Button size="lg" onClick={onCreateAnother}>
           Lên đơn khác
-        </button>
+        </Button>
       </div>
       {copyFeedback ? <p role="status" className="mt-3 text-center text-sm text-primary">{copyFeedback}</p> : null}
     </div>

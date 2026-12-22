@@ -15,8 +15,11 @@ import AdminDropdownSearch, { pickerActiveOptionClass, pickerEmptyClass, pickerO
 import AdminFloatingMenu from './AdminFloatingMenu'
 import MoneyInput from './MoneyInput'
 
+import { MoneyText } from '../../../components/ui'
+
 const inputClass =
-  'w-full rounded-md border border-outline-variant/25 px-2 py-1.5 text-sm outline-none placeholder:text-outline/55 focus:ring-2 focus:ring-primary/20'
+  'h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none transition-[border-color,box-shadow] placeholder:text-outline/75 hover:border-primary/30 focus:border-primary focus:ring-[3px] focus:ring-primary/12 disabled:bg-surface-container-low disabled:text-on-surface-variant'
+const labelClass = 'mb-1 block text-[13px] font-medium text-on-surface-variant'
 
 function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment = false }) {
   const [accessoryMenuOpen, setAccessoryMenuOpen] = useState(false)
@@ -131,23 +134,24 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
 
   return (
     <div className="grid gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-surface-container-low/70 px-2.5 py-1.5 text-xs">
-        <span className="text-on-surface-variant">
-          SP <strong className="text-on-surface">{formatMoney(money.productsTotal)}</strong>
-        </span>
-        <span className="text-on-surface-variant">
-          Tổng{' '}
-          <strong className="text-primary">{formatMoney(money.orderTotal)}</strong>
-        </span>
-        <span className="text-on-surface-variant">
-          Thu app{' '}
-          <strong className="text-emerald-800">{formatMoney(money.appReceive)}</strong>
-        </span>
-      </div>
+      <dl className="grid grid-cols-3 gap-2 rounded-xl bg-surface-container-low px-3 py-2.5 text-[13px]">
+        <div>
+          <dt className="text-on-surface-variant">Sản phẩm</dt>
+          <dd className="mt-0.5 font-semibold text-on-surface"><MoneyText value={money.productsTotal} /></dd>
+        </div>
+        <div>
+          <dt className="text-on-surface-variant">Tổng đơn</dt>
+          <dd className="mt-0.5 font-semibold text-primary"><MoneyText value={money.orderTotal} /></dd>
+        </div>
+        <div>
+          <dt className="text-on-surface-variant">{money.appReceive < 0 ? 'Hoàn khách' : 'Thu về app'}</dt>
+          <dd className={`mt-0.5 font-semibold ${money.appReceive < 0 ? '' : 'text-success'}`}><MoneyText value={money.appReceive} /></dd>
+        </div>
+      </dl>
 
-      <section className="min-w-0 rounded-lg border border-outline-variant/25 bg-surface-container-lowest p-2.5">
+      <section className="min-w-0 rounded-xl border border-line bg-surface-container-lowest p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold text-on-surface">Yêu cầu thêm</h3>
+          <h3 className="text-sm font-semibold text-on-surface">Yêu cầu thêm</h3>
           <button
             type="button"
             disabled={hasIncompletePrivateAccessory}
@@ -155,15 +159,15 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
               if (hasIncompletePrivateAccessory) return
               onChange('addOnItems', [...addOnItemsRef.current, { name: '', amount: '', quantity: 1 }])
             }}
-            className="inline-flex items-center gap-1 rounded-md border border-outline-variant/40 px-2 py-1 text-xs font-medium text-primary hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line-strong px-3 text-[13px] font-medium text-primary hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
             <MaterialIcon name="add" className="text-sm" /> Thêm phụ kiện riêng
           </button>
         </div>
-        {hasIncompletePrivateAccessory && <p role="status" aria-live="polite" className="mt-1.5 text-xs text-amber-700">Hoàn tất phụ kiện riêng và xử lý tên trùng trước khi thêm mục mới.</p>}
+        {hasIncompletePrivateAccessory && <p role="status" aria-live="polite" className="mt-1.5 text-xs text-warning">Hoàn tất phụ kiện riêng và xử lý tên trùng trước khi thêm mục mới.</p>}
 
-        <div className="mt-2 rounded-lg bg-surface-container-low/70 p-2.5">
-          <span className="mb-1 block text-[11px] font-semibold text-on-surface-variant">Phụ kiện có sẵn</span>
+        <div className="mt-2 rounded-xl bg-surface-container-low p-3">
+          <span className="mb-1 block text-[13px] font-medium text-on-surface-variant">Phụ kiện có sẵn</span>
           <div ref={accessorySelectRef}>
             <button
               type="button"
@@ -213,25 +217,25 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
             </div>
           </AdminFloatingMenu>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <button type="button" onClick={() => { setQuickCreateOpen((open) => !open); setQuickError('') }} aria-expanded={quickCreateOpen} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
+            <button type="button" onClick={() => { setQuickCreateOpen((open) => !open); setQuickError('') }} aria-expanded={quickCreateOpen} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
               <MaterialIcon name={quickCreateOpen ? 'close' : 'add_circle'} className="text-base" />
               {quickCreateOpen ? 'Đóng tạo nhanh' : 'Tạo phụ kiện nhanh'}
             </button>
-            <Link to="/admin/accessories" className="inline-flex min-h-8 items-center rounded-lg px-2 text-xs text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-high hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">Quản lý phụ kiện</Link>
+            <Link to="/admin/accessories" className="inline-flex min-h-10 items-center rounded-lg px-2 text-[13px] text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-high hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">Quản lý phụ kiện</Link>
           </div>
-          {quickCreateOpen && <div className="mt-2 rounded-lg border border-primary/20 bg-surface-container-lowest p-2.5">
+          {quickCreateOpen && <div className="mt-2 rounded-xl border border-primary/20 bg-surface-container-lowest p-3">
             <p className="mb-2 text-xs text-on-surface-variant">Lưu vào danh mục và thêm ngay vào đơn.</p>
             <div className="grid min-w-0 gap-2">
               <ImeInput value={quickName} onDraftChange={(event) => { setQuickName(event.target.value); setQuickError('') }} placeholder="Tên phụ kiện" aria-label="Tên phụ kiện mới" maxLength={120} aria-invalid={Boolean(duplicateQuickAccessory)} className={`${inputClass} min-w-0`} />
-              {duplicateQuickAccessory && <p role="alert" className="text-xs text-red-600">Phụ kiện “{duplicateQuickAccessory.name}” đã tồn tại. Hãy chọn trong danh sách có sẵn.</p>}
+              {duplicateQuickAccessory && <p role="alert" className="text-xs text-danger">Phụ kiện “{duplicateQuickAccessory.name}” đã tồn tại. Hãy chọn trong danh sách có sẵn.</p>}
               <div className="flex min-w-0 gap-2">
                 <MoneyInput value={quickPrice} onChange={setQuickPrice} placeholder="Giá bán" aria-label="Giá phụ kiện mới" className={`${inputClass} min-w-0 flex-1`} />
-                <button type="button" disabled={quickBusy || Boolean(duplicateQuickAccessory)} onClick={createQuickAccessory} className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-container disabled:opacity-50">{quickBusy ? 'Đang lưu...' : 'Lưu & thêm'}</button>
+                <button type="button" disabled={quickBusy || Boolean(duplicateQuickAccessory)} onClick={createQuickAccessory} className="h-10 shrink-0 rounded-xl bg-primary px-4 text-[13px] font-semibold text-on-primary hover:bg-primary-container disabled:opacity-50">{quickBusy ? 'Đang lưu...' : 'Lưu & thêm'}</button>
               </div>
             </div>
-            {quickError && <p role="alert" className="mt-1.5 text-xs text-red-600">{quickError}</p>}
+            {quickError && <p role="alert" className="mt-1.5 text-xs text-danger">{quickError}</p>}
           </div>}
-          {accessoriesError && <p role="alert" className="mt-1.5 text-xs text-red-600">Không tải được phụ kiện có sẵn.</p>}
+          {accessoriesError && <p role="alert" className="mt-1.5 text-xs text-danger">Không tải được phụ kiện có sẵn.</p>}
         </div>
 
         {(values.addOnItems || []).length === 0 ? (
@@ -264,24 +268,24 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
                 <span className="min-w-0 break-words text-xs font-medium text-on-surface">{item.name}</span>
                 {quantityInput}
                 <strong className="shrink-0 whitespace-nowrap text-xs text-primary" title={addOnQuantity(item) > 1 ? `${formatMoney(item.amount)} × ${addOnQuantity(item)}` : undefined}>{formatMoney(lineTotal)}</strong>
-                <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Bỏ ${item.name} khỏi đơn`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-red-600 hover:bg-red-50"><MaterialIcon name="close" className="text-base" /></button>
+                <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Bỏ ${item.name} khỏi đơn`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-danger hover:bg-danger-soft"><MaterialIcon name="close" className="text-base" /></button>
               </div>
             ) : (
               <div key={index} className="min-w-0 rounded-lg border border-outline-variant/25 p-2">
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-on-surface-variant">Phụ kiện riêng</span>
-                  <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Xóa phụ kiện riêng ${index + 1}`} className="flex h-6 w-6 items-center justify-center rounded-md text-red-600 hover:bg-red-50"><MaterialIcon name="close" className="text-base" /></button>
+                  <button type="button" onClick={() => onChange('addOnItems', values.addOnItems.filter((_, i) => i !== index))} aria-label={`Xóa phụ kiện riêng ${index + 1}`} className="flex h-9 w-9 items-center justify-center rounded-md text-danger hover:bg-danger-soft"><MaterialIcon name="close" className="text-base" /></button>
                 </div>
                 <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_3.25rem_6.5rem] gap-2">
-                  <ImeInput value={item.name} onDraftChange={(event) => updateAddOn(index, { name: event.target.value })} placeholder="Tên phụ kiện" aria-label={`Tên phụ kiện riêng ${index + 1}`} aria-invalid={Boolean(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate)} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate ? 'border-red-300' : ''}`} />
+                  <ImeInput value={item.name} onDraftChange={(event) => updateAddOn(index, { name: event.target.value })} placeholder="Tên phụ kiện" aria-label={`Tên phụ kiện riêng ${index + 1}`} aria-invalid={Boolean(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate)} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.duplicate ? 'border-danger' : ''}`} />
                   {quantityInput}
-                  <MoneyInput value={item.amount} onChange={(amount) => updateAddOn(index, { amount })} placeholder="Giá" aria-label={`Giá phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.amount || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.amount ? 'border-red-300' : ''}`} />
+                  <MoneyInput value={item.amount} onChange={(amount) => updateAddOn(index, { amount })} placeholder="Giá" aria-label={`Giá phụ kiện riêng ${index + 1}`} aria-invalid={privateAccessoryErrors[index]?.amount || undefined} className={`${inputClass} min-w-0 ${privateAccessoryErrors[index]?.amount ? 'border-danger' : ''}`} />
                 </div>
                 {addOnQuantity(item) > 1 && Number.isFinite(Number(item.amount)) && (
                   <p className="mt-1 text-right text-[11px] tabular-nums text-on-surface-variant">Thành tiền: <strong className="text-primary">{formatMoney(lineTotal)}</strong></p>
                 )}
                 {(privateAccessoryErrors[index]?.name || privateAccessoryErrors[index]?.amount || privateAccessoryErrors[index]?.duplicate) && (
-                  <p role="status" aria-live="polite" className="mt-1 text-[11px] text-red-600">
+                  <p role="status" aria-live="polite" className="mt-1 text-xs text-danger">
                     {privateAccessoryErrors[index]?.duplicate ? `Phụ kiện “${privateAccessoryErrors[index].duplicate}” đã tồn tại.` : privateAccessoryErrors[index]?.name && privateAccessoryErrors[index]?.amount
                       ? 'Nhập tên và giá phụ kiện.'
                       : privateAccessoryErrors[index]?.name ? 'Nhập tên phụ kiện.' : 'Nhập giá hợp lệ.'}
@@ -300,60 +304,63 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         <label className="block">
-          <span className="mb-0.5 block text-[11px] text-on-surface-variant">{readOnlyPayment ? 'Đã thu (sổ quỹ)' : 'Cọc / CK'}</span>
+          <span className={labelClass}>{readOnlyPayment ? 'Đã thu (sổ quỹ)' : 'Cọc / CK'}</span>
           <MoneyInput
             value={values.deposit}
             onChange={(next) => onChange('deposit', next)}
             disabled={readOnlyPayment}
             placeholder="0"
-            className={inputClass}
+            className={`${inputClass} text-right`}
           />
         </label>
         <label className="block">
-          <span className="mb-0.5 block text-[11px] text-on-surface-variant">Ship báo KH</span>
+          <span className={labelClass}>Ship báo KH</span>
           <MoneyInput
             value={values.shippingFee}
             onChange={(next) => onChange('shippingFee', next)}
             placeholder="0"
-            className={inputClass}
+            className={`${inputClass} text-right`}
           />
         </label>
         <label className="block">
-          <span className="mb-0.5 block text-[11px] text-on-surface-variant">Ship thực</span>
+          <span className={labelClass}>Ship thực</span>
           <MoneyInput
             value={values.actualShippingFee}
             onChange={(next) => onChange('actualShippingFee', next)}
             placeholder="0"
-            className={inputClass}
+            className={`${inputClass} text-right`}
           />
         </label>
         <label className="block">
-          <span className="mb-0.5 block text-[11px] text-on-surface-variant">Phát sinh</span>
+          <span className={labelClass}>Phát sinh</span>
           <MoneyInput
             value={values.incidentalAmount}
             onChange={(next) => onChange('incidentalAmount', next)}
             placeholder="0"
-            className={inputClass}
+            className={`${inputClass} text-right`}
           />
         </label>
-        <div className="grid grid-cols-2 gap-1 rounded-md bg-surface-container-low/50 px-2 py-1.5 text-[11px]">
+        <dl className="grid grid-cols-2 gap-2 rounded-xl bg-surface-container-low px-3 py-2 text-[13px]">
           <div>
-            <p className="text-on-surface-variant">Chênh ship</p>
-            <p className="font-semibold text-on-surface">{formatMoney(money.shipDiff)}</p>
+            <dt className="text-on-surface-variant">Chênh ship</dt>
+            <dd className="font-semibold text-on-surface"><MoneyText value={money.shipDiff} /></dd>
           </div>
           <div>
-            <p className="text-on-surface-variant">Cọc net</p>
-            <p className="font-semibold text-on-surface">{formatMoney(money.netDeposit)}</p>
+            <dt className="text-on-surface-variant">Cọc net</dt>
+            <dd className="font-semibold text-on-surface"><MoneyText value={money.netDeposit} /></dd>
           </div>
-        </div>
+        </dl>
       </div>
 
-      <label className="block">
-        <span className="mb-0.5 flex items-center justify-between text-[11px] text-on-surface-variant">
-          <span>COD</span>
-          <label className="inline-flex items-center gap-1 font-normal">
+      <div>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <label htmlFor="order-cod-amount" className="text-[13px] font-medium text-on-surface-variant">
+            COD
+          </label>
+          <label className="inline-flex min-h-9 items-center gap-2 text-[13px] text-on-surface-variant">
             <input
               type="checkbox"
+              className="h-4 w-4 accent-primary"
               disabled={readOnlyPayment}
               checked={Boolean(values.codManual)}
               onChange={(e) => {
@@ -363,8 +370,10 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
             />
             Sửa tay
           </label>
-        </span>
+        </div>
         <MoneyInput
+          id="order-cod-amount"
+          allowNegative
           value={values.codManual ? values.codAmount : money.autoCod}
           disabled={readOnlyPayment}
           onChange={(next) => {
@@ -372,12 +381,17 @@ function OrderMoneyFields({ values, onChange, productsTotal = 0, readOnlyPayment
             onChange('codAmount', next)
           }}
           placeholder="Tổng + ship − cọc"
-          className={inputClass}
+          className={`${inputClass} text-right`}
         />
-      </label>
+        {money.codAmount < 0 ? (
+          <p className="mt-1 text-[13px] text-danger">
+            Hoàn khách <MoneyText value={Math.abs(money.codAmount)} className="font-semibold" />
+          </p>
+        ) : null}
+      </div>
 
       <label className="block">
-        <span className="mb-0.5 block text-[11px] text-on-surface-variant">Ghi chú TT</span>
+        <span className={labelClass}>Ghi chú TT</span>
         <ImeInput
           value={values.paymentNote}
           onChange={(e) => onChange('paymentNote', e.target.value)}

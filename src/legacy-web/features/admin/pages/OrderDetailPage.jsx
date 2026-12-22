@@ -4,10 +4,9 @@ import {
   fetchCustomRequestByIdApi,
   updateCustomRequestApi,
 } from '../../../api/notificationsApi'
-import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Button } from '../../../components/ui'
 import OrderStatusOptions from '../components/OrderStatusOptions'
 import ShippingStatusOptions from '../components/ShippingStatusOptions'
-import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
 import { useDialog } from '../../../context/DialogContext'
 import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
 import { buildZaloChatUrlToCustomer, openZaloChatWithCustomer } from '../../../utils/zalo'
@@ -139,64 +138,49 @@ function OrderDetailPage() {
 
   const shippingKey = request?.shippingStatus || 'pending'
   const orderKey = request?.status || 'pending'
-  const orderMeta = ORDER_STATUS_LABELS[orderKey] ?? ORDER_STATUS_LABELS.pending
+  const selectClass =
+    'h-10 rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm font-medium text-on-surface outline-none transition focus:border-primary focus:ring-[3px] focus:ring-primary/12 disabled:opacity-60'
 
-  const headerActions = isEditing ? (
+  const editActions = isEditing ? (
     <>
-      <button
-        type="button"
-        onClick={handleCancel}
-        disabled={isSaving}
-        className="rounded-xl border border-outline-variant/35 bg-white px-3 py-2 text-xs font-semibold text-primary transition hover:bg-surface-container-low disabled:opacity-60"
-      >
+      <Button variant="secondary" onClick={handleCancel} disabled={isSaving}>
         Hủy
-      </button>
-      <button
-        type="button"
-        onClick={() => void handleSave()}
-        disabled={isSaving}
-        className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary transition hover:bg-primary-container disabled:opacity-60"
-      >
+      </Button>
+      <Button onClick={() => void handleSave()} loading={isSaving}>
         {isSaving ? 'Đang lưu...' : 'Lưu'}
-      </button>
+      </Button>
     </>
   ) : (
-    <button type="button" onClick={enterEdit} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-on-primary transition hover:bg-primary-container">
-      <MaterialIcon name="edit" className="text-sm" />
+    <Button icon="edit" onClick={enterEdit}>
       Sửa đơn
-    </button>
+    </Button>
   )
 
   return (
-    <div className="min-h-full w-full bg-background pb-[calc(var(--admin-bottom-nav-offset)+1rem)] lg:pb-6">
-      <header className="border-b border-outline-variant/25 bg-surface-container-lowest px-4 py-3 sm:px-6 lg:px-8">
+    <div className="min-h-full w-full bg-background pb-[calc(var(--admin-bottom-nav-offset)+5rem)] lg:pb-6">
+      <header className="border-b border-line bg-surface-container-lowest px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <Link to="/admin/manage" className="inline-flex items-center gap-1 rounded-xl border border-outline-variant/35 px-3 py-1.5 text-xs font-semibold text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary">
-              <MaterialIcon name="arrow_back" className="text-sm" />
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <Button as={Link} to="/admin/manage" variant="secondary" size="sm" icon="arrow_back">
               Đơn hàng
-            </Link>
+            </Button>
             {isLoading ? (
               <p className="text-sm text-on-surface-variant">Đang tải đơn…</p>
             ) : loadError || !request ? (
-              <div className="flex items-center gap-3 text-sm text-red-600">
+              <div className="flex items-center gap-3 text-sm text-danger" role="alert">
                 {loadError || 'Không tìm thấy đơn.'}
-                <button type="button" onClick={() => navigate('/admin/manage')} className="font-semibold underline">Về danh sách</button>
+                <button type="button" onClick={() => navigate('/admin/manage')} className="min-h-9 font-semibold underline">Về danh sách</button>
               </div>
             ) : (
-              <>
-                <span className="hidden h-5 w-px bg-outline-variant/60 sm:block" />
-                <h2 className="font-display min-w-0 truncate text-xl font-semibold tracking-tight text-primary">{request.customerName || '—'}</h2>
-              </>
+              <h1 className="min-w-0 truncate font-display text-xl text-primary">{request.customerName || '—'}</h1>
             )}
           </div>
           {request && !loadError ? (
             <div className="flex flex-wrap items-center gap-2">
               {request.customerPhone ? (
-                <button type="button" onClick={() => openZaloChatWithCustomer(request)} title={buildZaloChatUrlToCustomer(request)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0068ff] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0053cc]">
-                  <MaterialIcon name="chat" className="text-base" />
+                <Button variant="secondary" icon="chat" onClick={() => openZaloChatWithCustomer(request)} title={buildZaloChatUrlToCustomer(request)}>
                   Chat Zalo khách
-                </button>
+                </Button>
               ) : null}
               <RequestExportButton request={request} />
               <select
@@ -204,26 +188,31 @@ function OrderDetailPage() {
                 disabled={updatingId === request.id}
                 onChange={(event) => void handleOrderStatusChange(request.id, event.target.value)}
                 aria-label="Trạng thái làm hàng"
-                className={`rounded-xl border-0 px-2.5 py-2 text-xs font-semibold outline-none ring-1 focus:ring-2 focus:ring-primary/20 ${orderMeta.className}`}
+                className={selectClass}
               >
                 <OrderStatusOptions />
               </select>
-              <select value={shippingKey} disabled={updatingId === request.id} onChange={(event) => void handleShippingStatusChange(request.id, event.target.value)} aria-label="Trạng thái giao hàng" className="rounded-xl border border-outline-variant/35 bg-white px-2.5 py-2 text-xs font-semibold text-primary outline-none focus:ring-2 focus:ring-primary/20">
+              <select value={shippingKey} disabled={updatingId === request.id} onChange={(event) => void handleShippingStatusChange(request.id, event.target.value)} aria-label="Trạng thái giao hàng" className={selectClass}>
                 <ShippingStatusOptions />
               </select>
-              {headerActions}
+              <div className="hidden items-center gap-2 lg:flex">{editActions}</div>
             </div>
           ) : null}
         </div>
       </header>
       {!isLoading && request ? (
-        <div className="w-full px-4 py-5 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
           <OrderDetailContent
             ref={contentRef}
             request={request}
             isEditing={isEditing}
             onUpdated={setRequest}
           />
+        </div>
+      ) : null}
+      {request && !loadError ? (
+        <div className="glass-chrome fixed inset-x-0 bottom-[var(--admin-bottom-nav-offset)] z-30 flex items-center justify-end gap-2 border-t border-line px-4 py-2.5 lg:hidden">
+          {editActions}
         </div>
       ) : null}
     </div>

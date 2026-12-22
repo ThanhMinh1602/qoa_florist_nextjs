@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useScrollLock } from '../../../hooks/useScrollLock'
-import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Button, Modal, Tabs } from '../../../components/ui'
 import {
   downloadAllOrdersExcel,
   downloadOrdersExcel,
@@ -9,7 +8,6 @@ import {
 } from '../../../utils/exportOrdersExcel'
 
 function ExportOrdersExcelModal({ open, orders = [], onClose }) {
-  useScrollLock(open)
 
   const months = useMemo(() => listOrderMonths(orders), [orders])
   const now = useMemo(() => new Date(), [])
@@ -64,75 +62,39 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
     }
   }
 
-  return (
-    <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] md:items-center md:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="export-orders-title"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-t-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-xl md:rounded-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 id="export-orders-title" className="text-base font-semibold text-on-surface">
-              Xuất Excel đơn hàng
-            </h3>
-            <p className="mt-0.5 text-sm text-on-surface-variant">
-              Xuất theo tháng hoặc toàn bộ dữ liệu.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-on-surface-variant hover:bg-surface-container-low"
-            aria-label="Đóng"
-          >
-            <MaterialIcon name="close" />
-          </button>
-        </div>
+  const footer = (
+    <>
+      <Button variant="secondary" onClick={onClose}>
+        Hủy
+      </Button>
+      <Button icon="download" disabled={exportCount === 0} loading={isExporting} onClick={() => void handleExport()}>
+        {isExporting ? 'Đang xuất…' : mode === 'all' ? `Tải toàn bộ (${allCount})` : 'Tải Excel'}
+      </Button>
+    </>
+  )
 
-        <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl bg-surface-container-low p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('month')
-              setError('')
-            }}
-            className={[
-              'rounded-lg px-3 py-2 text-xs font-semibold transition',
-              mode === 'month'
-                ? 'bg-surface-container-lowest text-primary shadow-sm'
-                : 'text-on-surface-variant hover:text-on-surface',
-            ].join(' ')}
-          >
-            Theo tháng
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('all')
-              setError('')
-            }}
-            className={[
-              'rounded-lg px-3 py-2 text-xs font-semibold transition',
-              mode === 'all'
-                ? 'bg-surface-container-lowest text-primary shadow-sm'
-                : 'text-on-surface-variant hover:text-on-surface',
-            ].join(' ')}
-          >
-            Toàn bộ
-          </button>
-        </div>
+  return (
+    <Modal open={open} onClose={onClose} title="Xuất Excel đơn hàng" description="Xuất theo tháng hoặc toàn bộ dữ liệu." footer={footer}>
+      <div>
+        <Tabs
+          variant="segmented"
+          label="Phạm vi xuất"
+          value={mode}
+          onChange={(next) => {
+            setMode(next)
+            setError('')
+          }}
+          items={[
+            { value: 'month', label: 'Theo tháng' },
+            { value: 'all', label: 'Toàn bộ' },
+          ]}
+        />
 
         {mode === 'month' ? (
           <>
             {months.length > 0 ? (
               <div className="mt-4">
-                <p className="mb-2 text-xs font-medium text-on-surface-variant">Tháng có đơn</p>
+                <p className="mb-2 text-[13px] font-medium text-on-surface-variant">Tháng có đơn</p>
                 <div className="flex flex-wrap gap-1.5">
                   {months.map((item) => {
                     const active = item.year === year && item.month === month
@@ -146,10 +108,10 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
                           setError('')
                         }}
                         className={[
-                          'rounded-lg px-2.5 py-1.5 text-xs font-medium transition',
+                          'min-h-9 rounded-full px-3 text-[13px] font-medium transition',
                           active
-                            ? 'bg-primary text-white'
-                            : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high',
+                            ? 'bg-primary text-on-primary'
+                            : 'border border-line bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low',
                         ].join(' ')}
                       >
                         {item.label}
@@ -161,8 +123,8 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
               </div>
             ) : null}
 
-            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-              <label className="block text-xs font-medium text-on-surface-variant">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-[13px] font-medium text-on-surface-variant">
                 Tháng
                 <select
                   value={month}
@@ -170,7 +132,7 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
                     setMonth(Number(event.target.value))
                     setError('')
                   }}
-                  className="mt-1 w-full rounded-xl border border-outline-variant/30 bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none ring-primary/20 focus:ring-2"
+                  className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12"
                 >
                   {Array.from({ length: 12 }, (_, index) => index + 1).map((value) => (
                     <option key={value} value={value}>
@@ -179,7 +141,7 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
                   ))}
                 </select>
               </label>
-              <label className="block text-xs font-medium text-on-surface-variant">
+              <label className="block text-[13px] font-medium text-on-surface-variant">
                 Năm
                 <select
                   value={year}
@@ -187,7 +149,7 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
                     setYear(Number(event.target.value))
                     setError('')
                   }}
-                  className="mt-1 w-full rounded-xl border border-outline-variant/30 bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none ring-primary/20 focus:ring-2"
+                  className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12"
                 >
                   {yearOptions.map((value) => (
                     <option key={value} value={value}>
@@ -205,7 +167,7 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
             </p>
           </>
         ) : (
-          <div className="mt-4 rounded-xl border border-outline-variant/25 bg-surface-container-low/60 px-3 py-3">
+          <div className="mt-4 rounded-xl bg-surface-container-low px-3 py-3">
             <p className="text-sm text-on-surface">
               Xuất{' '}
               <span className="font-semibold">{allCount}</span> đơn toàn hệ thống
@@ -221,35 +183,12 @@ function ExportOrdersExcelModal({ open, orders = [], onClose }) {
         )}
 
         {error ? (
-          <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
+          <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
             {error}
           </p>
         ) : null}
-
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-outline-variant/40 px-4 py-2.5 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low"
-          >
-            Hủy
-          </button>
-          <button
-            type="button"
-            disabled={isExporting || exportCount === 0}
-            onClick={() => void handleExport()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-container disabled:opacity-50"
-          >
-            <MaterialIcon name="download" className="text-lg" />
-            {isExporting
-              ? 'Đang xuất…'
-              : mode === 'all'
-                ? `Tải toàn bộ (${allCount})`
-                : 'Tải Excel'}
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 

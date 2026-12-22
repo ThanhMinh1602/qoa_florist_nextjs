@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { SHIPPING_STATUS_META } from '../../../constants/customRequestDefaults'
-import { ORDER_STATUS_LABELS } from '../../../constants/orderStatus'
+import { EmptyState, MoneyText, StatusBadge } from '../../../components/ui'
 import OrderStatusOptions from './OrderStatusOptions'
 import ShippingStatusOptions from './ShippingStatusOptions'
 import { formatViDate } from '../../../utils/dateFormat'
-import { formatMoney, toDateInputValue } from '../../../utils/money'
+import { toDateInputValue } from '../../../utils/money'
 import { buildCustomerOrderSummary } from '../../../utils/customerOrderSummary'
 import { getOrderDeliveryTone, ORDER_DELIVERY_ROW_CLASS } from '../../../utils/orderDeliveryTone'
 
@@ -26,9 +25,9 @@ const columns = [
   ['Cọc / CK', '7%'],
   ['Thao tác', '5%'],
 ]
-const th = 'min-w-0 border-b border-emerald-800/20 bg-[#b7dfca] px-1.5 py-2.5 text-[11px] font-semibold leading-tight text-emerald-950'
-const td = 'min-w-0 px-1.5 py-2.5 align-top text-xs leading-snug text-on-surface'
-const moneyCell = `${td} break-all text-right text-[11px] font-medium tabular-nums`
+const th = 'min-w-0 border-b border-line bg-surface-container-low px-2 py-2.5 text-xs font-semibold leading-tight text-on-surface-variant'
+const td = 'min-w-0 px-2 py-3 align-top text-[13px] leading-snug text-on-surface'
+const moneyCell = `${td} text-right font-medium tabular-nums`
 const moneyColumnIndexes = new Set([5, 6, 7, 8])
 
 function TableColumns() {
@@ -40,7 +39,7 @@ function TableHead({ allSelected = false, onToggleSelectAll, selectable = false 
     <thead>
       <tr>
         {columns.map(([label], index) => (
-          <th key={label} scope="col" className={`${th} ${index === 0 || index === 9 ? 'text-center' : moneyColumnIndexes.has(index) ? 'text-right text-[10px]' : 'text-left'}`}>
+          <th key={label} scope="col" className={`${th} ${index === 0 || index === 9 ? 'text-center' : moneyColumnIndexes.has(index) ? 'text-right' : 'text-left'}`}>
             {index === 9 && selectable ? (
               <div className="flex flex-col items-center gap-1">
                 <span>{label}</span>
@@ -48,7 +47,7 @@ function TableHead({ allSelected = false, onToggleSelectAll, selectable = false 
                   type="checkbox"
                   checked={allSelected}
                   onChange={(event) => onToggleSelectAll?.(event.target.checked)}
-                  className="h-4 w-4 rounded border-emerald-800/40"
+                  className="h-4 w-4 rounded accent-primary"
                   aria-label="Chọn tất cả đơn trên trang"
                   title="Chọn tất cả đơn trên trang"
                 />
@@ -64,7 +63,7 @@ function TableHead({ allSelected = false, onToggleSelectAll, selectable = false 
 export function ManageUnifiedTableHeader({ items = [], selectedIds = [], onToggleSelectAll, selectable = true }) {
   const allSelected = items.length > 0 && items.every((item) => selectedIds.includes(item.id))
   return (
-    <div className="w-full min-w-0 overflow-hidden rounded-t-xl border border-b-0 border-outline-variant/25 bg-surface-container-lowest shadow-sm">
+    <div className="w-full min-w-0 overflow-hidden rounded-t-2xl border border-b-0 border-line bg-surface-container-lowest shadow-card">
       <table className="w-full table-fixed border-collapse text-left">
         <TableColumns />
         <TableHead allSelected={allSelected} onToggleSelectAll={onToggleSelectAll} selectable={selectable} />
@@ -160,20 +159,18 @@ function ManageUnifiedTable({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-outline-variant/40 px-6 py-14 text-center text-sm text-on-surface-variant">
-        {emptyLabel}
+      <div className="rounded-2xl border border-line bg-surface-container-lowest">
+        <EmptyState icon="receipt_long" title={emptyLabel} />
       </div>
     )
   }
   return (
     <>
-      <div className="w-full min-w-0 rounded-b-xl border border-t-0 border-outline-variant/25 bg-surface-container-lowest shadow-sm">
+      <div className="w-full min-w-0 rounded-b-2xl border border-t-0 border-line bg-surface-container-lowest shadow-card">
         <table className="w-full table-fixed border-collapse text-left">
           <TableColumns />
-          <tbody className="divide-y divide-outline-variant/20">
+          <tbody className="divide-y divide-line">
             {items.map((item, index) => {
-              const shippingStatus = SHIPPING_STATUS_META[item.shippingStatus] ?? SHIPPING_STATUS_META.pending
-              const orderStatus = ORDER_STATUS_LABELS[item.status] ?? ORDER_STATUS_LABELS.pending
               const rowTone = getOrderDeliveryTone(item)
               const productNotes = item.items?.filter((product) => product.note)
               const isSelected = selectedIds.includes(item.id)
@@ -187,22 +184,18 @@ function ManageUnifiedTable({
                 >
                   <td className={`${td} text-center font-semibold tabular-nums`}>{startIndex + index}</td>
                   <td className={td}>
-                    <p className="font-semibold text-rose-700">Cần: {formatShipDate(item.neededDate)}</p>
-                    <p className="mt-0.5 text-sky-700">Ship: {formatShipDate(item.shipTime)}</p>
+                    <p className="font-semibold text-rose">Cần: {formatShipDate(item.neededDate)}</p>
+                    <p className="mt-0.5 text-info">Ship: {formatShipDate(item.shipTime)}</p>
                     <p className="mt-0.5 text-on-surface-variant">Đặt: {formatShipDate(item.orderDate)}</p>
-                    <div className="mt-1 flex max-w-full flex-wrap gap-1">
-                      <span className={`inline-block max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] ring-1 ${orderStatus.className}`}>
-                        {orderStatus.label}
-                      </span>
-                      <span className={`inline-block max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] ${shippingStatus.className}`}>
-                        {shippingStatus.label}
-                      </span>
+                    <div className="mt-1.5 flex max-w-full flex-wrap gap-1">
+                      <StatusBadge kind="order" value={item.status || 'pending'} />
+                      <StatusBadge kind="shipping" value={item.shippingStatus || 'pending'} />
                     </div>
                   </td>
                   <td className={td}>
                     <p className="break-words font-semibold">{item.primaryName || '—'}</p>
                     {item.secondaryPhone ? <p className="mt-0.5 break-all text-on-surface-variant">{item.secondaryPhone}</p> : null}
-                    {item.addressLine ? <p className="mt-1 line-clamp-3 break-words text-[11px] text-outline" title={item.addressLine}>{item.addressLine}</p> : null}
+                    {item.addressLine ? <p className="mt-1 line-clamp-3 break-words text-xs text-outline" title={item.addressLine}>{item.addressLine}</p> : null}
                   </td>
                   <td className={td}>
                     {item.items?.length ? item.items.map((product, productIndex) => (
@@ -215,16 +208,16 @@ function ManageUnifiedTable({
                   <td className={td}>
                     <p className="line-clamp-3 break-words" title={item.note || ''}>{item.note || '—'}</p>
                     {productNotes?.length ? (
-                      <p className="mt-1 line-clamp-2 break-words text-[10px] text-outline" title={productNotes.map((product) => product.note).join('; ')}>
+                      <p className="mt-1 line-clamp-2 break-words text-xs text-outline" title={productNotes.map((product) => product.note).join('; ')}>
                         {productNotes.map((product) => product.note).join('; ')}
                       </p>
                     ) : null}
                   </td>
-                  <td className={moneyCell}>{formatMoney(item.productsTotal)}</td>
+                  <td className={moneyCell}><MoneyText value={item.productsTotal} /></td>
                   <td className={moneyCell}>
-                    {formatMoney(item.addOnAmount)}
+                    <MoneyText value={item.addOnAmount} />
                     {item.addOnItems?.length ? (
-                      <div className="mt-1 break-words text-[10px] font-normal text-outline">
+                      <div className="mt-1 break-words text-xs font-normal text-outline">
                         {item.addOnItems.map((extra, extraIndex) => {
                           const qty = Math.max(1, Number(extra.quantity) || 1)
                           return (
@@ -236,8 +229,8 @@ function ManageUnifiedTable({
                       </div>
                     ) : null}
                   </td>
-                  <td className={`${moneyCell} font-bold text-primary`}>{formatMoney(item.subtotal)}</td>
-                  <td className={moneyCell}>{formatMoney(item.deposit)}</td>
+                  <td className={`${moneyCell} font-semibold text-primary`}><MoneyText value={item.subtotal} /></td>
+                  <td className={moneyCell}><MoneyText value={item.deposit} /></td>
                   <td className={`${td} text-center`}>
                     {selectionMode ? (
                       <input
@@ -254,7 +247,7 @@ function ManageUnifiedTable({
                       <button
                         type="button"
                         onClick={(event) => toggleMenu(event, item.id)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-primary hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                         title={`Thao tác đơn ${item.code}`}
                         aria-label={`Thao tác đơn ${item.code}`}
                         aria-haspopup="dialog"
@@ -276,22 +269,22 @@ function ManageUnifiedTable({
           ref={menuRef}
           role="dialog"
           aria-label={`Thao tác đơn ${currentItem.code}`}
-          className="fixed z-[100] w-60 max-h-[min(24rem,calc(100dvh-1rem))] overflow-y-auto rounded-xl border border-outline-variant/30 bg-white p-2 shadow-xl"
+          className="fixed z-[100] w-60 max-h-[min(24rem,calc(100dvh-1rem))] overflow-y-auto glass-popover rounded-xl p-2"
           style={{ top: openMenu.top, left: openMenu.left }}
           onClick={(event) => event.stopPropagation()}
         >
-          <p className="truncate border-b border-outline-variant/20 px-2 py-1.5 font-mono text-xs font-semibold text-on-surface">{currentItem.code}</p>
+          <p className="truncate border-b border-line px-2 py-1.5 font-mono text-xs font-semibold text-on-surface">{currentItem.code}</p>
           <button
             type="button"
             onClick={() => { setOpenMenu(null); onSelect(currentItem) }}
-            className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container-low"
+            className="mt-1 flex w-full items-center gap-2 min-h-10 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container"
           >
             <MaterialIcon name="open_in_new" className="text-lg" /> Xem chi tiết
           </button>
           <button
             type="button"
             onClick={() => void copyOrder(currentItem)}
-            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container-low"
+            className="flex w-full items-center gap-2 min-h-10 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container"
           >
             <MaterialIcon name="content_copy" className="text-lg" /> Sao chép xác nhận đơn
           </button>
@@ -302,29 +295,29 @@ function ManageUnifiedTable({
               if (!selectedIds.includes(currentItem.id)) onToggleSelect?.(currentItem.id)
               setOpenMenu(null)
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container-low"
+            className="flex w-full items-center gap-2 min-h-10 rounded-lg px-2 py-2 text-left text-sm hover:bg-surface-container"
           >
             <MaterialIcon name="check_box_outline_blank" className="text-lg" />
             Chọn đơn
           </button>
-          <label className="mt-2 block border-t border-outline-variant/20 px-2 pt-2 text-xs font-medium text-on-surface-variant">
+          <label className="mt-2 block border-t border-line px-2 pt-2 text-[13px] font-medium text-on-surface-variant">
             Trạng thái làm hàng
             <select
               value={currentItem.status || 'pending'}
               disabled={busy || updatingId === currentItem.id}
               onChange={(event) => { onOrderStatusChange?.(currentItem.id, event.target.value); setOpenMenu(null) }}
-              className="mt-1 w-full rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-sm text-on-surface"
+              className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-2 text-sm text-on-surface"
             >
               <OrderStatusOptions />
             </select>
           </label>
-          <label className="mt-2 block px-2 text-xs font-medium text-on-surface-variant">
+          <label className="mt-2 block px-2 text-[13px] font-medium text-on-surface-variant">
             Trạng thái giao hàng
             <select
               value={currentItem.shippingStatus || 'pending'}
               disabled={busy || updatingId === currentItem.id}
               onChange={(event) => { onShippingStatusChange?.(currentItem.id, event.target.value); setOpenMenu(null) }}
-              className="mt-1 w-full rounded-lg border border-outline-variant/30 bg-white px-2 py-1.5 text-sm text-on-surface"
+              className="mt-1 h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-2 text-sm text-on-surface"
             >
               <ShippingStatusOptions />
             </select>
@@ -333,7 +326,7 @@ function ManageUnifiedTable({
             type="button"
             disabled={busy}
             onClick={() => { setOpenMenu(null); onDelete?.(currentItem) }}
-            className="mt-2 flex w-full items-center gap-2 rounded-lg border-t border-outline-variant/20 px-2 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+            className="mt-2 flex w-full items-center gap-2 rounded-lg border-t border-line px-2 py-2 text-left text-sm text-danger hover:bg-danger-soft disabled:opacity-50"
           >
             <MaterialIcon name="delete" className="text-lg" /> Xóa đơn
           </button>
@@ -341,7 +334,7 @@ function ManageUnifiedTable({
         document.body,
       ) : null}
       {copyFeedback ? createPortal(
-        <div role="status" className="fixed bottom-5 right-5 z-[110] max-w-[min(24rem,calc(100vw-2rem))] rounded-xl bg-emerald-950 px-4 py-3 text-sm text-white shadow-xl">
+        <div role="status" className="fixed bottom-5 right-5 z-[110] max-w-[min(24rem,calc(100vw-2rem))] rounded-xl bg-on-surface px-4 py-3 text-sm text-surface shadow-modal">
           {copyFeedback}
         </div>,
         document.body,
@@ -354,14 +347,14 @@ export default ManageUnifiedTable
 
 export function ManageUnifiedTableSkeleton({ rows = 8 }) {
   return (
-    <div className="w-full min-w-0 rounded-b-xl border border-t-0 border-outline-variant/25 bg-surface-container-lowest shadow-sm">
+    <div className="w-full min-w-0 rounded-b-2xl border border-t-0 border-line bg-surface-container-lowest shadow-card">
       <table className="w-full table-fixed border-collapse text-left">
         <TableColumns />
-        <tbody className="divide-y divide-outline-variant/20">
+        <tbody className="divide-y divide-line">
           {Array.from({ length: rows }).map((_, index) => (
             <tr key={index}>
               {columns.map(([label]) => (
-                <td key={label} className={td}><div className="img-shimmer h-4 w-4/5 rounded" /></td>
+                <td key={label} className={td}><div className="img-shimmer h-4 w-4/5 rounded-md" /></td>
               ))}
             </tr>
           ))}

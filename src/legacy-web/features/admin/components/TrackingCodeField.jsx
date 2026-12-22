@@ -9,7 +9,7 @@ function TrackingCodeField({
   onChange,
   excludeId = '',
   className = '',
-  labelClassName = 'mb-0.5 block text-[11px] font-medium text-on-surface-variant',
+  labelClassName = 'mb-1 block text-[13px] font-medium text-on-surface-variant',
   label = 'Mã vận đơn',
   placeholder = 'vd: GHN123…',
   onDuplicateChange,
@@ -90,22 +90,22 @@ function TrackingCodeField({
         }}
         className={`${className} font-mono ${
           hasDuplicate
-            ? '!border-red-500 !bg-red-50 !text-red-700 focus:!border-red-500 focus:!ring-red-200'
+            ? '!border-danger !bg-danger-soft !text-danger focus:!border-danger focus:!ring-danger/15'
             : isAvailable
-              ? '!border-emerald-500 !bg-emerald-50 !text-emerald-800 focus:!border-emerald-500 focus:!ring-emerald-200'
+              ? '!border-success !bg-success-soft !text-success focus:!border-success focus:!ring-success/15'
               : ''
         }`}
         placeholder={placeholder}
         aria-invalid={hasDuplicate}
       />
       {checking ? (
-        <p className="mt-1 text-[11px] font-medium text-outline">Đang kiểm tra mã vận đơn…</p>
+        <p className="mt-1 text-xs text-outline" role="status">Đang kiểm tra mã vận đơn…</p>
       ) : null}
       {!checking && isAvailable ? (
-        <p className="mt-1 text-[11px] font-semibold text-emerald-700">Mã vận đơn hợp lệ</p>
+        <p className="mt-1 text-xs font-medium text-success" role="status">Mã vận đơn hợp lệ</p>
       ) : null}
       {!checking && hasDuplicate ? (
-        <div className="mt-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-[11px] text-red-800">
+        <div className="mt-1.5 rounded-xl border border-danger/25 bg-danger-soft px-3 py-2 text-[13px] text-danger" role="alert">
           <p className="font-semibold">Mã vận đơn bị trùng — không thể dùng mã này</p>
           <ul className="mt-1 space-y-0.5">
             {duplicates.slice(0, 3).map((order) => (
@@ -114,18 +114,18 @@ function TrackingCodeField({
                   to={`/admin/orders/${order.id}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium underline underline-offset-2 hover:text-red-600"
+                  className="font-medium underline underline-offset-2 hover:opacity-80"
                 >
                   {order.invoiceCode || order.id}
                 </Link>
                 {order.customerName ? (
-                  <span className="text-red-700/80"> — {order.customerName}</span>
+                  <span className="text-danger/80"> — {order.customerName}</span>
                 ) : null}
               </li>
             ))}
           </ul>
           {duplicates.length > 3 ? (
-            <p className="mt-0.5 text-red-700/70">…và {duplicates.length - 3} đơn nữa</p>
+            <p className="mt-0.5 text-danger/70">…và {duplicates.length - 3} đơn nữa</p>
           ) : null}
         </div>
       ) : null}

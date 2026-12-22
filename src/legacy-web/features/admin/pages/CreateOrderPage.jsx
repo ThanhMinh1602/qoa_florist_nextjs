@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { submitCustomRequestApi } from '../../../api/customRequestsApi'
 import { fetchProductsApi } from '../../../api/productsApi'
 import { useDialog } from '../../../context/DialogContext'
 import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
-import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Button, Card, CardHeader, PageHeader } from '../../../components/ui'
 import {
   DEFAULT_DELIVERY_STEP,
   DEFAULT_SHIPPING_PROVIDER,
@@ -42,6 +41,8 @@ function CreateOrderPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [savedRequest, setSavedRequest] = useState(null)
   const [trackingDuplicate, setTrackingDuplicate] = useState(false)
+  // Người dùng đã tự sửa ngày ship (kể cả xóa trống) thì không tự điền lại gợi ý.
+  const [shipDateEdited, setShipDateEdited] = useState(false)
   const idempotencyKey = useRef(crypto.randomUUID())
   const isLgUp = useIsLgUp()
 
@@ -50,7 +51,7 @@ function CreateOrderPage() {
   }, [])
 
   const productsTotal = useMemo(() => calcItemsSubtotal(items), [items])
-  const effectiveShipDate = deliveryData.shipDate || suggestOrderShipDate(deliveryData.orderDate, deliveryData.deliveryDate)
+  const effectiveShipDate = shipDateEdited ? deliveryData.shipDate : deliveryData.shipDate || suggestOrderShipDate(deliveryData.orderDate, deliveryData.deliveryDate)
   const scheduleData = useMemo(() => ({ ...deliveryData, shipDate: effectiveShipDate }), [deliveryData, effectiveShipDate])
   const totals = useMemo(
     () =>
@@ -74,6 +75,7 @@ function CreateOrderPage() {
 
   const handleDeliveryChange = useCallback((field, value) => {
     setError('')
+    if (field === 'shipDate') setShipDateEdited(true)
     setDeliveryData((previous) => ({ ...previous, [field]: value }))
   }, [])
 
@@ -83,6 +85,7 @@ function CreateOrderPage() {
   }, [])
 
   function handleQuickFill({ delivery, money: filledMoney, items: filledItems, hasProductLines }) {
+    setShipDateEdited(false)
     setDeliveryData((previous) => ({
       ...previous,
       ...delivery,
@@ -180,6 +183,7 @@ function CreateOrderPage() {
     setItems([])
     setMoney({ ...EMPTY_ORDER_MONEY })
     setSavedRequest(null)
+    setShipDateEdited(false)
     setTrackingDuplicate(false)
     setError('')
   }
@@ -189,7 +193,6 @@ function CreateOrderPage() {
       <AdminMobileOverlayShell backTo="/admin/manage">
         {({ requestClose }) => (
           <CreateOrderMobileView
-            mode="create"
             deliveryData={scheduleData}
             products={products}
             items={items}
@@ -212,148 +215,85 @@ function CreateOrderPage() {
     )
   }
 
+  const breadcrumbs = [{ label: 'Đơn hàng', to: '/admin/manage' }, { label: savedRequest ? 'Đơn đã tạo' : 'Tạo đơn mới' }]
+
   if (savedRequest) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col p-2 pb-[calc(var(--admin-bottom-nav-offset)+1rem)] sm:p-3 lg:p-4 lg:pb-4">
-          <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-outline-variant/15 bg-white shadow-[0_8px_30px_rgba(74,48,32,0.06)]">
-            <header className="shrink-0 border-b border-outline-variant/15 px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4">
-              <Link
-                to="/admin/manage"
-                className="mb-1.5 inline-flex items-center gap-1 text-xs font-medium text-on-surface-variant transition hover:text-primary"
-              >
-                <MaterialIcon name="arrow_back" className="text-base" />
-                Đơn hàng
-              </Link>
-              <h2 className="font-display text-lg leading-tight text-primary sm:text-xl lg:text-2xl">
-                Đơn đã tạo
-              </h2>
-              <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">
-                Đơn đã được lưu thành công.
-              </p>
-            </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 lg:p-6">
-              <div className="mx-auto w-full max-w-2xl">
-                <CreateOrderSuccess request={savedRequest} onCreateAnother={handleCreateAnother} />
-              </div>
-            </div>
-          </section>
-        </div>
+      <div className="mx-auto w-full max-w-3xl space-y-4 p-4 lg:p-6">
+        <PageHeader title="Đơn đã tạo" subtitle="Đơn đã được lưu thành công." breadcrumbs={breadcrumbs} />
+        <Card padding="lg">
+          <CreateOrderSuccess request={savedRequest} onCreateAnother={handleCreateAnother} />
+        </Card>
       </div>
     )
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col p-2 pb-[calc(var(--admin-bottom-nav-offset)+1rem)] sm:p-3 lg:p-4 lg:pb-4">
-        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-outline-variant/15 bg-white shadow-[0_8px_30px_rgba(74,48,32,0.06)]">
-          <header className="shrink-0 border-b border-outline-variant/15 px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4">
-            <Link
-              to="/admin/manage"
-              className="mb-1.5 inline-flex items-center gap-1 text-xs font-medium text-on-surface-variant transition hover:text-primary"
-            >
-              <MaterialIcon name="arrow_back" className="text-base" />
-              Đơn hàng
-            </Link>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-display text-lg leading-tight text-primary sm:text-xl lg:text-2xl">
-                  Tạo đơn hàng mới
-                </h2>
-                <p className="mt-1 text-xs text-on-surface-variant sm:text-sm">Theo sổ đơn QOA</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <QuickFillOrderButton products={products} onApply={handleQuickFill} />
-                <button
-                  type="submit"
-                  form="admin-create-order"
-                  disabled={isSubmitting}
-                  className="btn-primary shrink-0 !px-3 !py-2 text-xs sm:text-sm disabled:opacity-60"
-                >
-                  {isSubmitting ? 'Đang lên đơn...' : 'Tạo đơn hàng'}
-                </button>
-              </div>
-            </div>
-          </header>
+    <div className="space-y-4 p-4 lg:p-6">
+      <PageHeader
+        title="Tạo đơn hàng mới"
+        subtitle="Theo sổ đơn QOA"
+        breadcrumbs={breadcrumbs}
+        actions={
+          <>
+            <QuickFillOrderButton products={products} onApply={handleQuickFill} />
+            <Button type="submit" form="admin-create-order" loading={isSubmitting}>
+              {isSubmitting ? 'Đang lên đơn...' : 'Tạo đơn hàng'}
+            </Button>
+          </>
+        }
+      />
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 lg:p-6">
-            <form id="admin-create-order" onSubmit={handleSubmit}>
-              <div className="grid gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.75fr)] xl:items-start">
+      <form id="admin-create-order" onSubmit={handleSubmit}>
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(17rem,0.75fr)] xl:items-start">
+          <div className="space-y-4">
+            <Card padding="none" className="grid lg:grid-cols-2">
+              <div className="border-b border-line p-4 lg:border-r lg:border-b-0 lg:p-5">
+                <CardHeader title="Khách hàng" />
+                <OrderCustomerFields values={deliveryData} onChange={handleDeliveryChange} />
+              </div>
+              <div className="p-4 lg:p-5">
+                <CardHeader title="Lịch & vận đơn" />
                 <div className="space-y-3">
-                  <section className="overflow-hidden rounded-2xl border border-outline-variant/25 bg-surface-container-lowest">
-                    <div className="grid gap-0 lg:grid-cols-2">
-                      <div className="border-b border-outline-variant/20 p-4 lg:border-r lg:border-b-0">
-                        <h3 className="text-sm font-semibold text-on-surface">Khách hàng</h3>
-                        <div className="mt-3">
-                          <OrderCustomerFields
-                            values={deliveryData}
-                            onChange={handleDeliveryChange}
-                          />
-                        </div>
-                      </div>
-                      <div className="p-4">
-                        <h3 className="text-sm font-semibold text-on-surface">Lịch & vận đơn</h3>
-                        <div className="mt-3 space-y-2">
-                          <OrderScheduleFields
-                            values={scheduleData}
-                            onChange={handleDeliveryChange}
-                          />
-                          <OrderTrackingFields
-                            values={deliveryData}
-                            onChange={handleDeliveryChange}
-                            onTrackingDuplicateChange={handleTrackingDuplicateChange}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4">
-                    <h3 className="text-sm font-semibold text-on-surface">Sản phẩm</h3>
-                    <div className="mt-3">
-                      <OrderItemsEditor products={products} items={items} onChange={setItems} />
-                    </div>
-                  </section>
-
-                  <section className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4">
-                    <h3 className="text-sm font-semibold text-on-surface">Note đơn</h3>
-                    <div className="mt-3">
-                      <OrderNoteFields values={deliveryData} onChange={handleDeliveryChange} />
-                    </div>
-                  </section>
+                  <OrderScheduleFields values={scheduleData} onChange={handleDeliveryChange} />
+                  <OrderTrackingFields
+                    values={deliveryData}
+                    onChange={handleDeliveryChange}
+                    onTrackingDuplicateChange={handleTrackingDuplicateChange}
+                  />
                 </div>
-
-                <aside className="space-y-3 xl:sticky xl:top-4">
-                  <section className="rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-4">
-                    <h3 className="text-sm font-semibold text-on-surface">Tiền đơn</h3>
-                    <div className="mt-3">
-                      <OrderMoneyFields
-                        values={money}
-                        onChange={handleMoneyChange}
-                        productsTotal={productsTotal}
-                      />
-                    </div>
-                  </section>
-
-                  {error ? (
-                    <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
-                      {error}
-                    </p>
-                  ) : null}
-
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isSubmitting ? 'Đang lên đơn...' : 'Tạo đơn hàng'}
-                  </button>
-                </aside>
               </div>
-            </form>
+            </Card>
+
+            <Card>
+              <CardHeader title="Sản phẩm" />
+              <OrderItemsEditor products={products} items={items} onChange={setItems} />
+            </Card>
+
+            <Card>
+              <CardHeader title="Note đơn" />
+              <OrderNoteFields values={deliveryData} onChange={handleDeliveryChange} />
+            </Card>
           </div>
-        </section>
-      </div>
+
+          <aside className="space-y-4 xl:sticky xl:top-4">
+            <Card>
+              <CardHeader title="Tiền đơn" />
+              <OrderMoneyFields values={money} onChange={handleMoneyChange} productsTotal={productsTotal} />
+            </Card>
+
+            {error ? (
+              <p className="rounded-xl bg-danger-soft px-3 py-2.5 text-sm text-danger" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <Button type="submit" size="lg" block loading={isSubmitting}>
+              {isSubmitting ? 'Đang lên đơn...' : 'Tạo đơn hàng'}
+            </Button>
+          </aside>
+        </div>
+      </form>
     </div>
   )
 }
