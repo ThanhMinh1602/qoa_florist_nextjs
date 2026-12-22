@@ -10,7 +10,7 @@ import { cx } from './cx'
 function PageHeader({ title, subtitle, actions, breadcrumbs, className }) {
   return (
     <header className={cx('flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 lg:items-end', className)}>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-64">
         {breadcrumbs?.length ? (
           <nav aria-label="Breadcrumb" className="mb-1 flex min-w-0 items-center gap-1 text-[13px] text-outline">
             {breadcrumbs.map((crumb, index) => {

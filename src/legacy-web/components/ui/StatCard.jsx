@@ -22,7 +22,7 @@ function StatCard({ label, value, hint, icon, tone = 'brand', className }) {
           </span>
         ) : null}
       </div>
-      <p className="mt-1.5 truncate text-2xl font-semibold leading-tight tracking-tight text-on-surface tabular-nums">{value}</p>
+      <p className="mt-1.5 break-words text-lg font-semibold leading-tight tracking-tight text-on-surface tabular-nums sm:text-2xl">{value}</p>
       {hint ? <p className="mt-1 text-xs text-outline">{hint}</p> : null}
     </div>
   )

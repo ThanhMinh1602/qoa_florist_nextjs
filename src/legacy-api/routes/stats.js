@@ -8,6 +8,9 @@ import { buildPendingWorkProducts } from '../../lib/pending-work-products.js'
 
 const router = Router()
 
+// Doanh thu theo ngày đặt; đơn cũ không có orderDate thì dùng ngày tạo bản ghi (đơn import không bị tính vào hôm nay).
+const orderedSince = (start) => ({ $or: [{ orderDate: { $gte: start } }, { orderDate: null, createdAt: { $gte: start } }] })
+
 router.use(requireAuth)
 
 function orderRevenue(order) {
@@ -46,9 +49,9 @@ router.get('/overview', async (req, res, next) => {
     const [allOrders, dayOrders, monthOrders, yearOrders, monthCash, pendingOrderCount, pendingOrders] =
       await Promise.all([
         CustomerRequest.find(ACTIVE_ORDER_FILTER).lean(),
-        CustomerRequest.find({ createdAt: { $gte: dayStart }, ...ACTIVE_ORDER_FILTER }).lean(),
-        CustomerRequest.find({ createdAt: { $gte: monthStart }, ...ACTIVE_ORDER_FILTER }).lean(),
-        CustomerRequest.find({ createdAt: { $gte: yearStart }, ...ACTIVE_ORDER_FILTER }).lean(),
+        CustomerRequest.find({ $and: [ACTIVE_ORDER_FILTER, orderedSince(dayStart)] }).lean(),
+        CustomerRequest.find({ $and: [ACTIVE_ORDER_FILTER, orderedSince(monthStart)] }).lean(),
+        CustomerRequest.find({ $and: [ACTIVE_ORDER_FILTER, orderedSince(yearStart)] }).lean(),
         CashEntry.find({ date: { $gte: monthStart } }).lean(),
         CustomerRequest.countDocuments({ ...ACTIVE_ORDER_FILTER, status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'returned', 'cancelled'] } }),
         CustomerRequest.find({ ...ACTIVE_ORDER_FILTER, status: { $ne: 'cancelled' }, shippingStatus: { $nin: ['delivered', 'returned', 'cancelled'] } })
@@ -104,7 +107,7 @@ router.get('/overview', async (req, res, next) => {
       const end = vnDate(nowVn.y, nowVn.m - i + 1, 1)
       const startVn = vnParts(start)
       const monthOrdersSlice = allOrders.filter((order) => {
-        const created = new Date(order.createdAt)
+        const created = new Date(order.orderDate || order.createdAt)
         return created >= start && created < end
       })
       chartMonths.push({

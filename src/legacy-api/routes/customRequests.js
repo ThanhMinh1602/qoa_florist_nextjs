@@ -697,8 +697,8 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
               deliveryPhone: trimmedDeliveryPhone,
               deliveryAddress: trimmedDeliveryAddress,
               deliveryDate: String(body.deliveryDate || '').trim(),
-              deliveryTimeSlot:
-                resolvedShipDate || String(body.deliveryTimeSlot || '').trim(),
+              // Slot là chữ tự do (vd "Minh ship"); ngày ship lưu riêng ở shipDate.
+              deliveryTimeSlot: String(body.deliveryTimeSlot || '').trim(),
               deliveryNote: String(body.deliveryNote || '').trim(),
               orderDate: resolvedOrderDate,
               shipDate: resolvedShipDate,

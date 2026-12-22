@@ -17,7 +17,7 @@ function Toolbar({ children, end, sticky = false, className }) {
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-2">{children}</div>
       {end ? <div className="flex shrink-0 flex-wrap items-center gap-2">{end}</div> : null}
     </div>
   )

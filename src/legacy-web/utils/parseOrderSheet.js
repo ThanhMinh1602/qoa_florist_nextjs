@@ -353,11 +353,28 @@ function finalizeDraft(draft, warnings = []) {
       `STT ${draft.stt || '?'} (${draft.customerName}): "${draft.unparsedShipText}" không phải ngày, cần nhập ngày ship tay.`,
     )
   }
+  // Sheet hay bỏ trống "Ngày đặt": tạm dùng ngày ship → ngày cần → ngày đặt dòng trên (sheet ghi theo thứ tự), có cảnh báo.
+  let orderDate = draft.orderDate
+  if (!orderDate) {
+    const fallback = explicitShipDate
+      ? [explicitShipDate, 'ngày ship']
+      : draft.deliveryDate
+        ? [draft.deliveryDate, 'ngày cần']
+        : draft.prevOrderDate
+          ? [draft.prevOrderDate, 'ngày đặt của dòng trên']
+          : null
+    if (fallback) {
+      orderDate = fallback[0]
+      warnings.push(
+        `STT ${draft.stt || '?'} (${draft.customerName}): thiếu ngày đặt, tạm dùng ${fallback[1]} ${fallback[0]}.`,
+      )
+    }
+  }
   const shipDate =
     explicitShipDate ||
     (draft.unparsedShipText
       ? ''
-      : suggestOrderShipDate(draft.orderDate || new Date(), draft.deliveryDate))
+      : suggestOrderShipDate(orderDate || new Date(), draft.deliveryDate))
 
   return {
     rowLabel: draft.stt || draft.customerName,
@@ -366,7 +383,7 @@ function finalizeDraft(draft, warnings = []) {
     deliveryRecipientName: draft.customerName.trim(),
     deliveryPhone: draft.customerPhone.trim(),
     deliveryAddress: draft.deliveryAddress.trim(),
-    orderDate: draft.orderDate || undefined,
+    orderDate: orderDate || undefined,
     deliveryDate: draft.deliveryDate || '',
     shipDate: shipDate || undefined,
     deliveryTimeSlot: explicitShipDate ? '' : draft.deliveryTimeSlot.trim(),
@@ -515,6 +532,7 @@ function parseSheetRows(rows, { sheetName = '', filename = '' } = {}) {
   const { index: headerIndex, map } = headerInfo
   const drafts = []
   let current = null
+  let lastOrderDate = ''
   const warnings = []
 
   for (let i = headerIndex + 1; i < rows.length; i += 1) {
@@ -557,6 +575,8 @@ function parseSheetRows(rows, { sheetName = '', filename = '' } = {}) {
       current.customerPhone = parsePhone(cell(row, map, 'customerPhone'))
       current.deliveryAddress = String(cell(row, map, 'deliveryAddress') || '').trim()
       current.orderDate = parseSheetDate(cell(row, map, 'orderDate'))
+      current.prevOrderDate = lastOrderDate
+      if (current.orderDate) lastOrderDate = current.orderDate
       current.deliveryDate = parseSheetDate(cell(row, map, 'deliveryDate'))
       const shipRaw = cell(row, map, 'shipDate') || cell(row, map, 'deliveryTimeSlot')
       const shipText = String(shipRaw || '').trim()

@@ -124,9 +124,11 @@ export default function LedgerPage() {
             />
           }
         >
-          <IconButton icon="chevron_left" label="Tháng trước" variant="secondary" onClick={() => setView({ month: shiftMonth(month, -1) })} />
-          <Select aria-label="Chọn tháng" value={month} options={monthOptions} onChange={(e) => setView({ month: e.target.value })} className="w-60" />
-          <IconButton icon="chevron_right" label="Tháng sau" variant="secondary" onClick={() => setView({ month: shiftMonth(month, 1) })} />
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+            <IconButton icon="chevron_left" label="Tháng trước" variant="secondary" onClick={() => setView({ month: shiftMonth(month, -1) })} />
+            <Select aria-label="Chọn tháng" value={month} options={monthOptions} onChange={(e) => setView({ month: e.target.value })} className="min-w-0 flex-1 sm:w-60 sm:flex-none" />
+            <IconButton icon="chevron_right" label="Tháng sau" variant="secondary" onClick={() => setView({ month: shiftMonth(month, 1) })} />
+          </div>
         </Toolbar>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">

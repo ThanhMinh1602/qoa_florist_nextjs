@@ -507,10 +507,10 @@ function PendingWorkSection({ pendingWork, todayIso, tomorrowIso }) {
 
 function PeriodCard({ title, period }) {
   const rows = [
-    ['Doanh thu (theo ngày tạo đơn)', <MoneyText key="r" value={period.revenue} />],
+    ['Doanh thu (theo ngày đặt)', <MoneyText key="r" value={period.revenue} />],
     ['Số đơn', <span key="c" className="tabular-nums">{period.orderCount}</span>],
     ['Lãi gộp ước tính', <MoneyText key="p" value={period.profit} />],
-    ['Đã thu của đơn tạo', <MoneyText key="d" value={period.deposit} />],
+    ['Đã thu của đơn đặt', <MoneyText key="d" value={period.deposit} />],
   ]
   return (
     <Card>
@@ -588,9 +588,9 @@ function DashboardPage() {
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                 <StatCard
                   icon="receipt_long"
-                  label="Doanh thu đơn tạo hôm nay"
+                  label="Doanh thu đơn đặt hôm nay"
                   value={<MoneyText value={data.today.revenue} />}
-                  hint={`${data.today.orderCount} đơn · tính theo ngày tạo đơn`}
+                  hint={`${data.today.orderCount} đơn · tính theo ngày đặt`}
                 />
                 <StatCard
                   icon="local_shipping"
@@ -604,7 +604,7 @@ function DashboardPage() {
                   tone="success"
                   label="Lãi gộp ước tính hôm nay"
                   value={<MoneyText value={data.today.profit} />}
-                  hint={<>Đã thu của đơn tạo: <MoneyText value={data.today.deposit} /></>}
+                  hint={<>Đã thu của đơn đặt: <MoneyText value={data.today.deposit} /></>}
                 />
                 <StatCard
                   icon="account_balance_wallet"
@@ -615,7 +615,7 @@ function DashboardPage() {
                 />
               </div>
               <p className="mt-2 text-xs text-outline">
-                Doanh thu là giá trị đơn tính theo ngày tạo đơn; Sổ quỹ là tiền thực thu/chi theo ngày ghi sổ — hai số khác nhau là bình thường.
+                Doanh thu là giá trị đơn tính theo ngày đặt; Sổ quỹ là tiền thực thu/chi theo ngày ghi sổ — hai số khác nhau là bình thường.
               </p>
             </section>
 
@@ -639,7 +639,7 @@ function DashboardPage() {
             </div>
 
             <Card>
-              <CardHeader title="Doanh thu 6 tháng gần nhất" subtitle="Giá trị đơn tính theo ngày tạo đơn" />
+              <CardHeader title="Doanh thu 6 tháng gần nhất" subtitle="Giá trị đơn tính theo ngày đặt" />
               <div className="mt-2 flex h-36 items-end gap-2 lg:h-44">
                 {data.chartMonths.map((month, index) => (
                   <div key={month.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1">

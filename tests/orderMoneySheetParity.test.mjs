@@ -68,3 +68,17 @@ test('thời gian ship là ngày thật: không lặp vào deliveryTimeSlot', ()
   assert.equal(o.shipDate, '2026-10-05')
   assert.equal(o.deliveryTimeSlot, '')
 })
+
+test('thiếu ngày đặt: dùng ngày ship, rồi ngày đặt dòng trên, có cảnh báo', () => {
+  const r = parse([
+    ['1', '05/10/2026', '', '', 'Khách A', '0900000001', 'HN', 'Hộp', '1', '100000', '', '', '', ''],
+    ['2', '', '', '20/10/2026', 'Khách B', '0900000002', 'HN', 'Hộp', '1', '100000', '', '', '', ''],
+    ['3', '', '', 'Minh ship', 'Khách C', '0900000003', 'HN', 'Hộp', '1', '100000', '', '', '', ''],
+  ])
+  const [a, b, c] = r.orders
+  assert.equal(a.orderDate, '2026-10-05')
+  assert.equal(b.orderDate, '2026-10-20')
+  assert.equal(c.orderDate, '2026-10-05')
+  assert.ok(r.warnings.some((w) => String(w).includes('Khách B') && String(w).includes('thiếu ngày đặt')))
+  assert.ok(r.warnings.some((w) => String(w).includes('Khách C') && String(w).includes('dòng trên')))
+})
