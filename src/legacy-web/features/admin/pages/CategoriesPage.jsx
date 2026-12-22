@@ -18,6 +18,8 @@ import { swrKeys } from '../../../hooks/swr/keys'
 import { findDuplicateName } from '../../../../lib/name-key'
 import AdminMobileOverlayShell from '../components/AdminMobileOverlayShell'
 import CategoryFormDialog, { EMPTY_CATEGORY_FORM } from '../components/CategoryFormDialog'
+import AdminPageHeader from '../components/AdminPageHeader'
+import { Badge, Button, EmptyState, Skeleton, Table, Td, Th, Toolbar, Tr } from '../../../components/ui'
 import AdminTablePagination from '../components/AdminTablePagination'
 import AdminFloatingMenu from '../components/AdminFloatingMenu'
 import CategoriesListMobile, {
@@ -29,7 +31,7 @@ const SEARCH_DEBOUNCE_MS = 300
 const SCROLL_TOGGLE_DELTA = 8
 
 const actionBtnClass =
-  'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/55 bg-white/40 text-xs font-semibold backdrop-blur-md transition hover:bg-white/70 hover:shadow-sm disabled:opacity-50'
+  'inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-surface-container-lowest text-xs font-semibold transition hover:border-primary/30 hover:bg-surface-container-low disabled:opacity-50'
 
 function buildPageButtons(totalPages, safePage) {
   const pages = Array.from({ length: totalPages }, (_, index) => index + 1).filter((page) => {
@@ -118,7 +120,7 @@ function CategoryMoreMenu({ category, disabled, onEdit, onToggleQuick, onToggleA
               }}
               className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
             >
-              <MaterialIcon name="visibility" className="text-base text-emerald-700" />
+              <MaterialIcon name="visibility" className="text-base text-success" />
               Hiện danh mục
             </button>
           )}
@@ -130,7 +132,7 @@ function CategoryMoreMenu({ category, disabled, onEdit, onToggleQuick, onToggleA
               setOpen(false)
               onDelete(category)
             }}
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-red-600 hover:bg-red-50/80 disabled:opacity-50"
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
           >
             <MaterialIcon name="delete" className="text-base" />
             Xóa danh mục
@@ -189,10 +191,8 @@ function CategoriesPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const next = search.trim()
-      setDebouncedSearch((prev) => {
-        if (prev !== next) setPage(1)
-        return next
-      })
+      setDebouncedSearch(next)
+      setPage(1)
     }, SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
   }, [search])
@@ -517,13 +517,13 @@ function CategoriesPage() {
 
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-        <header className="shrink-0 border-b border-outline-variant/25 bg-surface-container-lowest">
+        <header className="shrink-0 border-b border-line bg-surface-container-lowest">
           <div className="flex items-center gap-2 px-3 py-2">
             {requestClose ? (
               <button
                 type="button"
                 onClick={requestClose}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container-low"
                 aria-label="Quay lại"
               >
                 <MaterialIcon name="arrow_back" className="text-xl" />
@@ -535,7 +535,7 @@ function CategoriesPage() {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white hover:bg-primary-container"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary-container"
               title="Thêm danh mục"
               aria-label="Thêm danh mục"
             >
@@ -553,14 +553,14 @@ function CategoriesPage() {
             aria-hidden={!showTools}
           >
             <div className="min-h-0 overflow-hidden">
-              <div className="space-y-1.5 border-t border-outline-variant/20 px-2 pb-2 pt-1.5">
+              <div className="space-y-1.5 border-t border-line px-2 pb-2 pt-1.5">
                 {selectedCount > 0 ? (
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-on-surface-variant">{selectedCount} chọn</span>
+                    <span className="text-xs text-on-surface-variant">{selectedCount} chọn</span>
                     <button
                       type="button"
                       onClick={clearSelection}
-                      className="rounded-md px-2 py-1 text-[11px] text-on-surface-variant hover:bg-surface-container-low"
+                      className="min-h-10 rounded-lg px-3 text-xs text-on-surface-variant hover:bg-surface-container-low"
                     >
                       Bỏ
                     </button>
@@ -568,7 +568,7 @@ function CategoriesPage() {
                       type="button"
                       disabled={busy}
                       onClick={() => void handleBulkDelete()}
-                      className="rounded-md bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-600 disabled:opacity-50"
+                      className="min-h-10 rounded-lg bg-danger-soft px-3 text-xs font-semibold text-danger disabled:opacity-50"
                     >
                       Xóa
                     </button>
@@ -581,13 +581,14 @@ function CategoriesPage() {
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Tên / slug danh mục…"
                     tabIndex={showTools ? 0 : -1}
-                    className="min-w-0 flex-1 rounded-lg border border-outline-variant/25 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
+                    aria-label="Tìm danh mục"
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12"
                   />
                   {pagedCategories.length > 0 ? (
-                    <label className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] text-on-surface-variant">
+                    <label className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-xs text-on-surface-variant">
                       <input
                         type="checkbox"
-                        className="h-3.5 w-3.5 rounded border-outline-variant"
+                        className="h-5 w-5 accent-primary"
                         checked={allMobileSelected}
                         onChange={toggleSelectAllMobile}
                       />
@@ -601,7 +602,7 @@ function CategoriesPage() {
         </header>
 
         {listError ? (
-          <p className="mx-2 mt-2 shrink-0 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600" role="alert">
+          <p className="mx-2 mt-2 shrink-0 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
             {listError}
           </p>
         ) : null}
@@ -629,9 +630,9 @@ function CategoriesPage() {
         </div>
 
         {total > 0 ? (
-          <div className="relative z-10 mt-auto shrink-0 border-t border-outline-variant/25 bg-surface-container-lowest">
+          <div className="relative z-10 mt-auto shrink-0 glass-chrome border-t">
             <div className="flex items-center justify-between gap-2 px-2 py-2">
-              <p className="text-[11px] text-on-surface-variant">
+              <p className="text-xs tabular-nums text-on-surface-variant">
                 {pageFrom}–{pageTo}/{total}
               </p>
               <div className="flex items-center gap-1">
@@ -639,13 +640,13 @@ function CategoriesPage() {
                   type="button"
                   disabled={safePage <= 1 || isLoadingPage}
                   onClick={() => setPage((current) => Math.max(1, current - 1))}
-                  className="rounded-md border border-outline-variant/40 px-2 py-1 text-[11px] disabled:opacity-40"
+                  className="h-11 min-w-11 rounded-xl border border-line-strong px-3 text-sm disabled:opacity-40"
                 >
                   ‹
                 </button>
                 {pageButtons.map((item, index) =>
                   item === '…' ? (
-                    <span key={`gap-${index}`} className="px-0.5 text-[11px] text-outline">
+                    <span key={`gap-${index}`} className="px-0.5 text-xs text-outline">
                       …
                     </span>
                   ) : (
@@ -655,10 +656,10 @@ function CategoriesPage() {
                       disabled={isLoadingPage}
                       onClick={() => setPage(item)}
                       className={[
-                        'min-w-6 rounded-md px-1.5 py-1 text-[11px] font-medium',
+                        'h-11 min-w-11 rounded-xl px-2 text-sm font-medium tabular-nums',
                         item === safePage
-                          ? 'bg-primary text-white'
-                          : 'border border-outline-variant/40 text-on-surface',
+                          ? 'bg-primary text-on-primary'
+                          : 'border border-line-strong text-on-surface',
                       ].join(' ')}
                     >
                       {item}
@@ -669,7 +670,7 @@ function CategoriesPage() {
                   type="button"
                   disabled={safePage >= totalPages || isLoadingPage}
                   onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                  className="rounded-md border border-outline-variant/40 px-2 py-1 text-[11px] disabled:opacity-40"
+                  className="h-11 min-w-11 rounded-xl border border-line-strong px-3 text-sm disabled:opacity-40"
                 >
                   ›
                 </button>
@@ -686,189 +687,124 @@ function CategoriesPage() {
   function renderDesktop() {
     return (
       <div className="flex flex-1 flex-col">
-        <div className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-10">
-          <header className="flex flex-wrap items-center justify-between gap-2.5 lg:items-end lg:gap-4">
-            <div className="min-w-0">
-              <h2 className="font-display text-lg text-primary lg:text-3xl">Danh mục sản phẩm</h2>
-              <p className="mt-0.5 hidden text-sm text-on-surface-variant lg:mt-1 lg:block lg:text-base">
-                Quản lý danh mục — gán cho sản phẩm và dùng làm lọc nhanh trên shop.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={openCreate}
-              className="btn-primary inline-flex items-center gap-1.5 !px-3 !py-2 text-[10px] lg:text-xs"
-            >
-              <MaterialIcon name="add" className="text-lg" />
-              Thêm
-            </button>
-          </header>
-
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              {selectedCount > 0 ? (
-                <>
-                  <span className="rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-3 py-2 text-sm font-medium text-on-surface">
-                    Đã chọn {selectedCount}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={clearSelection}
-                    className="rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-3 py-2 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low"
-                  >
-                    Bỏ chọn
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleBulkDelete}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-200/80 bg-red-50/70 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-100/80"
-                  >
-                    <MaterialIcon name="delete" className="text-base" />
-                    Xóa đã chọn
-                  </button>
-                </>
-              ) : (
-                <p className="text-sm text-on-surface-variant">
-                  {categories.length} danh mục
-                </p>
-              )}
-            </div>
-          </div>
+        <AdminPageHeader
+          title="Danh mục sản phẩm"
+          subtitle="Quản lý danh mục — gán cho sản phẩm và dùng làm lọc nhanh trên shop."
+          actions={<Button icon="add" onClick={openCreate}>Thêm danh mục</Button>}
+        />
+        <div className="flex flex-1 flex-col gap-4 px-4 pb-4 lg:px-8 lg:pb-8">
+          <Toolbar>
+            {selectedCount > 0 ? (
+              <>
+                <Badge tone="brand">Đã chọn {selectedCount}</Badge>
+                <Button variant="ghost" onClick={clearSelection}>Bỏ chọn</Button>
+                <Button variant="danger" icon="delete" onClick={handleBulkDelete}>Xóa đã chọn</Button>
+              </>
+            ) : (
+              <p className="text-sm text-on-surface-variant">{categories.length} danh mục</p>
+            )}
+          </Toolbar>
 
           {error ? (
-            <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600" role="alert">
+            <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
               {error}
             </p>
           ) : null}
 
           {isLoading ? (
-            <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải...</p>
-          ) : categories.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-outline-variant/40 bg-surface-container-lowest px-6 py-16 text-center">
-              <MaterialIcon name="category" className="text-4xl text-outline" />
-              <p className="mt-3 text-sm font-medium text-on-surface">Chưa có danh mục</p>
-              <button
-                type="button"
-                onClick={openCreate}
-                className="btn-primary mt-5 inline-flex items-center gap-2"
-              >
-                <MaterialIcon name="add" className="text-lg" />
-                Thêm danh mục
-              </button>
+            <div className="space-y-2">
+              {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12 rounded-xl" />)}
             </div>
+          ) : categories.length === 0 ? (
+            <EmptyState
+              icon="category"
+              title="Chưa có danh mục"
+              action={<Button icon="add" onClick={openCreate}>Thêm danh mục</Button>}
+            />
           ) : (
-            <div>
-            <div className="glass-card overflow-hidden rounded-xl">
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-sm">
-                  <thead className="border-b border-white/55 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                    <tr>
-                      <th className="px-4 py-3">
+            <Table dense>
+              <thead>
+                <tr>
+                  <Th className="w-10">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-primary"
+                      checked={allSelected}
+                      onChange={toggleSelectAll}
+                      aria-label="Chọn tất cả"
+                    />
+                  </Th>
+                  <Th>Icon</Th>
+                  <Th>Tên</Th>
+                  <Th>Slug</Th>
+                  <Th>Lọc nhanh</Th>
+                  <Th>Trạng thái</Th>
+                  <Th><span className="sr-only">Thao tác</span></Th>
+                </tr>
+              </thead>
+              <tbody>
+                {desktopCategories.map((category) => {
+                  const checked = selectedIds.includes(category.id)
+                  return (
+                    <Tr
+                      key={category.id}
+                      tabIndex={0}
+                      onClick={() => openEdit(category)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          openEdit(category)
+                        }
+                      }}
+                      className={[!category.active ? 'opacity-55' : '', checked ? 'bg-primary/5' : ''].join(' ')}
+                    >
+                      <Td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
-                          className="accent-primary"
-                          checked={allSelected}
-                          onChange={toggleSelectAll}
-                          aria-label="Chọn tất cả"
+                          className="h-4 w-4 accent-primary"
+                          checked={checked}
+                          onChange={() => toggleSelect(category.id)}
+                          aria-label={`Chọn ${category.name}`}
                         />
-                      </th>
-                      <th className="px-4 py-3">Icon</th>
-                      <th className="px-4 py-3">Tên</th>
-                      <th className="px-4 py-3">Slug</th>
-                      <th className="px-4 py-3">Lọc nhanh</th>
-                      <th className="px-4 py-3">Trạng thái</th>
-                      <th className="px-4 py-3" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-surface-container">
-                    {desktopCategories.map((category) => {
-                      const checked = selectedIds.includes(category.id)
-                      return (
-                        <tr
-                          key={category.id}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => openEdit(category)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault()
-                              openEdit(category)
-                            }
-                          }}
-                          className={[
-                            'cursor-pointer transition-colors hover:bg-surface-container-low/60',
-                            !category.active ? 'opacity-50' : '',
-                            checked ? 'bg-primary/5' : '',
-                          ].join(' ')}
-                        >
-                          <td
-                            className="px-4 py-3"
-                            onClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => e.stopPropagation()}
-                          >
-                            <input
-                              type="checkbox"
-                              className="accent-primary"
-                              checked={checked}
-                              onChange={() => toggleSelect(category.id)}
-                              aria-label={`Chọn ${category.name}`}
-                            />
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container-low text-primary">
-                              <MaterialIcon name="label" className="text-lg" />
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="font-medium text-on-surface">{category.name}</p>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-on-surface-variant">
-                            {category.slug || '—'}
-                          </td>
-                          <td className="px-4 py-3">
-                            {category.showInQuickFilter ? (
-                              <span className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                                <MaterialIcon name="filter_alt" className="text-sm" />
-                                Có
-                              </span>
-                            ) : (
-                              <span className="text-xs text-on-surface-variant">Không</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3">
-                            {category.active ? (
-                              <span className="text-xs font-medium text-emerald-700">Đang hiện</span>
-                            ) : (
-                              <span className="text-xs font-medium text-outline">Đã ẩn</span>
-                            )}
-                          </td>
-                          <td
-                            className="whitespace-nowrap px-4 py-3 text-right"
-                            onClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => e.stopPropagation()}
-                          >
-                            <CategoryMoreMenu
-                              category={category}
-                              disabled={busy}
-                              onEdit={openEdit}
-                              onToggleQuick={handleToggleQuick}
-                              onToggleActive={handleToggleActive}
-                              onDelete={handleDelete}
-                            />
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            </div>
+                      </Td>
+                      <Td>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container text-primary">
+                          <MaterialIcon name="label" className="text-lg" />
+                        </div>
+                      </Td>
+                      <Td className="font-medium text-on-surface">{category.name}</Td>
+                      <Td className="whitespace-nowrap font-mono text-xs text-on-surface-variant">{category.slug || '—'}</Td>
+                      <Td>
+                        {category.showInQuickFilter ? (
+                          <Badge tone="brand">Có</Badge>
+                        ) : (
+                          <span className="text-xs text-on-surface-variant">Không</span>
+                        )}
+                      </Td>
+                      <Td>
+                        {category.active ? <Badge tone="success" dot>Đang hiện</Badge> : <Badge>Đã ẩn</Badge>}
+                      </Td>
+                      <Td className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        <CategoryMoreMenu
+                          category={category}
+                          disabled={busy}
+                          onEdit={openEdit}
+                          onToggleQuick={handleToggleQuick}
+                          onToggleActive={handleToggleActive}
+                          onDelete={handleDelete}
+                        />
+                      </Td>
+                    </Tr>
+                  )
+                })}
+              </tbody>
+            </Table>
           )}
         </div>
 
         {!isLoading && categories.length > 0 ? (
-          <div className="sticky bottom-0 z-10 mt-auto border-t border-outline-variant/25 bg-background/95 px-4 py-3 backdrop-blur lg:px-10">
+          <div className="glass-chrome sticky bottom-0 z-10 mt-auto border-t px-4 py-3 lg:px-8">
             <AdminTablePagination page={desktopSafePage} total={categories.length} pageSize={PAGE_SIZE} onPageChange={setDesktopPage} />
           </div>
         ) : null}
@@ -896,7 +832,7 @@ function CategoriesPage() {
         <AdminMobileOverlayShell backTo="/admin/products">
           {({ requestClose }) => renderMobile(requestClose)}
         </AdminMobileOverlayShell>
-        <Outlet />
+        <Outlet context={{ reload }} />
       </>
     )
   }
@@ -904,7 +840,7 @@ function CategoriesPage() {
   return (
     <>
       {renderDesktop()}
-      <Outlet />
+      <Outlet context={{ reload }} />
     </>
   )
 }

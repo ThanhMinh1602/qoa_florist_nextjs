@@ -366,7 +366,7 @@ function ProductImagesField({
             title={isPicking ? 'Đang thêm ảnh' : `Thêm ảnh (${images.length}/${limit})`}
             className={[
               'inline-flex cursor-pointer items-center gap-1 border border-outline-variant/40 bg-white font-medium text-primary',
-              compact ? 'rounded-lg px-2 py-1 text-[11px]' : 'rounded-xl px-3 py-2 text-sm',
+              compact ? 'rounded-lg px-2 py-1 text-xs' : 'rounded-xl px-3 py-2 text-sm',
               canAddMore ? 'hover:bg-surface-container-low' : 'pointer-events-none opacity-60',
             ].join(' ')}
           >
@@ -379,8 +379,8 @@ function ProductImagesField({
       {limitMessage ? (
         <p
           className={[
-            'bg-amber-50 text-amber-800',
-            compact ? 'rounded-lg px-2 py-1.5 text-[11px]' : 'rounded-xl px-3 py-2 text-xs',
+            'bg-warning-soft text-warning',
+            compact ? 'rounded-lg px-2 py-1.5 text-xs' : 'rounded-xl px-3 py-2 text-xs',
           ].join(' ')}
           role="status"
         >
@@ -454,7 +454,7 @@ function ProductImagesField({
                   compact ? 'rounded-lg' : 'h-28 w-28 rounded-xl sm:h-32 sm:w-32',
                   disabled ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
                   isMain
-                    ? 'border-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]'
+                    ? 'border-success shadow-[0_0_0_3px_rgba(61,107,69,0.18)]'
                     : 'border-outline-variant/25',
                   isDragging ? 'scale-[0.96] opacity-40 shadow-none' : 'scale-100',
                   isOver ? 'translate-y-0.5 border-primary/50 shadow-[0_10px_28px_rgba(74,48,32,0.16)]' : '',
@@ -473,10 +473,10 @@ function ProductImagesField({
                   <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <span
                       className={[
-                        'rounded-full border border-white/50 bg-white/35 font-bold tracking-[0.12em] text-emerald-800 uppercase shadow-sm backdrop-blur-md',
+                        'rounded-full border border-white/50 bg-white/35 font-bold tracking-[0.12em] text-success uppercase shadow-sm backdrop-blur-md',
                         compact
                           ? 'px-1 py-0.5 text-[7px]'
-                          : 'px-1.5 py-0.5 text-[8px] sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.16em]',
+                          : 'px-1.5 py-0.5 text-[8px] sm:px-3 sm:py-1.5 sm:text-xs sm:tracking-[0.16em]',
                       ].join(' ')}
                     >
                       Main
@@ -502,7 +502,7 @@ function ProductImagesField({
                   >
                     <span
                       className={[
-                        'flex items-center justify-center rounded-full border border-white/50 bg-black/40 text-white backdrop-blur-md transition hover:bg-red-500/90',
+                        'flex items-center justify-center rounded-full border border-white/50 bg-black/40 text-white backdrop-blur-md transition hover:bg-danger-soft0/90',
                         compact ? 'h-4 w-4' : 'h-5 w-5 sm:h-7 sm:w-7',
                       ].join(' ')}
                     >
@@ -577,14 +577,14 @@ function ProductColorsField({
           >
             <div className="w-[calc(3*7rem+2*0.5rem)] max-w-full sm:w-[calc(3*8rem+2*0.5rem)]">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold tracking-wide text-on-surface-variant uppercase">
+                <p className="text-xs font-semibold tracking-wide text-on-surface-variant uppercase">
                   Màu {index + 1}
                 </p>
                 {!readOnly && !disabled && list.length > 1 ? (
                   <button
                     type="button"
                     onClick={() => removeColor(color.id)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft"
                   >
                     <MaterialIcon name="delete" className="text-base" />
                     Xóa màu
@@ -594,9 +594,11 @@ function ProductColorsField({
               {readOnly || disabled ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span
-                    className="inline-block h-7 w-7 rounded-full border border-outline-variant/40 shadow-sm"
+                    role="img"
+                    className="inline-block h-7 w-7 rounded-full ring-1 ring-line-strong"
                     style={{ backgroundColor: pickerValue }}
-                    title={pickerValue}
+                    title={color.name || pickerValue}
+                    aria-label={`Màu ${color.name || pickerValue}`}
                   />
                   <span className="text-sm font-medium text-on-surface">
                     {color.name || 'Không tên'}
@@ -604,7 +606,7 @@ function ProductColorsField({
                   <span className="font-mono text-xs text-on-surface-variant">{pickerValue}</span>
                   <span
                     className={`text-xs font-semibold tabular-nums ${
-                      Number(color.stock) < 0 ? 'text-red-600' : 'text-on-surface'
+                      Number(color.stock) < 0 ? 'text-danger' : 'text-on-surface'
                     }`}
                   >
                     Tồn {color.stock ?? 0}
@@ -641,7 +643,7 @@ function ProductColorsField({
                     />
                   </div>
                   <label className="flex items-center gap-2">
-                    <span className="shrink-0 text-[11px] font-medium text-on-surface-variant">
+                    <span className="shrink-0 text-xs font-medium text-on-surface-variant">
                       Tồn kho
                     </span>
                     <NumericInput
@@ -654,7 +656,7 @@ function ProductColorsField({
                       onChange={(next) => updateColorStock(color.id, next)}
                       placeholder="0"
                       className={`min-w-0 flex-1 rounded-lg border border-outline-variant/30 bg-white px-2.5 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-primary/20 ${
-                        Number(color.stock) < 0 ? '!text-red-600' : ''
+                        Number(color.stock) < 0 ? '!text-danger' : ''
                       }`}
                       aria-label={`Tồn kho màu ${color.name || index + 1}`}
                     />
@@ -741,7 +743,7 @@ function ProductFormDialog({
     ? 'mb-1 block text-xs font-medium text-on-surface'
     : 'mb-1 block font-medium text-on-surface'
   const sectionTitleClass =
-    'text-[10px] font-semibold tracking-wide text-on-surface-variant uppercase'
+    'text-xs font-semibold text-on-surface-variant'
 
   useEffect(() => {
     if (!open) {
@@ -890,7 +892,7 @@ function ProductFormDialog({
               type="button"
               disabled={quickCategoryBusy || !quickCategoryName.trim()}
               onClick={handleQuickCreateCategory}
-              className="btn-primary shrink-0 !rounded-lg !px-3 !py-2 text-[10px] disabled:opacity-50"
+              className="inline-flex h-10 shrink-0 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-container disabled:opacity-50"
             >
               {quickCategoryBusy ? '...' : 'Thêm'}
             </button>
@@ -1003,7 +1005,7 @@ function ProductFormDialog({
               type="button"
               disabled={quickCategoryBusy || !quickCategoryName.trim()}
               onClick={handleQuickCreateCategory}
-              className="btn-primary shrink-0 !px-3 !py-2 text-[10px] disabled:opacity-50"
+              className="inline-flex h-10 shrink-0 items-center rounded-xl bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-container disabled:opacity-50"
             >
               {quickCategoryBusy ? '...' : 'Thêm'}
             </button>
@@ -1088,7 +1090,7 @@ function ProductFormDialog({
                   aria-invalid={Boolean(duplicateName)}
                   className={fieldClass}
                 />
-                {duplicateName && <span role="alert" className="mt-1 block text-xs text-red-600">Tên sản phẩm đã tồn tại: “{duplicateName}”.</span>}
+                {duplicateName && <span role="alert" className="mt-1 block text-xs text-danger">Tên sản phẩm đã tồn tại: “{duplicateName}”.</span>}
               </label>
             </div>
             <label className="block">
@@ -1107,7 +1109,7 @@ function ProductFormDialog({
 
         <div className="p-2.5">
           <h3 className={sectionTitleClass}>Màu hoa & ảnh</h3>
-          <p className="mt-1 text-[11px] text-on-surface-variant">Mỗi màu tối đa 3 ảnh</p>
+          <p className="mt-1 text-xs text-on-surface-variant">Mỗi màu tối đa 3 ảnh</p>
           <div className="mt-1.5">
             <ProductColorsField
               colors={values.colors || []}
@@ -1121,9 +1123,9 @@ function ProductFormDialog({
               compact
             />
           </div>
-          <p className="mt-2 text-[11px] text-on-surface-variant">
+          <p className="mt-2 text-xs text-on-surface-variant">
             Tổng tồn:{' '}
-            <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`}>
+            <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-danger' : 'text-on-surface'}`}>
               {sumColorStocks(values.colors)}
             </span>
           </p>
@@ -1180,7 +1182,7 @@ function ProductFormDialog({
       </section>
 
       {formError ? (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">
+        <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
           {formError}
         </p>
       ) : null}
@@ -1221,7 +1223,7 @@ function ProductFormDialog({
             aria-invalid={Boolean(duplicateName)}
             className={fieldClass}
           />
-          {duplicateName && <span role="alert" className="mt-1 block text-xs text-red-600">Tên sản phẩm đã tồn tại: “{duplicateName}”.</span>}
+          {duplicateName && <span role="alert" className="mt-1 block text-xs text-danger">Tên sản phẩm đã tồn tại: “{duplicateName}”.</span>}
         </label>
       </div>
 
@@ -1247,9 +1249,9 @@ function ProductFormDialog({
         onRemoveCloudImage={onRemoveCloudImage}
         disabled={false}
       />
-      <p className="text-[11px] text-on-surface-variant">
+      <p className="text-xs text-on-surface-variant">
         Tổng tồn:{' '}
-        <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`}>
+        <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-danger' : 'text-on-surface'}`}>
           {sumColorStocks(values.colors)}
         </span>
       </p>
@@ -1299,7 +1301,7 @@ function ProductFormDialog({
       </label>
 
       {formError ? (
-        <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600" role="alert">
+        <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
           {formError}
         </p>
       ) : null}
@@ -1325,7 +1327,7 @@ function ProductFormDialog({
         <button
           type="button"
           onClick={onDelete}
-          className="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 sm:ml-auto"
+          className="rounded-xl border border-danger/30 px-4 py-2.5 text-sm font-medium text-danger hover:bg-danger-soft sm:ml-auto"
         >
           Xóa sản phẩm
         </button>
@@ -1365,7 +1367,7 @@ function ProductFormDialog({
             />
           <p className="mt-3 text-xs text-on-surface-variant">
             Tổng tồn:{' '}
-            <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`}>
+            <span className={`font-semibold tabular-nums ${Number(values.stock) < 0 ? 'text-danger' : 'text-on-surface'}`}>
               {sumColorStocks(values.colors)}
             </span>
           </p>
@@ -1419,7 +1421,7 @@ function ProductFormDialog({
                     className={fieldClass}
                   />
                 )}
-                {!readOnly && duplicateName && <p role="alert" className="mt-1 text-xs text-red-600">Tên sản phẩm đã tồn tại: “{duplicateName}”.</p>}
+                {!readOnly && duplicateName && <p role="alert" className="mt-1 text-xs text-danger">Tên sản phẩm đã tồn tại: “{duplicateName}”.</p>}
               </div>
             </div>
             <div>
@@ -1517,7 +1519,7 @@ function ProductFormDialog({
                 <span
                   className={
                     values.active
-                      ? 'font-medium text-emerald-700'
+                      ? 'font-medium text-success'
                       : 'font-medium text-on-surface-variant'
                   }
                 >
@@ -1539,7 +1541,7 @@ function ProductFormDialog({
         </section>
 
         {!readOnly && formError ? (
-          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600" role="alert">
+          <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
             {formError}
           </p>
         ) : null}
@@ -1563,11 +1565,11 @@ function ProductFormDialog({
     if (!open) return null
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-        <header className="flex shrink-0 items-center gap-2 border-b border-outline-variant/25 bg-surface-container-lowest px-3 py-2">
+        <header className="flex shrink-0 items-center gap-2 border-b border-line bg-surface-container-lowest px-3 py-2">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container-low"
             aria-label="Quay lại"
           >
             <MaterialIcon name="arrow_back" className="text-xl" />
@@ -1592,7 +1594,7 @@ function ProductFormDialog({
               <button
                 type="button"
                 onClick={onDelete}
-                className="rounded-xl border border-red-200/80 bg-red-50/50 px-4 py-3 text-sm font-medium text-red-600 transition active:bg-red-50"
+                className="min-h-12 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger transition"
               >
                 Xóa
               </button>
@@ -1603,7 +1605,7 @@ function ProductFormDialog({
               type="submit"
               form={formId}
               className={[
-                'rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(74,48,32,0.22)] transition active:bg-primary-container',
+                'min-h-12 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-primary shadow-card transition active:bg-primary-container',
                 onDelete ? '' : 'col-span-2',
               ].join(' ')}
             >

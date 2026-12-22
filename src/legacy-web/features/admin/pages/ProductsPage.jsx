@@ -20,7 +20,8 @@ import { useIsLgUp } from '../../../hooks/useMediaQuery'
 import ProductColorSwatches from '../components/ProductColorSwatches'
 import AdminTablePagination from '../components/AdminTablePagination'
 import AdminFloatingMenu from '../components/AdminFloatingMenu'
-import NotificationBell from '../components/NotificationBell'
+import AdminPageHeader from '../components/AdminPageHeader'
+import { Badge, Button, Card, EmptyState, IconButton, Skeleton, Table, Td, Th, Toolbar, Tr } from '../../../components/ui'
 import QuickRestockDialog from '../components/QuickRestockDialog'
 import ProductsListMobile, { ProductsListMobileSkeleton } from '../mobile/ProductsListMobile'
 
@@ -42,7 +43,7 @@ function buildPageButtons(totalPages, safePage) {
 }
 
 const actionBtnClass =
-  'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/55 bg-white/40 text-xs font-semibold backdrop-blur-md transition hover:bg-white/70 hover:shadow-sm disabled:opacity-50'
+  'inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-surface-container-lowest text-xs font-semibold transition hover:border-primary/30 hover:bg-surface-container-low disabled:opacity-50'
 
 
 function ProductMoreMenu({ product, disabled, onRestock, onHide, onShow, onDelete }) {
@@ -102,7 +103,7 @@ function ProductMoreMenu({ product, disabled, onRestock, onHide, onShow, onDelet
               }}
               className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
             >
-              <MaterialIcon name="visibility" className="text-base text-emerald-700" />
+              <MaterialIcon name="visibility" className="text-base text-success" />
               Hiện sản phẩm
             </button>
           )}
@@ -114,7 +115,7 @@ function ProductMoreMenu({ product, disabled, onRestock, onHide, onShow, onDelet
               setOpen(false)
               onDelete(product)
             }}
-            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-red-600 hover:bg-red-50/80 disabled:opacity-50"
+            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
           >
             <MaterialIcon name="delete" className="text-base" />
             Xóa sản phẩm
@@ -153,7 +154,7 @@ function ProductThumb({ product }) {
   const src = product.mainImage || product.images?.find((image) => image.isMain)?.url || product.images?.[0]?.url
   if (!src) {
     return (
-      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container-low text-primary-fixed-dim">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-container text-outline">
         <MaterialIcon name="image" className="text-lg" />
       </div>
     )
@@ -162,7 +163,7 @@ function ProductThumb({ product }) {
     <img
       src={cloudinaryUrl(src, { width: 80 })}
       alt=""
-      className="h-10 w-10 rounded-lg object-cover"
+      className="h-11 w-11 shrink-0 rounded-lg bg-surface-container object-cover"
       loading="lazy"
       decoding="async"
     />
@@ -219,10 +220,8 @@ function ProductsPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const next = search.trim()
-      setDebouncedSearch((prev) => {
-        if (prev !== next) setPage(1)
-        return next
-      })
+      setDebouncedSearch(next)
+      setPage(1)
     }, SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
   }, [search])
@@ -522,14 +521,14 @@ function ProductsPage() {
   // Mobile: shell giống đơn hàng — header / list / pagination
   if (!isLgUp) {
     const iconBtn =
-      'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/40 text-primary hover:bg-surface-container-low'
+      'inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line-strong text-primary hover:bg-surface-container-low'
     const showTools = toolsOpen
     const listError = pageError || error
 
     return (
       <>
         <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-          <header className="shrink-0 border-b border-outline-variant/25 bg-surface-container-lowest">
+          <header className="shrink-0 border-b border-line bg-surface-container-lowest">
             <div className="flex items-center gap-2 px-3 py-2">
               <h2 className="min-w-0 flex-1 truncate font-display text-base text-primary">
                 Sản phẩm
@@ -543,7 +542,7 @@ function ProductsPage() {
               <button
                 type="button"
                 onClick={openCreate}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white hover:bg-primary-container"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary-container"
                 title="Thêm sản phẩm"
                 aria-label="Thêm sản phẩm"
               >
@@ -561,14 +560,14 @@ function ProductsPage() {
               aria-hidden={!showTools}
             >
               <div className="min-h-0 overflow-hidden">
-                <div className="space-y-1.5 border-t border-outline-variant/20 px-2 pb-2 pt-1.5">
+                <div className="space-y-1.5 border-t border-line px-2 pb-2 pt-1.5">
                   {selectedCount > 0 ? (
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-on-surface-variant">{selectedCount} chọn</span>
+                      <span className="text-xs text-on-surface-variant">{selectedCount} chọn</span>
                       <button
                         type="button"
                         onClick={clearSelection}
-                        className="rounded-md px-2 py-1 text-[11px] text-on-surface-variant hover:bg-surface-container-low"
+                        className="min-h-10 rounded-lg px-3 text-xs text-on-surface-variant hover:bg-surface-container-low"
                       >
                         Bỏ
                       </button>
@@ -576,7 +575,7 @@ function ProductsPage() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleBulkDelete()}
-                        className="rounded-md bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-600 disabled:opacity-50"
+                        className="min-h-10 rounded-lg bg-danger-soft px-3 text-xs font-semibold text-danger disabled:opacity-50"
                       >
                         Xóa
                       </button>
@@ -589,16 +588,18 @@ function ProductsPage() {
                       onChange={(event) => setSearch(event.target.value)}
                       placeholder="Mã / tên sản phẩm…"
                       tabIndex={showTools ? 0 : -1}
-                      className="min-w-0 flex-1 rounded-lg border border-outline-variant/25 bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
+                      aria-label="Tìm mã hoặc tên sản phẩm"
+                      className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12"
                     />
-                    <Link to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'} className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${lowStockOnly ? 'bg-primary text-white' : 'border border-outline-variant/30 text-primary'}`}>
+                    <Link to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'} aria-pressed={lowStockOnly}
+                      className={`inline-flex h-11 items-center rounded-xl px-3 text-xs font-semibold ${lowStockOnly ? 'bg-primary text-on-primary' : 'border border-line-strong text-primary'}`}>
                       Sắp hết hàng
                     </Link>
                     {pagedProducts.length > 0 ? (
-                      <label className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] text-on-surface-variant">
+                      <label className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-xs text-on-surface-variant">
                         <input
                           type="checkbox"
-                          className="h-3.5 w-3.5 rounded border-outline-variant"
+                          className="h-5 w-5 accent-primary"
                           checked={allMobileSelected}
                           onChange={toggleSelectAllMobile}
                         />
@@ -613,7 +614,7 @@ function ProductsPage() {
 
           {listError ? (
             <p
-              className="mx-2 mt-2 shrink-0 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600"
+              className="mx-2 mt-2 shrink-0 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger"
               role="alert"
             >
               {listError}
@@ -644,9 +645,9 @@ function ProductsPage() {
           </div>
 
           {total > 0 ? (
-            <div className="relative z-10 mt-auto shrink-0 border-t border-outline-variant/25 bg-surface-container-lowest">
+            <div className="relative z-10 mt-auto shrink-0 glass-chrome border-t">
               <div className="flex items-center justify-between gap-2 px-2 py-2">
-                <p className="text-[11px] text-on-surface-variant">
+                <p className="text-xs tabular-nums text-on-surface-variant">
                   {pageFrom}–{pageTo}/{total}
                 </p>
                 <div className="flex items-center gap-1">
@@ -654,13 +655,13 @@ function ProductsPage() {
                     type="button"
                     disabled={safePage <= 1 || isLoadingPage}
                     onClick={() => setPage((current) => Math.max(1, current - 1))}
-                    className="rounded-md border border-outline-variant/40 px-2 py-1 text-[11px] disabled:opacity-40"
+                    className="h-11 min-w-11 rounded-xl border border-line-strong px-3 text-sm disabled:opacity-40"
                   >
                     ‹
                   </button>
                   {pageButtons.map((item, index) =>
                     item === '…' ? (
-                      <span key={`gap-${index}`} className="px-0.5 text-[11px] text-outline">
+                      <span key={`gap-${index}`} className="px-0.5 text-xs text-outline">
                         …
                       </span>
                     ) : (
@@ -670,10 +671,10 @@ function ProductsPage() {
                         disabled={isLoadingPage}
                         onClick={() => setPage(item)}
                         className={[
-                          'min-w-6 rounded-md px-1.5 py-1 text-[11px] font-medium',
+                          'h-11 min-w-11 rounded-xl px-2 text-sm font-medium tabular-nums',
                           item === safePage
-                            ? 'bg-primary text-white'
-                            : 'border border-outline-variant/40 text-on-surface',
+                            ? 'bg-primary text-on-primary'
+                            : 'border border-line-strong text-on-surface',
                         ].join(' ')}
                       >
                         {item}
@@ -684,7 +685,7 @@ function ProductsPage() {
                     type="button"
                     disabled={safePage >= totalPages || isLoadingPage}
                     onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                    className="rounded-md border border-outline-variant/40 px-2 py-1 text-[11px] disabled:opacity-40"
+                    className="h-11 min-w-11 rounded-xl border border-line-strong px-3 text-sm disabled:opacity-40"
                   >
                     ›
                   </button>
@@ -709,9 +710,19 @@ function ProductsPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-20 border-b border-outline-variant/25 bg-background/95 px-4 py-4 backdrop-blur lg:px-10">
-        <div className="flex items-center gap-4">
-          <h2 className="shrink-0 font-display text-2xl text-primary">Quản lý sản phẩm</h2>
+      <AdminPageHeader
+        title="Quản lý sản phẩm"
+        actions={
+          <>
+            <Button as={Link} to="/admin/categories" variant="secondary" icon="category">Danh mục</Button>
+            <Button as={Link} to="/admin/accessories" variant="secondary" icon="redeem">Phụ kiện</Button>
+            <Button icon="add" onClick={openCreate}>Thêm sản phẩm</Button>
+          </>
+        }
+      />
+
+      <div className="flex flex-1 flex-col gap-4 px-4 pb-4 lg:px-8 lg:pb-8">
+        <Toolbar>
           <ImeInput
             type="search"
             value={search}
@@ -719,244 +730,166 @@ function ProductsPage() {
               setSearch(e.target.value)
               setDesktopPage(1)
             }}
+            aria-label="Tìm mã hoặc tên sản phẩm"
             placeholder="Tìm mã, tên..."
-            className="min-w-0 max-w-md flex-1 rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-4 py-2.5 text-sm text-on-surface outline-none ring-primary/20 transition focus:ring-2"
+            className="h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none transition hover:border-primary/30 focus:border-primary focus:ring-[3px] focus:ring-primary/12 sm:w-72"
           />
-          <Link to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'} className={`rounded-xl px-3 py-2.5 text-xs font-semibold ${lowStockOnly ? 'bg-primary text-white' : 'border border-outline-variant/30 bg-white text-primary'}`}>
-            Sắp hết hàng
-          </Link>
-          <Link
-            to="/admin/products/inventory"
-            className="rounded-xl border border-outline-variant/30 bg-white px-3 py-2.5 text-xs font-semibold text-primary"
+          <Button
+            as={Link}
+            to={lowStockOnly ? '/admin/products' : '/admin/products?stock=low'}
+            variant={lowStockOnly ? 'primary' : 'secondary'}
+            icon="warning"
+            aria-pressed={lowStockOnly}
           >
-            Tồn &amp; ưu tiên
-          </Link>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <NotificationBell compact />
-            <Link
-              to="/admin/categories"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 px-3 text-xs font-semibold text-primary hover:bg-surface-container-low"
-            >
-              <MaterialIcon name="category" className="text-lg" />
-              Danh mục
-            </Link>
-            <Link
-              to="/admin/accessories"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-variant/40 px-3 text-xs font-semibold text-primary hover:bg-surface-container-low"
-            >
-              <MaterialIcon name="redeem" className="text-lg" />
-              Phụ kiện
-            </Link>
-            <button
-              type="button"
-              onClick={openCreate}
-              className="btn-primary inline-flex items-center gap-1.5 !px-3 !py-2 text-xs"
-            >
-              <MaterialIcon name="add" className="text-lg" />
-              Thêm
-            </button>
-          </div>
-        </div>
+            Sắp hết hàng
+          </Button>
+          <Button as={Link} to="/admin/products/inventory" variant="secondary" icon="inventory_2">Tồn &amp; ưu tiên</Button>
           {selectedCount > 0 ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-3 py-2 text-sm font-medium text-on-surface">
-                Đã chọn {selectedCount}
-              </span>
-              <button
-                type="button"
-                onClick={clearSelection}
-                className="rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-3 py-2 text-sm font-medium text-on-surface-variant hover:bg-surface-container-low"
-              >
-                Bỏ chọn
-              </button>
-              <button
-                type="button"
-                onClick={handleBulkDelete}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200/80 bg-red-50/70 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-100/80"
-              >
-                <MaterialIcon name="delete" className="text-base" />
-                Xóa đã chọn
-              </button>
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              <Badge tone="brand">Đã chọn {selectedCount}</Badge>
+              <Button variant="ghost" onClick={clearSelection}>Bỏ chọn</Button>
+              <Button variant="danger" icon="delete" onClick={handleBulkDelete}>Xóa đã chọn</Button>
             </div>
           ) : null}
-      </header>
-
-      <div className="flex flex-1 flex-col gap-4 px-4 pb-4 pt-4 lg:gap-6 lg:px-10 lg:pb-10 lg:pt-6">
+        </Toolbar>
 
         {error ? (
-          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600" role="alert">
+          <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
             {error}
           </p>
         ) : null}
 
         {isLoading ? (
-          <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải...</p>
-        ) : filtered.length === 0 ? (
-          <div className="space-y-3">
-            <div className="flex items-center justify-end lg:hidden">
-              <button
-                type="button"
-                onClick={openCreate}
-                className="btn-primary inline-flex h-9 w-9 items-center justify-center !p-0"
-                title="Thêm sản phẩm"
-                aria-label="Thêm sản phẩm"
-              >
-                <MaterialIcon name="add" className="text-xl" />
-              </button>
-            </div>
-            <div className="rounded-2xl border border-dashed border-outline-variant/40 bg-surface-container-lowest px-6 py-16 text-center">
-              <MaterialIcon name="inventory_2" className="text-4xl text-outline" />
-              <p className="mt-3 text-sm font-medium text-on-surface">Chưa có sản phẩm</p>
-            </div>
+          <div className="space-y-2">
+            {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-14 rounded-xl" />)}
           </div>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon="inventory_2"
+            title="Chưa có sản phẩm"
+            action={<Button icon="add" onClick={openCreate}>Thêm sản phẩm</Button>}
+          />
         ) : isLgUp ? (
-          <div className="glass-card overflow-hidden rounded-xl">
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-white/55 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                  <tr>
-                    <th className="px-4 py-3">
+          <Table dense>
+            <thead>
+              <tr>
+                <Th className="w-10">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-primary"
+                    checked={allFilteredSelected}
+                    onChange={toggleSelectAllFiltered}
+                    aria-label="Chọn tất cả"
+                  />
+                </Th>
+                <Th>Ảnh</Th>
+                <Th>Mã</Th>
+                <Th>Tên</Th>
+                <Th>Danh mục</Th>
+                <Th numeric>Giá vốn</Th>
+                <Th numeric>Giá bán</Th>
+                <Th numeric>Lợi nhuận</Th>
+                <Th numeric>Đã bán</Th>
+                <Th>Tồn kho</Th>
+                <Th><span className="sr-only">Thao tác</span></Th>
+              </tr>
+            </thead>
+            <tbody>
+              {desktopProducts.map((product) => {
+                const checked = selectedIds.includes(product.id)
+                const negative = Number(product.stock) < 0
+                return (
+                  <Tr
+                    key={product.id}
+                    tabIndex={0}
+                    onClick={() => openEdit(product)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        openEdit(product)
+                      }
+                    }}
+                    className={[!product.active ? 'opacity-55' : '', checked ? 'bg-primary/5' : ''].join(' ')}
+                  >
+                    <Td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
-                        className="accent-primary"
-                        checked={allFilteredSelected}
-                        onChange={toggleSelectAllFiltered}
-                        aria-label="Chọn tất cả"
+                        className="h-4 w-4 accent-primary"
+                        checked={checked}
+                        onChange={() => toggleSelect(product.id)}
+                        aria-label={`Chọn ${product.name}`}
                       />
-                    </th>
-                    <th className="px-4 py-3">Ảnh</th>
-                    <th className="px-4 py-3">Mã</th>
-                    <th className="px-4 py-3">Tên</th>
-                    <th className="px-4 py-3">Danh mục</th>
-                    <th className="px-4 py-3">Giá vốn</th>
-                    <th className="px-4 py-3">Giá bán</th>
-                    <th className="px-4 py-3">Lợi nhuận</th>
-                    <th className="px-4 py-3">Đã bán</th>
-                    <th className="px-4 py-3">Tồn kho</th>
-                    <th className="px-4 py-3" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-surface-container">
-                  {desktopProducts.map((product) => {
-                    const checked = selectedIds.includes(product.id)
-                    return (
-                      <tr
-                        key={product.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => openEdit(product)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            openEdit(product)
-                          }
-                        }}
-                        className={[
-                          'cursor-pointer transition-colors hover:bg-surface-container-low/60',
-                          !product.active ? 'opacity-50' : '',
-                          checked ? 'bg-primary/5' : '',
-                        ].join(' ')}
-                      >
-                        <td
-                          className="px-4 py-3"
-                          onClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            type="checkbox"
-                            className="accent-primary"
-                            checked={checked}
-                            onChange={() => toggleSelect(product.id)}
-                            aria-label={`Chọn ${product.name}`}
-                          />
-                        </td>
-                        <td className="px-4 py-3">
-                          <ProductThumb product={product} />
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-bold">
-                          {product.code}
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-on-surface">{product.name}</p>
-                          <ProductColorSwatches colors={product.colors} className="max-w-xs" />
-                        </td>
-                        <td className="max-w-[180px] px-4 py-3 text-xs text-on-surface-variant">
-                          {(product.categories || []).length
-                            ? product.categories.map((item) => item.name).join(', ')
-                            : '—'}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">{formatMoney(product.costPrice)}</td>
-                        <td className="whitespace-nowrap px-4 py-3 font-medium">
-                          {formatMoney(product.sellPrice)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-emerald-700">
-                          {formatMoney(product.profit)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-medium text-on-surface">
-                          {product.soldCount || 0}
-                        </td>
-                        <td className={`max-w-[220px] px-4 py-3 text-xs font-semibold tabular-nums ${Number(product.stock) < 0 ? 'text-red-600' : 'text-on-surface'}`} title={formatProductStockLabel(product)}>
-                          <span className="line-clamp-2 whitespace-normal">{formatProductStockLabel(product)}</span>
-                        </td>
-                        <td
-                          className="whitespace-nowrap px-4 py-3 text-right"
-                          onClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => e.stopPropagation()}
-                        >
-                          <ProductActionButtons
-                            product={product}
-                            disabled={isBusy || restockBusy}
-                            onRestock={openRestock}
-                            onToggleActive={(item, active) =>
-                              active ? handleActivate(item) : handleDeactivate(item)
-                            }
-                            onDelete={handleDelete}
-                          />
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                    </Td>
+                    <Td><ProductThumb product={product} /></Td>
+                    <Td className="whitespace-nowrap font-mono text-xs font-semibold">{product.code}</Td>
+                    <Td>
+                      <p className="font-medium text-on-surface">
+                        {product.name}
+                        {!product.active ? <Badge className="ml-2">Đã ẩn</Badge> : null}
+                      </p>
+                      <ProductColorSwatches colors={product.colors} className="max-w-xs" />
+                    </Td>
+                    <Td className="max-w-[180px] text-xs text-on-surface-variant">
+                      {(product.categories || []).length
+                        ? product.categories.map((item) => item.name).join(', ')
+                        : '—'}
+                    </Td>
+                    <Td numeric>{formatMoney(product.costPrice)}</Td>
+                    <Td numeric className="font-medium">{formatMoney(product.sellPrice)}</Td>
+                    <Td numeric className="text-success">{formatMoney(product.profit)}</Td>
+                    <Td numeric>{product.soldCount || 0}</Td>
+                    <Td className="max-w-[220px]" title={formatProductStockLabel(product)}>
+                      {negative ? (
+                        <Badge tone="danger" dot>Tồn âm</Badge>
+                      ) : null}
+                      <span className={`line-clamp-2 whitespace-normal text-xs font-semibold tabular-nums ${negative ? 'mt-1 block text-danger' : 'text-on-surface'}`}>
+                        {formatProductStockLabel(product)}
+                      </span>
+                    </Td>
+                    <Td className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <ProductActionButtons
+                        product={product}
+                        disabled={isBusy || restockBusy}
+                        onRestock={openRestock}
+                        onToggleActive={(item, active) =>
+                          active ? handleActivate(item) : handleDeactivate(item)
+                        }
+                        onDelete={handleDelete}
+                      />
+                    </Td>
+                  </Tr>
+                )
+              })}
+            </tbody>
+          </Table>
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <label className="glass-card inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-on-surface">
+              <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface-container-lowest px-3 text-sm text-on-surface">
                 <input
                   type="checkbox"
-                  className="accent-primary"
+                  className="h-4 w-4 accent-primary"
                   checked={allFilteredSelected}
                   onChange={toggleSelectAllFiltered}
                 />
                 Chọn tất cả ({filtered.length})
               </label>
-              <button
-                type="button"
-                onClick={openCreate}
-                className="btn-primary inline-flex h-9 w-9 shrink-0 items-center justify-center !p-0"
-                title="Thêm sản phẩm"
-                aria-label="Thêm sản phẩm"
-              >
-                <MaterialIcon name="add" className="text-xl" />
-              </button>
+              <IconButton icon="add" label="Thêm sản phẩm" variant="primary" onClick={openCreate} />
             </div>
             {filtered.map((product) => {
               const checked = selectedIds.includes(product.id)
+              const negative = Number(product.stock) < 0
               return (
-                <div
+                <Card
                   key={product.id}
-                  className={[
-                    'rounded-2xl border border-outline-variant/25 bg-surface-container-lowest p-3 shadow-sm',
-                    !product.active ? 'opacity-60' : '',
-                    checked ? 'border-primary/30 bg-primary/5' : '',
-                  ].join(' ')}
+                  padding="sm"
+                  className={[!product.active ? 'opacity-60' : '', checked ? 'border-primary/40 bg-primary/5' : ''].join(' ')}
                 >
                   <div className="flex items-center gap-2.5">
                     <input
                       type="checkbox"
-                      className="shrink-0 accent-primary"
+                      className="h-5 w-5 shrink-0 accent-primary"
                       checked={checked}
                       onChange={() => toggleSelect(product.id)}
                       aria-label={`Chọn ${product.name}`}
@@ -964,25 +897,18 @@ function ProductsPage() {
                     <button
                       type="button"
                       onClick={() => openEdit(product)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
                     >
                       <ProductThumb product={product} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-on-surface">
-                          {product.name}
-                        </p>
+                        <p className="truncate text-sm font-semibold text-on-surface">{product.name}</p>
                         <ProductColorSwatches colors={product.colors} />
-                        <p className="mt-0.5 text-sm font-semibold text-primary">
-                          {formatMoney(product.sellPrice)}
-                        </p>
-                        <p className={`mt-0.5 text-xs font-medium ${Number(product.stock) < 0 ? 'text-red-600' : 'text-on-surface-variant'}`}>
+                        <p className="mt-0.5 text-sm font-semibold tabular-nums text-primary">{formatMoney(product.sellPrice)}</p>
+                        <p className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${negative ? 'text-danger' : 'text-on-surface-variant'}`}>
+                          {negative ? <Badge tone="danger" dot>Tồn âm</Badge> : null}
                           Tồn: {formatProductStockLabel(product)}
                         </p>
-                        {!product.active ? (
-                          <p className="mt-0.5 text-[11px] font-medium text-on-surface-variant">
-                            Đã ẩn
-                          </p>
-                        ) : null}
+                        {!product.active ? <p className="mt-0.5 text-xs font-medium text-on-surface-variant">Đã ẩn</p> : null}
                       </div>
                     </button>
                     <ProductMoreMenu
@@ -994,7 +920,7 @@ function ProductsPage() {
                       onDelete={handleDelete}
                     />
                   </div>
-                </div>
+                </Card>
               )
             })}
           </div>
@@ -1002,7 +928,7 @@ function ProductsPage() {
       </div>
 
       {isLgUp && !isLoading && filtered.length > 0 ? (
-        <div className="sticky bottom-0 z-10 mt-auto border-t border-outline-variant/25 bg-background/95 px-4 py-3 backdrop-blur lg:px-10">
+        <div className="glass-chrome sticky bottom-0 z-10 mt-auto border-t px-4 py-3 lg:px-8">
           <AdminTablePagination page={desktopSafePage} total={filtered.length} pageSize={PAGE_SIZE} onPageChange={setDesktopPage} />
         </div>
       ) : null}

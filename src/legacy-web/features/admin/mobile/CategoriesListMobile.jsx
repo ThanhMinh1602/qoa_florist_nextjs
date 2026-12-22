@@ -73,7 +73,7 @@ function CategoryMoreMenu({
         type="button"
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50"
         aria-label="Thêm thao tác"
         aria-expanded={open}
         aria-haspopup="menu"
@@ -94,16 +94,16 @@ function CategoryMoreMenu({
                 width: MENU_WIDTH,
                 zIndex: 100,
               }}
-              className="overflow-hidden rounded-lg border border-outline-variant/25 bg-surface-container-lowest py-1 shadow-xl shadow-primary/15"
+              className="glass-popover overflow-hidden rounded-xl py-1"
             >
               <button
                 type="button"
                 role="menuitem"
                 disabled={disabled}
                 onClick={() => runAction(onEdit)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-on-surface hover:bg-surface-container-low disabled:opacity-50"
+                className="flex w-full items-center gap-2 min-h-11 px-3 py-2 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
               >
-                <MaterialIcon name="edit" className="text-sm text-primary" />
+                <MaterialIcon name="edit" className="text-base text-primary" />
                 Sửa
               </button>
               <button
@@ -111,11 +111,11 @@ function CategoryMoreMenu({
                 role="menuitem"
                 disabled={disabled}
                 onClick={() => runAction(onToggleQuick)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-on-surface hover:bg-surface-container-low disabled:opacity-50"
+                className="flex w-full items-center gap-2 min-h-11 px-3 py-2 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
               >
                 <MaterialIcon
                   name={category.showInQuickFilter ? 'filter_alt_off' : 'filter_alt'}
-                  className="text-sm"
+                  className="text-base"
                 />
                 {category.showInQuickFilter ? 'Ẩn lọc nhanh' : 'Hiện lọc nhanh'}
               </button>
@@ -124,11 +124,11 @@ function CategoryMoreMenu({
                 role="menuitem"
                 disabled={disabled}
                 onClick={() => runAction(onToggleActive)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-on-surface hover:bg-surface-container-low disabled:opacity-50"
+                className="flex w-full items-center gap-2 min-h-11 px-3 py-2 text-left text-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
               >
                 <MaterialIcon
                   name={category.active ? 'visibility_off' : 'visibility'}
-                  className="text-sm"
+                  className="text-base"
                 />
                 {category.active ? 'Ẩn danh mục' : 'Hiện danh mục'}
               </button>
@@ -137,9 +137,9 @@ function CategoryMoreMenu({
                 role="menuitem"
                 disabled={disabled}
                 onClick={() => runAction(onDelete)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                className="flex w-full items-center gap-2 min-h-11 px-3 py-2 text-left text-sm font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
               >
-                <MaterialIcon name="delete" className="text-sm" />
+                <MaterialIcon name="delete" className="text-base" />
                 Xóa
               </button>
             </div>,
@@ -162,20 +162,20 @@ function CategoriesListMobile({
 }) {
   if (categories.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-outline-variant/40 px-3 py-8 text-center text-xs text-on-surface-variant">
+      <div className="rounded-xl border border-dashed border-line-strong px-3 py-8 text-center text-sm text-on-surface-variant">
         Chưa có danh mục
       </div>
     )
   }
 
   return (
-    <div className="divide-y divide-outline-variant/20 overflow-visible rounded-xl border border-outline-variant/25 bg-surface-container-lowest">
+    <div className="divide-y divide-line overflow-visible rounded-2xl border border-line bg-surface-container-lowest shadow-card">
       {categories.map((category) => {
         const checked = selectedIds.includes(category.id)
         return (
           <div
             key={category.id}
-            className={['px-2.5 py-2', !category.active ? 'opacity-60' : ''].join(' ')}
+            className={['px-3 py-2.5', !category.active ? 'opacity-60' : ''].join(' ')}
           >
             <div className="flex items-center gap-2">
               <input
@@ -183,25 +183,25 @@ function CategoriesListMobile({
                 checked={checked}
                 disabled={busy}
                 onChange={() => onToggleSelect?.(category.id)}
-                className="h-3.5 w-3.5 rounded border-outline-variant"
+                className="h-5 w-5 shrink-0 accent-primary"
                 aria-label={`Chọn ${category.name}`}
               />
               <button
                 type="button"
                 onClick={() => onEdit?.(category)}
-                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-container-low text-primary">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-container text-primary">
                   <MaterialIcon name="label" className="text-base" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-on-surface">
                     {category.name}
                     {category.showInQuickFilter ? (
-                      <span className="ml-1.5 text-[10px] font-medium text-primary">· Lọc nhanh</span>
+                      <span className="ml-1.5 text-xs font-medium text-primary">· Lọc nhanh</span>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] text-on-surface-variant">
+                  <p className="mt-0.5 truncate text-xs text-on-surface-variant">
                     <span className="font-mono">{category.slug || '—'}</span>
                     {!category.active ? ' · Đã ẩn' : ''}
                   </p>
@@ -225,16 +225,16 @@ function CategoriesListMobile({
 
 export function CategoriesListMobileSkeleton({ rows = 8 }) {
   return (
-    <div className="divide-y divide-outline-variant/20 overflow-hidden rounded-xl border border-outline-variant/25 bg-surface-container-lowest">
+    <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-container-lowest">
       {Array.from({ length: rows }).map((_, index) => (
         <div key={index} className="flex items-center gap-2 px-2.5 py-2.5">
           <div className="img-shimmer h-3.5 w-3.5 shrink-0 rounded" />
-          <div className="img-shimmer h-9 w-9 shrink-0 rounded-md" />
+          <div className="img-shimmer h-11 w-11 shrink-0 rounded-lg" />
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="img-shimmer h-4 w-32 max-w-[65%] rounded" />
             <div className="img-shimmer h-3 w-24 max-w-[50%] rounded" />
           </div>
-          <div className="img-shimmer h-7 w-7 shrink-0 rounded-md" />
+          <div className="img-shimmer h-11 w-11 shrink-0 rounded-xl" />
         </div>
       ))}
     </div>

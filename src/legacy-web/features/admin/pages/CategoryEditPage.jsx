@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { useSWRConfig } from 'swr'
 import LoadingOverlay from '../../../components/common/LoadingOverlay'
 import {
@@ -27,6 +27,8 @@ function CategoryEditPage() {
   const navigate = useNavigate()
   const { alert, confirm } = useDialog()
   const { mutate: globalMutate } = useSWRConfig()
+  // Parent CategoriesPage reload also refreshes its non-SWR mobile list.
+  const outlet = useOutletContext()
   const {
     categories,
     isLoading,
@@ -75,6 +77,10 @@ function CategoryEditPage() {
   }
 
   async function reloadLists() {
+    if (outlet?.reload) {
+      await outlet.reload()
+      return
+    }
     await Promise.all([
       mutateCategories(),
       globalMutate(swrKeys.publicCategories),
