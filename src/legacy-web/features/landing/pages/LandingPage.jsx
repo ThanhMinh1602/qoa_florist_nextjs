@@ -64,7 +64,7 @@ function LandingPage() {
               </h2>
               <Link
                 to="/shop?sort=popular"
-                className="label-caps shrink-0 text-[10px] text-primary hover:underline sm:text-xs"
+                className="shrink-0 text-sm font-semibold text-primary hover:underline"
               >
                 Xem thêm
               </Link>
@@ -77,9 +77,16 @@ function LandingPage() {
             ) : null}
 
             {productsLoading ? (
-              <p className="py-16 text-center text-sm text-on-surface-variant">Đang tải sản phẩm...</p>
+              <ul className="flex gap-3 overflow-hidden sm:gap-5" aria-label="Đang tải sản phẩm">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <li key={i} className="w-[10.5rem] shrink-0 animate-pulse sm:w-[15rem]">
+                    <div className="aspect-[4/5] rounded-2xl bg-surface-container-high" />
+                    <div className="mt-3 h-4 w-3/4 rounded-full bg-surface-container-high" />
+                  </li>
+                ))}
+              </ul>
             ) : products.length === 0 ? (
-              <div className="glass-card px-6 py-20 text-center">
+              <div className="rounded-2xl border border-line bg-surface-container-lowest px-6 py-16 text-center">
                 <MaterialIcon name="local_florist" className="text-4xl text-primary-fixed-dim" />
                 <p className="mt-3 text-sm font-medium text-on-surface">Chưa có sản phẩm</p>
               </div>

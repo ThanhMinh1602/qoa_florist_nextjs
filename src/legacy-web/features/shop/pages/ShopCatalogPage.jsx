@@ -1,16 +1,13 @@
 import { ImeInput } from '../../../components/common/ImeTextField'
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import ShopImage from '../../../components/common/ShopImage'
-import { easeOut, overlayFade, sheetEnter } from '../../../lib/motion'
+import { overlayFade, sheetEnter } from '../../../lib/motion'
 import { CATALOG_PAGE_SIZE, CATALOG_PRICE_FILTERS } from '../../../constants/catalogFilters'
-import { SHOP_IMAGES } from '../../../constants/shopImagery'
 import { useCatalogInfinite, usePublicCategories } from '../../../hooks/swr'
 import { useScrollLock } from '../../../hooks/useScrollLock'
-import { formatMoney } from '../../../utils/money'
-import { cloudinarySrcSet, cloudinaryUrl } from '../../../utils/cloudinaryUrl'
+import ProductCard from '../components/ProductCard'
 
 const SORT_OPTIONS = [
   { id: 'popular', label: 'Bán chạy' },
@@ -37,59 +34,6 @@ function FilterRow({ selected, onClick, children }) {
   )
 }
 
-function ProductCard({ product }) {
-  return (
-    <Link to={`/shop/product/${product.id}`} className="group block h-full">
-      <div className="lift-card relative h-full overflow-hidden rounded-xl bg-surface-container-low shadow-[0_8px_24px_rgba(74,48,32,0.07)] sm:rounded-2xl sm:shadow-[0_10px_30px_rgba(74,48,32,0.08)]">
-        <div className="relative aspect-[4/5]">
-          {product.mainImage ? (
-            <ShopImage
-              src={cloudinaryUrl(product.mainImage, { width: 960 })}
-              srcSet={cloudinarySrcSet(product.mainImage, [480, 720, 960, 1280, 1600])}
-              sizes="(min-width: 1280px) 28vw, (min-width: 768px) 40vw, 100vw"
-              alt={product.name}
-              className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.05]"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <div className="relative flex h-full items-center justify-center">
-              <img
-                src={SHOP_IMAGES.moodPink}
-                alt=""
-                className="absolute inset-0 h-full w-full object-cover opacity-50"
-                aria-hidden="true"
-              />
-              <MaterialIcon name="local_florist" className="relative text-4xl text-white sm:text-5xl" />
-            </div>
-          )}
-        </div>
-
-        <div className="absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-14 md:hidden">
-          <h3 className="font-display line-clamp-2 text-base leading-tight text-white">
-            {product.name}
-          </h3>
-          <p className="mt-1 text-sm font-semibold text-white/95">
-            {formatMoney(product.price)}
-          </p>
-        </div>
-
-        <div className="absolute inset-x-0 bottom-0 z-[2] hidden bg-gradient-to-t from-black/70 via-black/35 to-transparent p-4 pt-16 md:block">
-          {product.code ? (
-            <p className="truncate font-mono text-[10px] font-bold tracking-wider text-white/70">
-              {product.code}
-            </p>
-          ) : null}
-          <h3 className="font-display mt-0.5 line-clamp-2 text-lg leading-snug text-white lg:text-xl">
-            {product.name}
-          </h3>
-          <p className="mt-1 text-sm font-semibold text-white/95">{formatMoney(product.price)}</p>
-        </div>
-      </div>
-    </Link>
-  )
-}
-
 function DesktopFilterPanel({
   search,
   onSearchChange,
@@ -102,9 +46,9 @@ function DesktopFilterPanel({
   onClear,
 }) {
   return (
-    <div className="rounded-2xl border border-outline-variant/20 bg-white/75 p-4 shadow-[0_12px_40px_rgba(74,48,32,0.06)] backdrop-blur-xl sm:p-5">
+    <div className="rounded-2xl border border-line bg-surface-container-lowest p-4 shadow-card sm:p-5">
       <div className="flex items-center justify-between gap-3">
-        <p className="label-caps text-primary">Bộ lọc</p>
+        <p className="font-display text-base text-on-surface">Bộ lọc</p>
         {hasActiveFilters ? (
           <button
             type="button"
@@ -287,14 +231,14 @@ function FilterBottomSheet({
                   type="button"
                   onClick={onClearDraft}
                   disabled={!draftCount}
-                  className="btn-glass flex-1 !py-3 text-[10px] disabled:opacity-40"
+                  className="btn-glass h-11 flex-1 disabled:opacity-40"
                 >
                   Xóa lọc
                 </button>
                 <button
                   type="button"
                   onClick={onSubmit}
-                  className="btn-primary flex-[1.4] !py-3 text-[10px]"
+                  className="btn-primary h-11 flex-[1.4]"
                 >
                   Áp dụng
                 </button>
@@ -307,40 +251,55 @@ function FilterBottomSheet({
   )
 }
 
+const DEFAULT_SORT = 'newest'
+
 function ShopCatalogPage() {
-  const [searchParams] = useSearchParams()
-  const initialPrice = CATALOG_PRICE_FILTERS.some((item) => item.id === searchParams.get('price'))
+  // URL là nguồn sự thật cho tìm kiếm / danh mục / giá / sắp xếp → bấm Back từ trang sản phẩm vẫn giữ bộ lọc.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlSearch = searchParams.get('q') || ''
+  const categoryId = searchParams.get('cat') || ''
+  const priceFilterId = CATALOG_PRICE_FILTERS.some((item) => item.id === searchParams.get('price'))
     ? searchParams.get('price')
     : ''
-  const initialSort = SORT_OPTIONS.some((item) => item.id === searchParams.get('sort'))
+  const sort = SORT_OPTIONS.some((item) => item.id === searchParams.get('sort'))
     ? searchParams.get('sort')
-    : 'newest'
-  const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [categoryId, setCategoryId] = useState('')
-  const [priceFilterId, setPriceFilterId] = useState(initialPrice)
+    : DEFAULT_SORT
+
+  const updateParams = useCallback(
+    (patch) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          Object.entries(patch).forEach(([key, value]) => {
+            if (value && !(key === 'sort' && value === DEFAULT_SORT)) next.set(key, value)
+            else next.delete(key)
+          })
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+
+  const [search, setSearch] = useState(urlSearch)
+  const debouncedSearch = urlSearch.trim()
   const [draftCategoryId, setDraftCategoryId] = useState('')
-  const [draftPriceFilterId, setDraftPriceFilterId] = useState(initialPrice)
-  const [sort, setSort] = useState(initialSort)
+  const [draftPriceFilterId, setDraftPriceFilterId] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const { categories } = usePublicCategories()
 
-  useEffect(() => {
-    const nextPrice = searchParams.get('price') || ''
-    if (nextPrice && CATALOG_PRICE_FILTERS.some((item) => item.id === nextPrice)) {
-      setPriceFilterId(nextPrice)
-      setDraftPriceFilterId(nextPrice)
-    }
-    const nextSort = searchParams.get('sort') || ''
-    if (nextSort && SORT_OPTIONS.some((item) => item.id === nextSort)) {
-      setSort(nextSort)
-    }
-  }, [searchParams])
+  const setCategoryId = (value) => updateParams({ cat: value })
+  const setPriceFilterId = (value) => updateParams({ price: value })
+  const setSort = (value) => updateParams({ sort: value })
 
+  // Gõ → đợi 300ms rồi mới ghi vào URL (và gọi API).
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    const timer = window.setTimeout(() => {
+      if (search.trim() !== urlSearch.trim()) updateParams({ q: search.trim() })
+    }, 300)
     return () => window.clearTimeout(timer)
-  }, [search])
+  }, [search, urlSearch, updateParams])
 
   const priceFilter = useMemo(
     () => CATALOG_PRICE_FILTERS.find((item) => item.id === priceFilterId) || null,
@@ -384,8 +343,7 @@ function ShopCatalogPage() {
   }
 
   function submitFilters() {
-    setCategoryId(draftCategoryId)
-    setPriceFilterId(draftPriceFilterId)
+    updateParams({ cat: draftCategoryId, price: draftPriceFilterId })
     setFiltersOpen(false)
   }
 
@@ -396,33 +354,30 @@ function ShopCatalogPage() {
 
   function clearAppliedFilters() {
     setSearch('')
-    setDebouncedSearch('')
-    setCategoryId('')
-    setPriceFilterId('')
+    updateParams({ q: '', cat: '', price: '' })
   }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-8 sm:py-10 lg:px-16">
       <div className="mb-3 flex items-center justify-between gap-3 sm:mb-8 sm:items-end">
         <div>
-          <p className="label-caps hidden text-primary sm:block">Cửa hàng</p>
-          <h1 className="font-display text-xl text-on-surface sm:mt-1 sm:text-4xl">Sản phẩm</h1>
+          <h1 className="font-display text-2xl text-on-surface sm:text-4xl">Sản phẩm</h1>
         </div>
         <button
           type="button"
           onClick={openFilters}
           className={[
-            'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border backdrop-blur-md transition lg:hidden',
+            'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition lg:hidden',
             filtersOpen || activeFilterCount
               ? 'border-primary/30 bg-primary text-on-primary'
-              : 'border-outline-variant/25 bg-white/70 text-on-surface',
+              : 'border-line-strong bg-surface-container-lowest text-on-surface',
           ].join(' ')}
           aria-label="Bộ lọc"
           aria-expanded={filtersOpen}
         >
           <MaterialIcon name="tune" className="text-[20px]" />
           {activeFilterCount ? (
-            <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-on-surface px-1 text-[9px] font-bold text-surface">
+            <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-on-surface px-1 text-[11px] font-bold text-surface">
               {activeFilterCount}
             </span>
           ) : null}
@@ -450,7 +405,7 @@ function ShopCatalogPage() {
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value)}
-            className="h-10 max-w-[8rem] appearance-none rounded-xl border border-outline-variant/30 bg-white/70 py-0 pr-7 pl-2.5 text-[11px] text-on-surface outline-none backdrop-blur-md focus:ring-2 focus:ring-primary/15"
+            className="h-10 max-w-[9rem] appearance-none rounded-xl border border-line-strong bg-surface-container-lowest py-0 pr-7 pl-2.5 text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/15"
           >
             {SORT_OPTIONS.map((option) => (
               <option key={option.id} value={option.id}>
@@ -471,10 +426,10 @@ function ShopCatalogPage() {
             type="button"
             onClick={() => setPriceFilterId('')}
             className={[
-              'shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold tracking-wide transition',
+              'shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition',
               !priceFilterId
                 ? 'border-primary bg-primary text-on-primary'
-                : 'border-outline-variant/30 bg-white/70 text-on-surface-variant backdrop-blur-md',
+                : 'border-line-strong bg-surface-container-lowest text-on-surface-variant',
             ].join(' ')}
           >
             Tất cả
@@ -487,10 +442,10 @@ function ShopCatalogPage() {
                 type="button"
                 onClick={() => setPriceFilterId(selected ? '' : filter.id)}
                 className={[
-                  'shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold tracking-wide whitespace-nowrap transition',
+                  'shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition',
                   selected
                     ? 'border-primary bg-primary text-on-primary'
-                    : 'border-outline-variant/30 bg-white/70 text-on-surface-variant backdrop-blur-md',
+                    : 'border-line-strong bg-surface-container-lowest text-on-surface-variant',
                 ].join(' ')}
               >
                 {filter.label}
@@ -534,7 +489,7 @@ function ShopCatalogPage() {
               <select
                 value={sort}
                 onChange={(event) => setSort(event.target.value)}
-                className="rounded-xl border border-outline-variant/30 bg-white/70 px-3 py-2 text-sm text-on-surface outline-none backdrop-blur-md focus:ring-2 focus:ring-primary/15"
+                className="rounded-xl border border-line-strong bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/15"
               >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.id} value={option.id}>
@@ -556,7 +511,7 @@ function ShopCatalogPage() {
           ) : null}
 
           {isLoading ? (
-            <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-x-5 md:gap-y-8 xl:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-9 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, index) => (
                 <li key={index} className="animate-pulse">
                   <div className="aspect-[4/5] rounded-xl bg-surface-container-high sm:rounded-2xl" />
@@ -566,7 +521,7 @@ function ShopCatalogPage() {
               ))}
             </ul>
           ) : products.length === 0 ? (
-            <div className="rounded-2xl border border-outline-variant/20 bg-white/60 px-6 py-16 text-center sm:py-20">
+            <div className="rounded-2xl border border-line bg-surface-container-lowest px-6 py-16 text-center sm:py-20">
               <MaterialIcon name="local_florist" className="text-4xl text-primary-fixed-dim" />
               <p className="mt-3 text-sm font-medium text-on-surface">Không có sản phẩm phù hợp</p>
               {hasActiveFilters ? (
@@ -581,20 +536,11 @@ function ShopCatalogPage() {
             </div>
           ) : (
             <>
-              <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-x-5 md:gap-y-8 xl:grid-cols-3">
-                {products.map((product, index) => (
-                  <motion.li
-                    key={product.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: 0.35,
-                      delay: Math.min(index, 8) * 0.035,
-                      ease: easeOut,
-                    }}
-                  >
+              <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-9 xl:grid-cols-3">
+                {products.map((product) => (
+                  <li key={product.id}>
                     <ProductCard product={product} />
-                  </motion.li>
+                  </li>
                 ))}
               </ul>
 
@@ -604,7 +550,7 @@ function ShopCatalogPage() {
                     type="button"
                     onClick={loadMore}
                     disabled={isLoadingMore || isValidating}
-                    className="btn-primary min-w-[160px] !px-6 !py-2.5 text-[10px] disabled:opacity-60 sm:min-w-[180px] sm:text-xs"
+                    className="btn-primary h-11 min-w-[180px] px-6 disabled:opacity-60"
                   >
                     {isLoadingMore ? 'Đang tải...' : 'Xem thêm'}
                   </button>

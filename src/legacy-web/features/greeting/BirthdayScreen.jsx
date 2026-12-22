@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_BIRTHDAY_CARD_FORM } from '../../constants/cardDefaults'
+import { MUSIC_TRACKS, getMusicUrl } from '../../constants/galaxyMusic'
 import './BirthdayScreen.css'
 
 const PINK = '#FF69B4'
@@ -127,7 +128,9 @@ function BirthdayScreen({
   senderName = DEFAULT_BIRTHDAY_CARD_FORM.senderName,
   preview = false,
   autoStart = false,
+  music = '',
 }) {
+  const musicUrl = getMusicUrl(music) || MUSIC_TRACKS[0]?.url || ''
   const containerRef = useRef(null)
   const bgCanvasRef = useRef(null)
   const fgCanvasRef = useRef(null)
@@ -575,9 +578,7 @@ function BirthdayScreen({
         aria-hidden="true"
       />
 
-      <audio ref={audioRef} loop preload="auto">
-        <source src="/audio/background.mp3" type="audio/mpeg" />
-      </audio>
+      <audio ref={audioRef} src={musicUrl || undefined} loop preload="auto" />
     </div>
   )
 }

@@ -22,6 +22,11 @@ function publicProduct(product, categoryMap) {
           isMain: imageIndex === 0,
         })),
       }))
+  // Không lộ số tồn kho theo màu ra công khai — UI chỉ cần inStock.
+  const publicColors = colors.map(({ stock, ...color }) => ({
+    ...color,
+    inStock: stock === undefined || stock === null || Number(stock) > 0,
+  }))
   return {
     id: product.id,
     code: product.code,
@@ -29,7 +34,7 @@ function publicProduct(product, categoryMap) {
     materials: product.materials || '',
     description: product.description || '',
     images,
-    colors,
+    colors: publicColors,
     mainImage: images.find((image) => image.isMain)?.url || images[0]?.url || '',
     price,
     listPrice: product.listPrice || price,
@@ -75,23 +80,31 @@ export async function getPublicCatalog({
   }
   if (resolvedCategoryId) andClauses.push({ categoryIds: resolvedCategoryId })
   if (andClauses.length) filter.$and = andClauses
-  const priceFilter = {}
-  if (minPrice != null && minPrice !== '') priceFilter.$gte = Math.max(0, Number(minPrice) || 0)
-  if (maxPrice != null && maxPrice !== '') priceFilter.$lte = Math.max(0, Number(maxPrice) || 0)
-  if (Object.keys(priceFilter).length) filter.sellPrice = priceFilter
+  // Giá hiệu lực = sellPrice || listPrice (giống thẻ sản phẩm). minPrice bao gồm, maxPrice KHÔNG bao gồm.
+  const effectivePrice = {
+    $cond: [{ $gt: [{ $ifNull: ['$sellPrice', 0] }, 0] }, '$sellPrice', { $ifNull: ['$listPrice', 0] }],
+  }
+  const priceExpr = []
+  if (minPrice != null && minPrice !== '') priceExpr.push({ $gte: [effectivePrice, Math.max(0, Number(minPrice) || 0)] })
+  if (maxPrice != null && maxPrice !== '') priceExpr.push({ $lt: [effectivePrice, Math.max(0, Number(maxPrice) || 0)] })
+  if (priceExpr.length) filter.$expr = { $and: priceExpr }
+  const priceSort = { price_asc: 1, price_desc: -1 }[sort]
   const sortSpec = {
-    price_asc: { sellPrice: 1 },
-    price_desc: { sellPrice: -1 },
     newest: { createdAt: -1 },
     popular: { soldCount: -1, createdAt: -1 },
   }[sort] || { name: 1 }
+  const skip = (safePage - 1) * safeLimit
   const [total, products] = await Promise.all([
     Product.countDocuments(filter),
-    Product.find(filter)
-      .sort(sortSpec)
-      .skip((safePage - 1) * safeLimit)
-      .limit(safeLimit)
-      .lean(),
+    priceSort
+      ? Product.aggregate([
+          { $match: filter },
+          { $addFields: { effectivePrice } },
+          { $sort: { effectivePrice: priceSort, name: 1 } },
+          { $skip: skip },
+          { $limit: safeLimit },
+        ])
+      : Product.find(filter).sort(sortSpec).skip(skip).limit(safeLimit).lean(),
   ])
   const categoryMap = await categoryMapFor(products)
   const data = products.map((product) => publicProduct(product, categoryMap))

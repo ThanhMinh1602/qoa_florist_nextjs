@@ -73,6 +73,11 @@ function pointInPolygon(x, y, pts) {
   return inside
 }
 
+// Điện thoại: dpr tối đa 1.5 cho nhẹ GPU/pin.
+function isCoarsePointer() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+}
+
 function wrapCanvasLines(ctx, text, maxWidth) {
   const paragraphs = String(text || '')
     .trim()
@@ -1658,7 +1663,7 @@ function GalaxyOfLoveScreen({
     <div className={screenClass}>
       {opened ? (
         <Canvas
-          dpr={backdrop ? [1, 1.5] : [1, 2]}
+          dpr={backdrop || isCoarsePointer() ? [1, 1.5] : [1, 2]}
           camera={{ position: [0, 48, 4.8], fov: 42, near: 0.1, far: 160 }}
           gl={{
             antialias: true,

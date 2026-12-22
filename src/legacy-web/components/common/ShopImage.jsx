@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import MaterialIcon from './MaterialIcon'
 
 /**
  * Ảnh shop với shimmer khi đang tải + fade-in khi xong.
@@ -14,14 +15,30 @@ function ShopImage({
 }) {
   const imgRef = useRef(null)
   const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     setLoaded(false)
+    setFailed(false)
     const img = imgRef.current
     if (img?.complete && img.naturalWidth > 0) {
       setLoaded(true)
     }
   }, [props.src])
+
+  // Ảnh lỗi: nền trung tính + icon hoa thay cho icon ảnh vỡ của trình duyệt.
+  if (failed) {
+    return (
+      <span
+        role="img"
+        aria-label={alt || undefined}
+        aria-hidden={alt ? undefined : true}
+        className={[className, 'flex items-center justify-center bg-surface-container-low text-primary-fixed-dim'].join(' ')}
+      >
+        <MaterialIcon name="local_florist" className="text-3xl" />
+      </span>
+    )
+  }
 
   return (
     <>
@@ -51,7 +68,7 @@ function ShopImage({
           onLoad?.(event)
         }}
         onError={(event) => {
-          setLoaded(true)
+          setFailed(true)
           onError?.(event)
         }}
       />

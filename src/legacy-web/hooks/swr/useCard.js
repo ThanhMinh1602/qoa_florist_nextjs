@@ -16,7 +16,7 @@ export function useCard(id, options = {}) {
   const { data, error, isLoading, isValidating, mutate } = useSWR(
     swrKeys.card(id),
     cardFetcher,
-    options,
+    { keepPreviousData: false, ...options },
   )
 
   return {
@@ -24,7 +24,7 @@ export function useCard(id, options = {}) {
     error,
     isLoading,
     isValidating,
-    notFound: Boolean(error) && !data,
+    notFound: error?.status === 404 && !data,
     mutate,
   }
 }

@@ -51,7 +51,7 @@ function LandingHeroCarousel({
   const hasSlides = count > 0
   const sizeClass = preview
     ? 'min-h-[320px] w-full sm:min-h-[380px] rounded-2xl'
-    : 'h-[33.333dvh] min-h-[220px] w-full md:h-dvh md:min-h-dvh'
+    : 'h-[62svh] min-h-[380px] w-full md:h-dvh md:min-h-dvh'
 
   return (
     <section
@@ -75,9 +75,10 @@ function LandingHeroCarousel({
               ].join(' ')}
               shimmerClassName={slideIndex === index ? 'z-[1]' : 'z-0 !opacity-0'}
               aria-hidden={slideIndex !== index}
-              loading="eager"
+              // Chỉ slide đầu tải ngay + ưu tiên cao (LCP); các slide sau lazy.
+              loading={slideIndex === 0 ? 'eager' : 'lazy'}
               decoding="async"
-              fetchPriority="high"
+              fetchPriority={slideIndex === 0 ? 'high' : 'low'}
             />
           ))}
           <div
@@ -132,7 +133,7 @@ function LandingHeroCarousel({
       ) : null}
 
       <motion.div
-        className="relative z-10 mx-auto flex max-w-4xl flex-col items-center px-1 pb-9 pt-2 md:px-0 md:pb-16 md:pt-16"
+        className="relative z-10 mx-auto flex max-w-4xl flex-col items-center px-1 pb-10 pt-2 md:px-0 md:pb-16 md:pt-16"
         initial={preview ? false : 'hidden'}
         animate="show"
         variants={stagger}
@@ -140,8 +141,8 @@ function LandingHeroCarousel({
         <motion.h1
           variants={fadeUp}
           className={[
-            'mb-1.5 font-display font-semibold leading-[1.12] tracking-[-0.03em] md:mb-5',
-            preview ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl md:text-5xl lg:text-[4.25rem]',
+            'mb-3 font-display font-semibold leading-[1.12] tracking-[-0.03em] md:mb-5',
+            preview ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl md:text-5xl lg:text-[4.25rem]',
             hasSlides
               ? 'text-white [text-shadow:0_2px_24px_rgba(0,0,0,0.55),0_1px_4px_rgba(0,0,0,0.45)]'
               : 'text-primary',
@@ -157,7 +158,7 @@ function LandingHeroCarousel({
         <motion.p
           variants={fadeUp}
           className={[
-            'mb-2.5 max-w-xl px-1 text-xs leading-snug md:mb-8 md:max-w-2xl md:text-base md:leading-relaxed lg:text-lg',
+            'mb-5 max-w-xl px-1 text-sm leading-relaxed md:mb-8 md:max-w-2xl md:text-base lg:text-lg',
             hasSlides
               ? 'text-white/95 [text-shadow:0_1px_12px_rgba(0,0,0,0.5),0_1px_3px_rgba(0,0,0,0.4)]'
               : 'text-on-surface-variant',
@@ -167,25 +168,19 @@ function LandingHeroCarousel({
         </motion.p>
         <motion.div
           variants={fadeUp}
-          className="flex w-full max-w-[10.5rem] flex-col items-stretch justify-center gap-1.5 md:max-w-none md:w-auto md:flex-row md:flex-wrap md:gap-3"
+          className="flex w-full max-w-xs flex-col items-stretch justify-center gap-2.5 sm:w-auto sm:max-w-none sm:flex-row sm:gap-3"
         >
           {preview || !onExplore ? (
-            <span className="btn-primary pointer-events-none box-border h-7 min-h-7 w-full border border-transparent !px-2.5 !py-0 text-[8px] tracking-[0.08em] shadow-lg shadow-black/25 opacity-90 sm:h-9 sm:min-h-9 sm:w-auto sm:!px-4 sm:text-[10px] md:h-11 md:min-h-11 md:!px-7 md:text-xs">
-              {ctaPrimary}
-            </span>
+            <span className="btn-primary pointer-events-none h-11 px-6 opacity-90">{ctaPrimary}</span>
           ) : (
-            <button
-              type="button"
-              onClick={onExplore}
-              className="btn-primary box-border h-7 min-h-7 w-full border border-transparent !px-2.5 !py-0 text-[8px] tracking-[0.08em] shadow-lg shadow-black/25 sm:h-9 sm:min-h-9 sm:w-auto sm:!px-4 sm:text-[10px] md:h-11 md:min-h-11 md:!px-7 md:text-xs"
-            >
+            <button type="button" onClick={onExplore} className="btn-primary h-11 px-6 shadow-lg shadow-black/25">
               {ctaPrimary}
             </button>
           )}
           {preview || !onCustom ? (
             <span
               className={[
-                'pointer-events-none box-border inline-flex h-7 min-h-7 w-full items-center justify-center !px-2.5 !py-0 text-[8px] font-bold tracking-[0.08em] uppercase opacity-90 sm:h-9 sm:min-h-9 sm:w-auto sm:!px-4 sm:text-[10px] md:h-11 md:min-h-11 md:!px-7 md:text-xs',
+                'pointer-events-none inline-flex h-11 items-center justify-center px-6 text-sm font-semibold opacity-90',
                 hasSlides
                   ? 'rounded-[var(--radius-control)] border border-white/55 bg-white/20 text-white backdrop-blur-md'
                   : 'btn-glass',
@@ -199,8 +194,8 @@ function LandingHeroCarousel({
               onClick={onCustom}
               className={
                 hasSlides
-                  ? 'box-border inline-flex h-7 min-h-7 w-full items-center justify-center rounded-[var(--radius-control)] border border-white/55 bg-white/20 !px-2.5 !py-0 text-[8px] font-bold tracking-[0.08em] text-white uppercase backdrop-blur-md transition hover:bg-white/30 sm:h-9 sm:min-h-9 sm:w-auto sm:!px-4 sm:text-[10px] md:h-11 md:min-h-11 md:!px-7 md:text-xs'
-                  : 'btn-glass box-border h-7 min-h-7 w-full !px-2.5 !py-0 text-[8px] sm:h-9 sm:min-h-9 sm:w-auto sm:!px-4 sm:text-[10px] md:h-11 md:min-h-11 md:!px-7 md:text-xs'
+                  ? 'inline-flex h-11 items-center justify-center rounded-[var(--radius-control)] border border-white/55 bg-white/20 px-6 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/30'
+                  : 'btn-glass h-11 px-6'
               }
             >
               {ctaSecondary}

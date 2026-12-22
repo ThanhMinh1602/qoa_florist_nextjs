@@ -62,7 +62,7 @@ function CustomCardSection({ copy = LANDING_COPY_DEFAULTS }) {
               viewport={viewportOnce}
               transition={{ type: 'spring', stiffness: 320, damping: 22, mass: 0.8 }}
             >
-              <p className="label-caps mb-3 text-[10px] tracking-[0.18em] text-white/65">
+              <p className="mb-2 text-xs font-medium text-white/70">
                 {copy.customCardEyebrow}
               </p>
               <p className="font-display text-[1.35rem] leading-snug text-white sm:text-[1.6rem]">
@@ -89,25 +89,12 @@ function CustomCardSection({ copy = LANDING_COPY_DEFAULTS }) {
                   delay: 0.12,
                 }}
               >
-                <motion.div
-                  animate={reduceMotion ? undefined : { y: [0, -6, 0] }}
-                  transition={
-                    reduceMotion
-                      ? undefined
-                      : {
-                          delay: 0.7,
-                          duration: 1.5,
-                          repeat: Infinity,
-                          repeatType: 'mirror',
-                          ease: [0.45, 0, 0.55, 1],
-                        }
-                  }
-                >
+                <div>
                   <Link to="/shop/card" className="btn-galaxy-cta pointer-events-auto">
                     {copy.customCardCta}
                     <MaterialIcon name="arrow_forward" className="btn-galaxy-cta__icon text-[1.05em]" />
                   </Link>
-                </motion.div>
+                </div>
               </motion.div>
             </motion.div>
           </div>

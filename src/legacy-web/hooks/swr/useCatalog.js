@@ -90,7 +90,8 @@ export function useCatalogProduct(id, options = {}) {
   const { data, error, isLoading, isValidating, mutate } = useSWR(
     swrKeys.catalogProduct(id),
     catalogProductFetcher,
-    options,
+    // Tắt keepPreviousData toàn cục: không hiện sản phẩm cũ khi chuyển trang / 404.
+    { keepPreviousData: false, ...options },
   )
 
   return {

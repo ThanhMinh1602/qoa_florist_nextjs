@@ -1,6 +1,6 @@
 /**
  * Danh sách nhạc nền cho thiệp Galaxy.
- * Tự nhận diện MỌI file .mp3 trong src/assets/audios/ — chỉ cần bỏ file mới vào đó.
+ * Danh sách file khai báo tay bên dưới, phục vụ từ public/audio/ — thêm bài mới: bỏ file vào đó và thêm tên vào mảng.
  */
 
 const audioModules = Object.fromEntries(

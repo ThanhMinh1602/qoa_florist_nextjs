@@ -1,9 +1,9 @@
-/** Lọc giá cố định — đồng bộ với PRICE_TIERS trang chủ */
+/** Lọc giá nửa mở [minPrice, maxPrice) — không chồng nhau tại 100k/150k/200k. Đồng bộ PRICE_TIERS. */
 export const CATALOG_PRICE_FILTERS = [
-  { id: 'under-100', label: 'Dưới 100k', maxPrice: 99999 },
-  { id: '100-150', label: 'Từ 100k–150k', minPrice: 100000, maxPrice: 150000 },
-  { id: '150-200', label: 'Từ 150k–200k', minPrice: 150000, maxPrice: 200000 },
-  { id: 'over-200', label: 'Trên 200k', minPrice: 200001 },
+  { id: 'under-100', label: 'Dưới 100k', maxPrice: 100000 },
+  { id: '100-150', label: 'Từ 100k đến dưới 150k', minPrice: 100000, maxPrice: 150000 },
+  { id: '150-200', label: 'Từ 150k đến dưới 200k', minPrice: 150000, maxPrice: 200000 },
+  { id: 'over-200', label: 'Từ 200k trở lên', minPrice: 200000 },
 ]
 
 export const CATALOG_PAGE_SIZE = 12

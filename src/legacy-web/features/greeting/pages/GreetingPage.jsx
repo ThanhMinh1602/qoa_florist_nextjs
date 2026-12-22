@@ -7,7 +7,7 @@ import { GreetingLoadingMobile, GreetingNotFoundMobile } from '../mobile/Greetin
 
 function GreetingPage() {
   const { uuid } = useParams()
-  const { card, isLoading, notFound } = useCard(uuid)
+  const { card, isLoading, notFound, error, mutate } = useCard(uuid)
   const isLgUp = useIsLgUp()
 
   if (isLoading) {
@@ -18,6 +18,26 @@ function GreetingPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-black">
         <p className="text-sm text-rose-200/80">Đang tải thiệp...</p>
+      </div>
+    )
+  }
+
+  // Lỗi mạng / 5xx (không phải 404): cho thử lại thay vì báo "không tìm thấy".
+  if (error && !notFound && !card) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-black px-4 text-center">
+        <BrandLogoCenter size="sm" />
+        <h1 className="mt-6 text-xl font-semibold text-rose-200">Không tải được thiệp</h1>
+        <p className="mt-2 max-w-md text-sm text-rose-100/70">
+          Kiểm tra kết nối mạng rồi thử lại.
+        </p>
+        <button
+          type="button"
+          onClick={() => mutate()}
+          className="mt-6 h-11 rounded-xl border border-rose-400/40 px-5 text-sm font-medium text-rose-200 transition hover:bg-rose-950"
+        >
+          Thử lại
+        </button>
       </div>
     )
   }
