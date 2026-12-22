@@ -143,6 +143,12 @@ export const SETTINGS_MENU_ITEMS = [
     description: 'Xuất Excel và xem bản sao MongoDB hằng ngày.',
   },
   {
+    to: 'viettel-post',
+    icon: 'local_shipping',
+    title: 'Viettel Post',
+    description: 'Người gửi, dịch vụ, tem khi lên đơn VTP.',
+  },
+  {
     to: 'google-calendar',
     icon: 'calendar_month',
     title: 'Google Calendar',

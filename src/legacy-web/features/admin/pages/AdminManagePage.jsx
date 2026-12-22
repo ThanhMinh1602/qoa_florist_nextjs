@@ -10,6 +10,8 @@ import {
 import LoadingOverlay from '../../../components/common/LoadingOverlay'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { Button, IconButton } from '../../../components/ui'
+import { openVtpLabels } from '../../../api/vtpApi'
+import VtpBookingDialog from '../components/VtpBookingDialog'
 import { useDialog } from '../../../context/DialogContext'
 import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
 import { useIsLgUp } from '../../../hooks/useMediaQuery'
@@ -68,6 +70,7 @@ function AdminManagePage() {
   const [error, setError] = useState('')
   const [updatingId, setUpdatingId] = useState(null)
   const [exportOpen, setExportOpen] = useState(false)
+  const [vtpMode, setVtpMode] = useState(null)
   const isLgUp = useIsLgUp()
   const listScrollRef = useRef(null)
   const [listScrollbarWidth, setListScrollbarWidth] = useState(0)
@@ -414,6 +417,15 @@ function AdminManagePage() {
     }
   }
 
+  async function handlePrintVtp() {
+    try {
+      const { skipped } = await openVtpLabels(selectedIds)
+      if (skipped) await alert({ title: 'In tem VTP', message: `${skipped} đơn chưa có mã vận đơn nên bị bỏ qua.`, variant: 'info' })
+    } catch (err) {
+      await alert({ title: 'Không in được tem VTP', message: err.message || 'Thử lại sau.', variant: 'error' })
+    }
+  }
+
   const selectedCount = selectedIds.length
 
   function renderSelectionActions() {
@@ -429,6 +441,15 @@ function AdminManagePage() {
         </Button>
         <Button size="sm" variant="secondary" icon="table_view" disabled={busy} onClick={() => void handleExportVtp()}>
           Xuất VTP
+        </Button>
+        <Button size="sm" variant="secondary" icon="local_shipping" disabled={busy} onClick={() => setVtpMode('confirm')}>
+          Lên đơn VTP
+        </Button>
+        <Button size="sm" variant="secondary" icon="edit_note" disabled={busy} onClick={() => setVtpMode('draft')}>
+          Lên đơn nháp VTP
+        </Button>
+        <Button size="sm" variant="secondary" icon="print" disabled={busy} onClick={() => void handlePrintVtp()}>
+          In tem VTP
         </Button>
         <Button size="sm" variant="secondary" icon="description" disabled={busy} onClick={() => void handleExportProduction()}>
           Xuất SP cần làm TXT
@@ -681,6 +702,7 @@ function AdminManagePage() {
           </div>
         ) : null}
 
+        <VtpBookingDialog open={Boolean(vtpMode)} mode={vtpMode || 'confirm'} orderIds={selectedIds} onClose={() => setVtpMode(null)} onDone={() => { setSelectedIds([]); loadOrders() }} />
         <ExportOrdersExcelModal open={exportOpen} orders={exportOrders} onClose={() => setExportOpen(false)} />
         <LoadingOverlay open={busy} message={busyMessage} />
       </div>

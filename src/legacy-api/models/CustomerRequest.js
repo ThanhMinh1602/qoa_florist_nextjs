@@ -232,6 +232,18 @@ const customerRequestSchema = new mongoose.Schema(
       default: 'pending',
       index: true,
     },
+    /** Lên đơn Viettel Post qua API */
+    vtp: {
+      mode: { type: String, enum: ['draft', 'confirmed', 'cancelled'] },
+      attempt: { type: Number, default: 0 },
+      createdAt: Date,
+      confirmedAt: Date,
+      moneyTotal: Number,
+      kpiHours: Number,
+      creating: { type: Boolean, default: false },
+      lastError: String,
+      cancelledCodes: [String],
+    },
     /** Check cuối tháng */
     monthEndChecked: {
       type: Boolean,

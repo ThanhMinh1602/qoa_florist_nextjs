@@ -29,6 +29,7 @@ const SettingsHeroPage = lazy(() => import('./features/admin/pages/settings/Sett
 const SettingsPriceTiersPage = lazy(() => import('./features/admin/pages/settings/SettingsPriceTiersPage'))
 const SettingsSectionsPage = lazy(() => import('./features/admin/pages/settings/SettingsSectionsPage'))
 const SettingsBackupPage = lazy(() => import('./features/admin/pages/settings/SettingsBackupPage'))
+const SettingsVtpPage = lazy(() => import('./features/admin/pages/settings/SettingsVtpPage'))
 const SettingsGuidePage = lazy(() => import('./features/admin/pages/settings/SettingsGuidePage'))
 const GalaxyOfLoveScreen = lazy(() => import('./features/greeting/GalaxyOfLoveScreen'))
 const GreetingPage = lazy(() => import('./features/greeting/pages/GreetingPage'))
@@ -103,6 +104,7 @@ function App() {
             <Route path="footer" element={<SettingsFooterPage />} />
             <Route path="price-tiers" element={<SettingsPriceTiersPage />} />
             <Route path="backup" element={<SettingsBackupPage />} />
+            <Route path="viettel-post" element={<SettingsVtpPage />} />
           </Route>
           <Route path="create" element={<Navigate to="/admin/qr/new" replace />} />
           <Route path="create/:topicId" element={<Navigate to="/admin/qr/new" replace />} />

@@ -5,6 +5,8 @@ import {
   updateCustomRequestApi,
 } from '../../../api/notificationsApi'
 import { Button } from '../../../components/ui'
+import { cancelVtpOrdersApi, confirmVtpOrdersApi, openVtpLabels } from '../../../api/vtpApi'
+import VtpBookingDialog from '../components/VtpBookingDialog'
 import OrderStatusOptions from '../components/OrderStatusOptions'
 import ShippingStatusOptions from '../components/ShippingStatusOptions'
 import { useDialog } from '../../../context/DialogContext'
@@ -27,6 +29,7 @@ function OrderDetailPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [vtpMode, setVtpMode] = useState(null)
 
   useEffect(() => {
     if (editFromQuery) setIsEditing(true)
@@ -136,6 +139,37 @@ function OrderDetailPage() {
     }
   }
 
+  async function reloadRequest() {
+    const result = await fetchCustomRequestByIdApi(orderId)
+    if (result.data) setRequest(result.data)
+  }
+
+  /** Duyệt / hủy / in tem VTP; chỉ báo lỗi, thành công thì tải lại đơn. */
+  async function runVtp(action, title) {
+    setUpdatingId(request.id)
+    try {
+      if (action === 'print') await openVtpLabels([request.id])
+      else {
+        const [r] = (await (action === 'confirm' ? confirmVtpOrdersApi([request.id]) : cancelVtpOrdersApi([request.id]))).data
+        if (!r.ok) throw new Error(r.message)
+        await reloadRequest()
+      }
+    } catch (err) {
+      await alert({ title, message: err.message || 'Thử lại sau.', variant: 'error' })
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
+  async function handleVtpCancel() {
+    if (await confirm({ title: 'Hủy đơn VTP', message: 'Hủy đơn trên Viettel Post và trả kho? Có thể lên đơn lại sau.', confirmLabel: 'Hủy đơn VTP', cancelLabel: 'Giữ lại' })) {
+      await runVtp('cancel', 'Không hủy được đơn VTP')
+    }
+  }
+
+  const hasTracking = Boolean(request?.shippingTrackingCode)
+  const vtpDraft = hasTracking && request?.vtp?.mode === 'draft'
+  const vtpCancellable = hasTracking && ['booking', 'booked'].includes(request?.shippingStatus)
   const shippingKey = request?.shippingStatus || 'pending'
   const orderKey = request?.status || 'pending'
   const selectClass =
@@ -182,6 +216,21 @@ function OrderDetailPage() {
                   Chat Zalo khách
                 </Button>
               ) : null}
+              {!hasTracking && ['pending', 'booking'].includes(request.shippingStatus) ? (
+                <>
+                  <Button variant="secondary" icon="local_shipping" onClick={() => setVtpMode('confirm')}>Lên đơn VTP</Button>
+                  <Button variant="secondary" icon="edit_note" onClick={() => setVtpMode('draft')}>Lên đơn nháp</Button>
+                </>
+              ) : null}
+              {vtpDraft ? (
+                <Button variant="secondary" icon="task_alt" disabled={updatingId === request.id} onClick={() => void runVtp('confirm', 'Không duyệt được đơn VTP')}>Duyệt đơn VTP</Button>
+              ) : null}
+              {vtpCancellable ? (
+                <Button variant="danger" icon="cancel" disabled={updatingId === request.id} onClick={() => void handleVtpCancel()}>Hủy đơn VTP</Button>
+              ) : null}
+              {hasTracking ? (
+                <Button variant="secondary" icon="print" disabled={updatingId === request.id} onClick={() => void runVtp('print', 'Không in được tem')}>In tem</Button>
+              ) : null}
               <RequestExportButton request={request} />
               <select
                 value={orderKey}
@@ -200,6 +249,9 @@ function OrderDetailPage() {
           ) : null}
         </div>
       </header>
+      {request ? (
+        <VtpBookingDialog open={Boolean(vtpMode)} mode={vtpMode || 'confirm'} orderIds={[request.id]} onClose={() => setVtpMode(null)} onDone={() => void reloadRequest()} />
+      ) : null}
       {!isLoading && request ? (
         <div className="w-full px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
           <OrderDetailContent
