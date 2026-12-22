@@ -1,5 +1,7 @@
 import { ImeInput } from '../../../components/common/ImeTextField'
 import { useState } from 'react'
+import AdminPageHeader from '../components/AdminPageHeader'
+import { Button, Card } from '../../../components/ui'
 import { useAuth } from '../../../context/AuthContext'
 
 function ChangePasswordPage() {
@@ -38,53 +40,46 @@ function ChangePasswordPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="border-b border-outline-variant/25 bg-surface-container-lowest/80 px-4 py-3 backdrop-blur lg:px-8 lg:py-5">
-        <h2 className="font-display text-lg text-primary lg:text-2xl">Đổi mật khẩu</h2>
-        <p className="mt-1 text-xs text-on-surface-variant lg:mt-2 lg:max-w-2xl lg:text-sm">
-          Tài khoản hiện tại: <span className="font-medium text-on-surface">{username}</span>
-        </p>
-      </header>
+      <AdminPageHeader
+        bordered
+        title="Đổi mật khẩu"
+        subtitle={<>Tài khoản hiện tại: <span className="font-medium text-on-surface">{username}</span></>}
+      />
 
       <div className="flex flex-1 flex-col p-4 lg:p-8">
-        <section className="glass-card mx-auto w-full max-w-lg rounded-2xl p-4 sm:p-6">
+        <Card as="div" padding="lg" className="mx-auto w-full max-w-lg">
           <form className="space-y-4" onSubmit={handleSubmit}>
             <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-on-surface">
-                Mật khẩu hiện tại
-              </span>
+              <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">Mật khẩu hiện tại</span>
               <ImeInput
                 type="password"
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
-                className="input-glass w-full !py-3 text-base sm:text-sm"
+                className="input-glass !h-11 !py-0 text-base sm:text-sm"
                 autoComplete="current-password"
                 required
               />
             </label>
-
             <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-on-surface">Mật khẩu mới</span>
+              <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">Mật khẩu mới</span>
               <ImeInput
                 type="password"
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
-                className="input-glass w-full !py-3 text-base sm:text-sm"
+                className="input-glass !h-11 !py-0 text-base sm:text-sm"
                 autoComplete="new-password"
                 minLength={6}
                 required
               />
-              <p className="mt-1.5 text-xs text-on-surface-variant">Tối thiểu 6 ký tự.</p>
+              <p className="mt-1.5 text-xs text-outline">Tối thiểu 6 ký tự.</p>
             </label>
-
             <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-on-surface">
-                Xác nhận mật khẩu mới
-              </span>
+              <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">Xác nhận mật khẩu mới</span>
               <ImeInput
                 type="password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className="input-glass w-full !py-3 text-base sm:text-sm"
+                className="input-glass !h-11 !py-0 text-base sm:text-sm"
                 autoComplete="new-password"
                 minLength={6}
                 required
@@ -92,26 +87,22 @@ function ChangePasswordPage() {
             </label>
 
             {error ? (
-              <p className="rounded-xl bg-error-container px-4 py-3 text-sm text-on-error-container" role="alert">
+              <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
                 {error}
               </p>
             ) : null}
 
             {success ? (
-              <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">
+              <p className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success" role="status">
                 {success}
               </p>
             ) : null}
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="btn-primary w-full !py-3.5 text-[11px] disabled:opacity-60 sm:text-xs"
-            >
+            <Button type="submit" size="lg" block loading={isSubmitting}>
               {isSubmitting ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
-            </button>
+            </Button>
           </form>
-        </section>
+        </Card>
       </div>
     </div>
   )

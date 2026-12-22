@@ -1,11 +1,26 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { QRCodeCanvas } from 'qrcode.react'
-import { buildGreetingUrl } from '../../../constants/app'
+import { buildGreetingUrl, isPublicBaseUrlUnreachable } from '../../../constants/app'
 import { getTopicById } from '../../../constants/topics'
 import { downloadQrImage } from '../../../utils/downloadQr'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Button } from '../../../components/ui'
 import { QR_BG_COLOR, QR_FG_COLOR, qrHeartImageSettings } from '../../../constants/qrStyle'
+
+/** Cảnh báo khi QR trỏ về localhost/LAN/preview — khách quét bằng điện thoại sẽ không mở được. */
+export function PublicUrlWarning({ className = '' }) {
+  if (!isPublicBaseUrlUnreachable()) return null
+  return (
+    <div role="alert" className={`flex items-start gap-2 rounded-xl border border-warning/25 bg-warning-soft px-3.5 py-3 text-sm text-warning ${className}`}>
+      <MaterialIcon name="warning" className="mt-0.5 shrink-0 text-lg" />
+      <p>
+        <strong>QR này sẽ không mở được trên điện thoại khách.</strong>{' '}
+        Link đang trỏ về <span className="break-all font-mono text-xs">{window.location.origin}</span> (máy nội bộ / bản thử). Hãy cấu hình <code className="font-mono text-xs">NEXT_PUBLIC_PUBLIC_BASE_URL</code> là tên miền thật hoặc tạo QR từ trang chính thức.
+      </p>
+    </div>
+  )
+}
 
 function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
   const canvasRef = useRef(null)
@@ -30,13 +45,13 @@ function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
     <div
       className={
         embedded
-          ? 'rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4'
-          : 'mt-8 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-6'
+          ? 'rounded-2xl border border-line bg-surface-container-low p-4'
+          : 'mt-8 rounded-2xl border border-success/20 bg-success-soft/60 p-5 sm:p-6'
       }
     >
       {!embedded ? (
         <div className="flex items-start gap-3">
-          <MaterialIcon name="check_circle" className="text-2xl text-emerald-500" filled />
+          <MaterialIcon name="check_circle" className="text-2xl text-success" filled />
           <div>
             <h4 className="text-lg font-semibold text-on-surface">Đã tạo thiệp & mã QR</h4>
             <p className="mt-1 text-sm text-on-surface-variant">
@@ -65,13 +80,15 @@ function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
         <h4 className="text-sm font-semibold text-on-surface">Mã QR thiệp</h4>
       )}
 
+      <PublicUrlWarning className="mt-4" />
+
       <div
         className={[
           'flex flex-col items-center gap-4 md:flex-row md:items-start',
           embedded ? 'mt-4' : 'mt-6',
         ].join(' ')}
       >
-        <div className="rounded-2xl bg-surface-container-lowest p-4 shadow-sm ring-1 ring-primary/15 sm:p-5">
+        <div className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-line sm:p-5">
           <QRCodeCanvas
             ref={canvasRef}
             value={greetingUrl}
@@ -86,39 +103,24 @@ function CardQrPanel({ card, embedded = false, qrSize = 200 }) {
 
         <div className="w-full flex-1 space-y-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">ID thiệp</p>
+            <p className="text-[13px] font-medium text-on-surface-variant">ID thiệp</p>
             <p className="mt-1 break-all font-mono text-sm text-on-surface">{card.id}</p>
           </div>
 
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+            <p className="text-[13px] font-medium text-on-surface-variant">
               Link quét QR
             </p>
             <p className="mt-1 break-all text-sm text-primary">{greetingUrl}</p>
           </div>
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <button
-              type="button"
-              onClick={handleCopyUrl}
-              className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-2.5 text-sm font-medium text-on-surface transition hover:bg-surface-container-low"
-            >
+            <Button variant="secondary" size="lg" icon={copied ? 'check' : 'content_copy'} onClick={handleCopyUrl}>
               {copied ? 'Đã sao chép!' : 'Sao chép link'}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadQr}
-              className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-container"
-            >
-              Tải ảnh QR
-            </button>
+            </Button>
+            <Button size="lg" icon="download" onClick={handleDownloadQr}>Tải ảnh QR</Button>
             {!embedded ? (
-              <Link
-                to="/admin/qr"
-                className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-2.5 text-sm font-medium text-primary transition hover:bg-surface-container-low"
-              >
-                Danh sách QR
-              </Link>
+              <Button as={Link} to="/admin/qr" variant="secondary" size="lg">Danh sách QR</Button>
             ) : null}
           </div>
         </div>

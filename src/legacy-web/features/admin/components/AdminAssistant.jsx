@@ -176,31 +176,31 @@ function AdminAssistant() {
   return createPortal(
     <Fragment>
       {open && (
-        <section aria-label="Trợ lý QOA" style={panelStyle || undefined} className="fixed bottom-[calc(var(--admin-bottom-nav-offset,0px)+5rem)] right-3 z-[130] flex h-[min(620px,calc(100dvh-var(--admin-bottom-nav-offset,0px)-6rem))] w-[min(390px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[22px] border border-outline-variant/30 bg-white shadow-[0_18px_60px_rgba(24,39,58,0.24)] lg:bottom-24 lg:right-6">
-          <header className="flex items-center gap-3 bg-primary px-4 py-3 text-white">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20">
+        <section aria-label="Trợ lý QOA" style={panelStyle || undefined} className="fixed bottom-[calc(var(--admin-bottom-nav-offset,0px)+5rem)] right-3 z-[130] flex h-[min(620px,calc(100dvh-var(--admin-bottom-nav-offset,0px)-6rem))] w-[min(390px,calc(100vw-1.5rem))] flex-col overflow-hidden glass-popover rounded-2xl lg:bottom-24 lg:right-6">
+          <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-primary">
               <MaterialIcon name="smart_toy" className="text-2xl" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-bold">Trợ lý QOA</h2>
-              <p className="text-[11px] text-white/80">Phân tích dữ liệu quản trị</p>
+              <h2 className="text-sm font-semibold text-on-surface">Trợ lý QOA</h2>
+              <p className="text-xs text-on-surface-variant">Phân tích dữ liệu quản trị</p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Đóng chat" className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/15">
+            <button type="button" onClick={() => setOpen(false)} aria-label="Đóng chat" className="flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container hover:text-primary">
               <MaterialIcon name="close" className="text-xl" />
             </button>
           </header>
 
-          <div ref={messageListRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#f6f7fb] px-3 py-4" role="log" aria-live="polite">
+          <div ref={messageListRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-4" role="log" aria-live="polite">
             {messages.map((item) => (
               <div key={item.id} className={`flex ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[89%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-sm ${item.role === 'user' ? 'rounded-br-md bg-primary text-white' : item.error ? 'rounded-bl-md border border-red-100 bg-red-50 text-red-900' : 'rounded-bl-md bg-white text-on-surface'}`}>
-                  {item.title && <p className="mb-1 font-bold">{item.title}</p>}
+                <div className={`max-w-[89%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${item.role === 'user' ? 'rounded-br-md bg-primary text-on-primary' : item.error ? 'rounded-bl-md bg-danger-soft text-danger' : 'rounded-bl-md border border-line bg-surface-container-lowest text-on-surface'}`}>
+                  {item.title && <p className="mb-1 font-semibold">{item.title}</p>}
                   <p className="whitespace-pre-wrap break-words">{item.message}</p>
                   {item.actions?.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-outline-variant/20 pt-2.5">
+                    <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-line pt-2.5">
                       {item.actions.map((link) => (
                         <button key={`${item.id}-${link.href}`} type="button" onClick={() => { navigate(link.href); setOpen(false) }}
-                          className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/20">
+                          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-primary-fixed px-3 text-xs font-semibold text-primary transition hover:bg-primary-fixed-dim/60">
                           {link.label}<MaterialIcon name="arrow_forward" className="text-sm" />
                         </button>
                       ))}
@@ -210,14 +210,14 @@ function AdminAssistant() {
               </div>
             ))}
             {messages.length === 1 && <div className="flex flex-wrap gap-2 pt-1">
-              {SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => ask(suggestion)} className="rounded-full border border-primary/20 bg-white px-3 py-1.5 text-left text-xs font-medium text-primary hover:bg-primary/5">{suggestion}</button>)}
+              {SUGGESTIONS.map((suggestion) => <button key={suggestion} type="button" onClick={() => ask(suggestion)} className="min-h-9 rounded-full border border-line-strong bg-surface-container-lowest px-3 py-1.5 text-left text-[13px] font-medium text-primary hover:bg-surface-container-low">{suggestion}</button>)}
             </div>}
-            {loading && <div className="w-fit rounded-2xl rounded-bl-md bg-white px-4 py-2.5 text-xs text-on-surface-variant shadow-sm">Đang kiểm tra dữ liệu…</div>}
+            {loading && <div className="w-fit rounded-2xl rounded-bl-md border border-line bg-surface-container-lowest px-4 py-2.5 text-[13px] text-on-surface-variant">Đang kiểm tra dữ liệu…</div>}
           </div>
 
-          <form onSubmit={(event) => { event.preventDefault(); void ask(question) }} className="flex items-end gap-2 border-t border-outline-variant/20 bg-white p-3">
-            <input ref={inputRef} value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Hỏi về tình trạng hệ thống…" aria-label="Câu hỏi cho trợ lý" className="min-w-0 flex-1 rounded-2xl border border-outline-variant/35 bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface outline-none focus:border-primary/60" />
-            <button type="submit" disabled={!question.trim() || loading} aria-label="Gửi câu hỏi" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-white transition hover:bg-primary-container disabled:opacity-40">
+          <form onSubmit={(event) => { event.preventDefault(); void ask(question) }} className="flex items-end gap-2 border-t border-line p-3">
+            <input ref={inputRef} value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Hỏi về tình trạng hệ thống…" aria-label="Câu hỏi cho trợ lý" className="min-w-0 flex-1 h-11 rounded-xl border border-line-strong bg-surface-container-lowest px-3.5 text-base text-on-surface outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/12 sm:text-sm" />
+            <button type="submit" disabled={!question.trim() || loading} aria-label="Gửi câu hỏi" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary transition hover:bg-primary-container disabled:opacity-40">
               <MaterialIcon name="send" className="text-lg" />
             </button>
           </form>
@@ -226,7 +226,7 @@ function AdminAssistant() {
       <button ref={buttonRef} type="button" onClick={() => { if (suppressClickRef.current) return; setOpen((value) => !value) }} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer}
         style={iconPosition ? { left: iconPosition.x, top: iconPosition.y, right: 'auto', bottom: 'auto' } : undefined}
         aria-label={open ? 'Đóng trợ lý QOA' : 'Mở trợ lý QOA'} aria-expanded={open} title="Kéo để di chuyển trợ lý QOA"
-        className="fixed bottom-[calc(var(--admin-bottom-nav-offset,0px)+0.75rem)] right-3 z-[131] flex h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full border-2 border-white bg-primary text-white shadow-[0_8px_26px_rgba(25,75,65,0.35)] transition hover:-translate-y-0.5 hover:bg-primary-container active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:bottom-6 lg:right-6">
+        className="fixed bottom-[calc(var(--admin-bottom-nav-offset,0px)+0.75rem)] right-3 z-[131] flex h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full border-2 border-white bg-primary text-on-primary shadow-pop transition hover:-translate-y-0.5 hover:bg-primary-container active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:bottom-6 lg:right-6">
         <MaterialIcon name={open ? 'close' : 'smart_toy'} className="text-[29px]" />
       </button>
     </Fragment>,

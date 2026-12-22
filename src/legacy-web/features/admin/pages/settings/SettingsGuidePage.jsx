@@ -93,7 +93,7 @@ function SettingsGuidePage() {
       description="Cách đếm sản phẩm cần làm, trừ kho theo trạng thái giao, nhập kho và phụ kiện."
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-        <div className="rounded-2xl border border-primary/15 bg-primary/[0.04] px-4 py-3.5 text-sm leading-relaxed text-on-surface">
+        <div className="rounded-2xl bg-primary-fixed/60 px-4 py-3.5 text-sm leading-relaxed text-on-surface">
           <p className="font-semibold text-primary">Nhớ nhanh</p>
           <p className="mt-1 text-on-surface-variant">
             <strong className="font-semibold text-on-surface">Chưa giao / Đang lên đơn</strong>: còn trong cần làm, chưa trừ kho ·{' '}
@@ -105,10 +105,10 @@ function SettingsGuidePage() {
           <section
             key={section.id}
             id={section.id}
-            className="overflow-hidden rounded-2xl border border-outline-variant/20 bg-surface-container-lowest"
+            className="overflow-hidden rounded-2xl border border-line bg-surface-container-lowest"
           >
-            <div className="flex items-center gap-2.5 border-b border-outline-variant/15 bg-surface-container-low/40 px-4 py-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="flex items-center gap-2.5 border-b border-line bg-surface-container-low/60 px-4 py-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-fixed text-primary">
                 <MaterialIcon name={section.icon} className="text-xl" />
               </span>
               <h3 className="font-display text-base text-primary sm:text-lg">{section.title}</h3>
@@ -122,7 +122,7 @@ function SettingsGuidePage() {
               ))}
             </ul>
             {section.link ? (
-              <div className="border-t border-outline-variant/15 px-4 py-3">
+              <div className="border-t border-line px-4 py-3">
                 <Link
                   to={section.link.to}
                   className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"

@@ -4,14 +4,16 @@ import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { LANDING_COPY_DEFAULTS, mergeLandingCopy } from '../../../../constants/landingCopy'
 import { useDialog } from '../../../../context/DialogContext'
 import { useLandingSettings } from '../../../../hooks/swr'
-import SettingsSubpageShell from '../../components/settings/SettingsSubpageShell'
-import { buildLandingPayload } from '../../components/settings/settingsHelpers'
+import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
+import { Button } from '../../../../components/ui'
+import { buildLandingPayload, mergeSavedSettings } from '../../components/settings/settingsHelpers'
 
 function SettingsFooterPage() {
   const { alert } = useDialog()
   const {
     settings,
     isLoading,
+    isValidating,
     error: settingsError,
     mutate: mutateSettings,
   } = useLandingSettings()
@@ -22,10 +24,11 @@ function SettingsFooterPage() {
   const hydratedRef = useRef(false)
 
   useEffect(() => {
-    if (!settings || hydratedRef.current) return
+    // chỉ nạp form khi dữ liệu đã được revalidate, tránh nạp bản cache cũ
+    if (!settings || isValidating || hydratedRef.current) return
     hydratedRef.current = true
     setCopy(mergeLandingCopy(settings))
-  }, [settings])
+  }, [settings, isValidating])
 
   useEffect(() => {
     if (settingsError) setError(settingsError.message || 'Không tải được cài đặt.')
@@ -39,7 +42,7 @@ function SettingsFooterPage() {
     setIsSaving(true)
     setError('')
     try {
-      const payload = buildLandingPayload(settings, {
+      const payload = buildLandingPayload({
         footerBrand: copy.footerBrand,
         footerTagline: copy.footerTagline,
         footerCopyright: copy.footerCopyright,
@@ -47,7 +50,7 @@ function SettingsFooterPage() {
         footerZaloPhone: copy.footerZaloPhone,
       })
       const result = await updateLandingSettingsApi(payload)
-      const nextSettings = result.data || payload
+      const nextSettings = mergeSavedSettings(settings, result, payload)
       setCopy(mergeLandingCopy(nextSettings))
       await mutateSettings(nextSettings, { revalidate: false })
       setIsSaving(false)
@@ -65,14 +68,9 @@ function SettingsFooterPage() {
   }
 
   const saveButton = (
-    <button
-      type="button"
-      onClick={handleSave}
-      disabled={isSaving || isLoading}
-      className="btn-primary w-full !py-3 text-[10px] disabled:opacity-60 lg:w-auto lg:!py-2.5 lg:text-sm"
-    >
+    <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={isSaving} disabled={isLoading}>
       {isSaving ? 'Đang lưu...' : 'Lưu footer'}
-    </button>
+    </Button>
   )
 
   return (
@@ -82,17 +80,17 @@ function SettingsFooterPage() {
       actions={saveButton}
     >
       {error ? (
-        <p className="rounded-xl bg-error-container/50 px-4 py-3 text-sm text-error" role="alert">
+        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
           {error}
         </p>
       ) : null}
 
-      {isLoading ? (
-        <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải...</p>
+      {isLoading || (!hydratedRef.current && !settingsError) ? (
+        <SettingsLoading />
       ) : (
         <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <label className="block">
-            <span className="label-caps text-on-surface-variant">Tên brand</span>
+            <span className="text-[13px] font-medium text-on-surface-variant">Tên brand</span>
             <ImeInput
               type="text"
               value={copy.footerBrand}
@@ -102,7 +100,7 @@ function SettingsFooterPage() {
             />
           </label>
           <label className="block">
-            <span className="label-caps text-on-surface-variant">Dòng copyright</span>
+            <span className="text-[13px] font-medium text-on-surface-variant">Dòng copyright</span>
             <ImeInput
               type="text"
               value={copy.footerCopyright}
@@ -112,7 +110,7 @@ function SettingsFooterPage() {
             />
           </label>
           <label className="block md:col-span-2 lg:col-span-3">
-            <span className="label-caps text-on-surface-variant">Tagline</span>
+            <span className="text-[13px] font-medium text-on-surface-variant">Tagline</span>
             <ImeInput
               type="text"
               value={copy.footerTagline}
@@ -122,7 +120,7 @@ function SettingsFooterPage() {
             />
           </label>
           <label className="block">
-            <span className="label-caps text-on-surface-variant">Email liên hệ</span>
+            <span className="text-[13px] font-medium text-on-surface-variant">Email liên hệ</span>
             <ImeInput
               type="email"
               value={copy.footerEmail}
@@ -132,7 +130,7 @@ function SettingsFooterPage() {
             />
           </label>
           <label className="block">
-            <span className="label-caps text-on-surface-variant">Số Zalo (để trống = dùng env)</span>
+            <span className="text-[13px] font-medium text-on-surface-variant">Số Zalo (để trống = dùng env)</span>
             <ImeInput
               type="text"
               value={copy.footerZaloPhone}

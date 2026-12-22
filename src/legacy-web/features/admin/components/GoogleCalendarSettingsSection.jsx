@@ -10,6 +10,7 @@ import {
   updateGoogleCalendarSettingsApi,
 } from '../../../api/googleCalendarApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import { Badge, Button, Card, IconButton, Skeleton } from '../../../components/ui'
 import { useDialog } from '../../../context/DialogContext'
 import NotifyTimePickerModal, { periodMetaForTime } from './NotifyTimePickerModal'
 
@@ -61,6 +62,8 @@ function GoogleCalendarSettingsSection({ bindActions }) {
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState('')
   const [timeModal, setTimeModal] = useState(null)
+  // Kết quả OAuth từ ?google=connected|error&message=… (API redirect về /admin/settings → chuyển sang trang này)
+  const [oauthResult, setOauthResult] = useState(null)
 
   const maxTimes = status?.maxNotifyTimes || MAX_TIMES
 
@@ -102,20 +105,15 @@ function GoogleCalendarSettingsSection({ bindActions }) {
 
     if (google === 'connected') {
       void loadStatus()
-      void alert({
-        title: 'Đã kết nối Google',
-        message: 'Tài khoản Google đã liên kết. Hãy điền Calendar ID, Gmail và khung giờ nhắc.',
-        variant: 'success',
+      setOauthResult({
+        ok: true,
+        message: 'Đã kết nối tài khoản Google. Hãy điền Calendar ID, Gmail và khung giờ nhắc rồi bấm Lưu.',
       })
       return
     }
 
-    void alert({
-      title: 'Kết nối Google thất bại',
-      message: message || 'Không kết nối được Google Calendar.',
-      variant: 'error',
-    })
-  }, [alert, loadStatus, searchParams, setSearchParams])
+    setOauthResult({ ok: false, message: message || 'Không kết nối được Google Calendar.' })
+  }, [loadStatus, searchParams, setSearchParams])
 
   function openAddTimeModal() {
     if (notifyTimes.length >= maxTimes) return
@@ -262,14 +260,9 @@ function GoogleCalendarSettingsSection({ bindActions }) {
   useEffect(() => {
     if (!bindActions) return undefined
     bindActions(
-      <button
-        type="button"
-        onClick={handleSave}
-        disabled={saving || loading}
-        className="btn-primary w-full !py-3 text-[10px] disabled:opacity-60 lg:w-auto lg:!py-2.5 lg:text-sm"
-      >
+      <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={saving} disabled={loading}>
         {saving ? 'Đang lưu...' : 'Lưu'}
-      </button>,
+      </Button>,
     )
     return () => bindActions(null)
   }, [bindActions, handleSave, loading, saving])
@@ -339,87 +332,89 @@ async function handleSyncShares() {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-5">
+      {oauthResult ? (
+        <div
+          role={oauthResult.ok ? 'status' : 'alert'}
+          className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm ${oauthResult.ok ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}
+        >
+          <MaterialIcon name={oauthResult.ok ? 'check_circle' : 'error'} className="mt-0.5 shrink-0 text-lg" />
+          <p className="min-w-0 flex-1">
+            <strong>{oauthResult.ok ? 'Kết nối Google thành công. ' : 'Kết nối Google thất bại. '}</strong>
+            {oauthResult.message}
+          </p>
+          <IconButton icon="close" label="Đóng thông báo" size="sm" onClick={() => setOauthResult(null)} className="-my-1 -mr-1.5" />
+        </div>
+      ) : null}
+
       {error ? (
-        <p className="rounded-xl bg-error-container/50 px-4 py-3 text-sm text-error" role="alert">
+        <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
           {error}
         </p>
       ) : null}
 
       {loading ? (
-        <p className="py-16 text-center text-sm text-on-surface-variant">Đang tải...</p>
+        <div className="space-y-4" aria-busy="true" aria-label="Đang tải">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
       ) : (
         <div className="grid flex-1 gap-6 xl:grid-cols-2 xl:gap-8">
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant/20 bg-surface-container-lowest/60 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-container-low px-4 py-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-outline">
-                  Kết nối
-                </p>
+                <p className="text-[13px] font-medium text-outline">Kết nối</p>
                 <p className="mt-0.5 text-sm text-on-surface-variant">
                   {!status?.configured ? (
-                    <span className="text-error">Thiếu env API</span>
+                    <Badge tone="danger">Thiếu env API</Badge>
                   ) : connected ? (
                     <>
-                      <span className="font-medium text-on-surface">Đã kết nối</span>
+                      <Badge tone="success" dot>Đã kết nối</Badge>
                       {status?.connectedEmail ? (
-                        <span className="text-outline"> · {status.connectedEmail}</span>
+                        <span className="ml-1.5 break-all text-outline">{status.connectedEmail}</span>
                       ) : null}
                     </>
                   ) : (
-                    <span>Chưa kết nối Google</span>
+                    <Badge tone="neutral">Chưa kết nối Google</Badge>
                   )}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleConnect}
-                  disabled={!status?.configured || connecting || saving}
-                  className="btn-primary px-2.5 py-1.5 text-xs disabled:opacity-60"
-                >
-                  {connecting ? '...' : connected ? 'Connect lại' : 'Connect'}
-                </button>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={handleConnect} disabled={!status?.configured || saving} loading={connecting}>
+                  {connected ? 'Connect lại' : 'Connect'}
+                </Button>
                 {connected ? (
-                  <button
-                    type="button"
-                    onClick={handleDisconnect}
-                    disabled={saving}
-                    className="btn-glass px-2.5 py-1.5 text-xs disabled:opacity-60"
-                  >
+                  <Button size="sm" variant="secondary" onClick={handleDisconnect} disabled={saving}>
                     Ngắt
-                  </button>
+                  </Button>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={handleSyncShares}
-                  disabled={!connected || saving || syncingOrders}
-                  className="btn-glass px-2.5 py-1.5 text-xs disabled:opacity-60"
-                >
+                <Button size="sm" variant="secondary" onClick={handleSyncShares} disabled={!connected || saving || syncingOrders}>
                   Sync share
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
                   onClick={() => void handleSyncOrders()}
-                  disabled={!connected || !enabled || saving || syncingOrders}
-                  className="btn-glass px-2.5 py-1.5 text-xs disabled:opacity-60"
+                  disabled={!connected || !enabled || saving}
+                  loading={syncingOrders}
                   title="Tạo/cập nhật event cho đơn còn mở trong 60 ngày"
                 >
                   {syncingOrders ? 'Đang sync đơn…' : 'Sync đơn → Calendar'}
-                </button>
+                </Button>
               </div>
             </div>
 
-            <label className="flex items-center gap-3 rounded-xl border border-outline-variant/20 px-4 py-3">
+            <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line px-4 py-3">
               <input
                 type="checkbox"
                 checked={enabled}
                 onChange={(event) => setEnabled(event.target.checked)}
                 disabled={!connected}
-                className="h-4 w-4 accent-primary"
+                className="h-5 w-5 accent-primary"
               />
               <span className="min-w-0">
-                <span className="block text-sm text-on-surface">Bật đồng bộ đơn hàng → Calendar</span>
-                <span className="mt-0.5 block text-[11px] text-on-surface-variant">
+                <span className="block text-sm font-medium text-on-surface">Bật đồng bộ đơn hàng → Calendar</span>
+                <span className="mt-0.5 block text-xs text-on-surface-variant">
                   Đơn mới/sửa sẽ upsert event. Bấm “Sync đơn → Calendar” để kéo các đơn mở hiện có.
                 </span>
               </span>
@@ -428,26 +423,26 @@ async function handleSyncShares() {
             <div>
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <label className="block min-w-0 flex-1">
-                  <span className="label-caps text-on-surface-variant">Calendar ID</span>
+                  <span className="text-[13px] font-medium text-on-surface-variant">Calendar ID</span>
                   <ImeInput
                     type="text"
                     value={calendarId}
                     onChange={(event) => setCalendarId(event.target.value)}
                     placeholder="primary hoặc xxx@group.calendar.google.com"
-                    className="input-glass mt-1.5 h-11 text-sm"
+                    className="input-glass mt-1.5 !h-11 !py-0 text-sm"
                   />
                 </label>
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
                   disabled={!connected || saving}
                   onClick={() => setCalendarId('primary')}
-                  className="btn-glass shrink-0 px-2.5 py-2 text-xs disabled:opacity-60"
                   title="Dùng lịch chính của tài khoản Google đã Connect"
+                  className="!h-11"
                 >
                   Dùng primary
-                </button>
+                </Button>
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-on-surface-variant">
+              <p className="mt-1.5 text-xs leading-relaxed text-on-surface-variant">
                 ID lịch Google của shop (chung). Gmail trong danh sách chỉ được share xem lịch này — không phải
                 calendar riêng từng người. Để trống rủi ro; nên dùng <code className="text-primary">primary</code>{' '}
                 hoặc ID lịch phụ copy từ Google Calendar → Cài đặt lịch.
@@ -455,7 +450,7 @@ async function handleSyncShares() {
             </div>
 
             <label className="block">
-              <span className="label-caps text-on-surface-variant">
+              <span className="text-[13px] font-medium text-on-surface-variant">
                 Gmail share (tối đa 3, cách nhau bởi dấu phẩy)
               </span>
               <ImeInput
@@ -463,39 +458,27 @@ async function handleSyncShares() {
                 value={emailsText}
                 onChange={(event) => setEmailsText(event.target.value)}
                 placeholder="a@gmail.com, b@gmail.com"
-                className="input-glass mt-1.5 h-11 text-sm"
+                className="input-glass mt-1.5 !h-11 !py-0 text-sm"
               />
-              <p className="mt-1.5 text-[11px] leading-relaxed text-on-surface-variant">
+              <p className="mt-1.5 text-xs leading-relaxed text-on-surface-variant">
                 Gỡ Gmail chỉ thu hồi quyền xem lịch shop; event đơn vẫn giữ trên Calendar ID ở trên.
               </p>
             </label>
           </div>
 
-          <div className="flex min-h-0 flex-col rounded-xl border border-outline-variant/20 bg-surface-container-lowest/40 p-4 sm:p-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
+          <Card className="flex min-h-0 flex-col bg-surface-container-low/50">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-primary">Giờ nhắc trong ngày</p>
+                <p className="text-[15px] font-semibold text-on-surface">Giờ nhắc trong ngày</p>
                 <p className="mt-0.5 text-xs text-on-surface-variant">
-                  Setup gợi ý: 08:00 · 13:00 · 17:00 · bấm thẻ để sửa
+                  Gợi ý: 08:00 · 13:00 · 17:00 · bấm thẻ để sửa
                 </p>
               </div>
               <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={resetDefaultTimes}
-                  className="rounded-md px-2 py-1 text-[11px] text-on-surface-variant hover:bg-white"
-                >
-                  Mặc định 08/13/17
-                </button>
-                <button
-                  type="button"
-                  onClick={openAddTimeModal}
-                  disabled={notifyTimes.length >= maxTimes}
-                  className="inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-[11px] text-primary hover:bg-primary/10 disabled:opacity-40"
-                >
-                  <MaterialIcon name="add" className="text-sm" />
+                <Button size="sm" variant="ghost" onClick={resetDefaultTimes}>Mặc định 08/13/17</Button>
+                <Button size="sm" variant="secondary" icon="add" onClick={openAddTimeModal} disabled={notifyTimes.length >= maxTimes}>
                   Thêm
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -504,11 +487,11 @@ async function handleSyncShares() {
                 const period = periodMetaForTime(time)
                 return (
                   <li key={`notify-time-${index}`}>
-                    <div className="flex items-center gap-1.5 rounded-xl border border-outline-variant/20 bg-white p-1.5 shadow-sm shadow-primary/5">
+                    <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface-container-lowest p-1.5">
                       <button
                         type="button"
                         onClick={() => openEditTimeModal(index)}
-                        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-surface-container-low/70"
+                        className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-surface-container-low/70"
                       >
                         <span
                           className={[
@@ -525,27 +508,25 @@ async function handleSyncShares() {
                           <span className="block font-display text-lg leading-none text-primary tabular-nums">
                             {time}
                           </span>
-                          <span className="mt-0.5 block text-[11px] text-on-surface-variant">
+                          <span className="mt-0.5 block text-xs text-on-surface-variant">
                             {period.shortLabel}
                             {purposeForTime(time) ? ` · ${purposeForTime(time)}` : ' · sửa'}
                           </span>
                         </span>
                       </button>
-                      <button
-                        type="button"
+                      <IconButton
+                        icon="delete"
+                        variant="danger"
+                        label={`Xóa khung giờ ${time}`}
                         onClick={() => removeTimeSlot(index)}
                         disabled={notifyTimes.length <= 1}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-on-surface-variant hover:bg-error-container/40 hover:text-error disabled:opacity-30"
-                        aria-label={`Xóa khung giờ ${time}`}
-                      >
-                        <MaterialIcon name="delete" className="text-base" />
-                      </button>
+                      />
                     </div>
                   </li>
                 )
               })}
             </ul>
-          </div>
+          </Card>
         </div>
       )}
 

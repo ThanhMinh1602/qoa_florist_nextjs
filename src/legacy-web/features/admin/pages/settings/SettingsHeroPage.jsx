@@ -9,9 +9,11 @@ import { useDialog } from '../../../../context/DialogContext'
 import { useLandingSettings } from '../../../../hooks/swr'
 import LandingHeroCarousel from '../../../landing/components/LandingHeroCarousel'
 import ImageListEditor from '../../components/settings/ImageListEditor'
-import SettingsSubpageShell from '../../components/settings/SettingsSubpageShell'
+import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
+import { Button } from '../../../../components/ui'
 import {
   buildLandingPayload,
+  mergeSavedSettings,
   mapFilesToImages,
   moveInList,
   reorderList,
@@ -24,6 +26,7 @@ function SettingsHeroPage() {
   const {
     settings,
     isLoading,
+    isValidating,
     error: settingsError,
     mutate: mutateSettings,
   } = useLandingSettings()
@@ -40,7 +43,8 @@ function SettingsHeroPage() {
   imagesRef.current = images
 
   useEffect(() => {
-    if (!settings || hydratedRef.current) return
+    // chỉ nạp form khi dữ liệu đã được revalidate, tránh nạp bản cache cũ
+    if (!settings || isValidating || hydratedRef.current) return
     hydratedRef.current = true
     setImages(
       (settings.heroImages || []).map((image) => ({
@@ -54,7 +58,7 @@ function SettingsHeroPage() {
     setAutoPlayMs(settings.heroAutoPlayMs || 5000)
     setCopy(mergeLandingCopy(settings))
     removedPublicIdsRef.current = []
-  }, [settings])
+  }, [settings, isValidating])
 
   useEffect(() => {
     if (settingsError) setError(settingsError.message || 'Không tải được cài đặt.')
@@ -91,7 +95,7 @@ function SettingsHeroPage() {
     setError('')
     try {
       const heroImages = await resolveUploadedImages(images)
-      const payload = buildLandingPayload(settings, {
+      const payload = buildLandingPayload({
         heroImages,
         heroAutoPlayMs: autoPlayMs,
         heroTitle: copy.heroTitle,
@@ -108,7 +112,7 @@ function SettingsHeroPage() {
       )
 
       images.forEach(revokePreviewUrl)
-      const nextSettings = result.data || payload
+      const nextSettings = mergeSavedSettings(settings, result, payload)
       setImages(
         (nextSettings.heroImages || []).map((image) => ({
           id: image.id,
@@ -136,14 +140,9 @@ function SettingsHeroPage() {
   }
 
   const saveButton = (
-    <button
-      type="button"
-      onClick={handleSave}
-      disabled={isSaving || isLoading}
-      className="btn-primary w-full !py-3 text-[10px] disabled:opacity-60 lg:w-auto lg:!py-2.5 lg:text-sm"
-    >
+    <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={isSaving} disabled={isLoading}>
       {isSaving ? 'Đang lưu...' : 'Lưu banner'}
-    </button>
+    </Button>
   )
 
   return (
@@ -153,18 +152,18 @@ function SettingsHeroPage() {
       actions={saveButton}
     >
       {error ? (
-        <p className="rounded-xl bg-error-container/50 px-4 py-3 text-sm text-error" role="alert">
+        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
           {error}
         </p>
       ) : null}
 
-      {isLoading ? (
-        <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải...</p>
+      {isLoading || (!hydratedRef.current && !settingsError) ? (
+        <SettingsLoading />
       ) : (
         <div className="grid h-full gap-6 xl:grid-cols-2">
           <div className="space-y-5">
             <label className="block">
-              <span className="label-caps text-on-surface-variant">Tự chuyển ảnh (giây)</span>
+              <span className="text-[13px] font-medium text-on-surface-variant">Tự chuyển ảnh (giây)</span>
               <NumericInput
                 min={2}
                 max={30}
@@ -178,7 +177,7 @@ function SettingsHeroPage() {
             </label>
 
             <label className="block">
-              <span className="label-caps text-on-surface-variant">Tiêu đề banner</span>
+              <span className="text-[13px] font-medium text-on-surface-variant">Tiêu đề banner</span>
               <ImeTextarea
                 rows={2}
                 value={copy.heroTitle}
@@ -192,7 +191,7 @@ function SettingsHeroPage() {
             </label>
 
             <label className="block">
-              <span className="label-caps text-on-surface-variant">Phụ đề banner</span>
+              <span className="text-[13px] font-medium text-on-surface-variant">Phụ đề banner</span>
               <ImeTextarea
                 rows={3}
                 value={copy.heroSubtitle}
@@ -204,7 +203,7 @@ function SettingsHeroPage() {
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <label className="block">
-                <span className="label-caps text-on-surface-variant">Nút chính</span>
+                <span className="text-[13px] font-medium text-on-surface-variant">Nút chính</span>
                 <ImeInput
                   type="text"
                   value={copy.heroCtaPrimary}
@@ -214,7 +213,7 @@ function SettingsHeroPage() {
                 />
               </label>
               <label className="block">
-                <span className="label-caps text-on-surface-variant">Nút phụ</span>
+                <span className="text-[13px] font-medium text-on-surface-variant">Nút phụ</span>
                 <ImeInput
                   type="text"
                   value={copy.heroCtaSecondary}
@@ -226,7 +225,7 @@ function SettingsHeroPage() {
             </div>
 
             <div>
-              <p className="mb-3 text-sm font-medium text-on-surface">Danh sách ảnh</p>
+              <p className="mb-3 text-[15px] font-semibold text-on-surface">Danh sách ảnh</p>
               <ImageListEditor
                 images={images}
                 emptyLabel="Chưa có ảnh — hero dùng nền kem."
@@ -258,10 +257,10 @@ function SettingsHeroPage() {
 
           <div className="space-y-3 xl:sticky xl:top-0 xl:self-start">
             <div className="flex items-center justify-between gap-3">
-              <h4 className="text-sm font-semibold text-primary">Preview</h4>
-              <span className="label-caps text-outline">Live</span>
+              <h4 className="text-[15px] font-semibold text-on-surface">Xem trước</h4>
+              <span className="text-xs font-medium text-outline">Cập nhật trực tiếp</span>
             </div>
-            <div className="overflow-hidden rounded-2xl border border-outline-variant/30 shadow-[0_12px_40px_rgba(74,48,32,0.08)]">
+            <div className="overflow-hidden rounded-2xl border border-line shadow-card">
               <LandingHeroCarousel
                 images={images}
                 autoPlayMs={autoPlayMs}

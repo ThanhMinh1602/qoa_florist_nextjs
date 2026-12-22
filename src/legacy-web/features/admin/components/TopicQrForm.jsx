@@ -38,18 +38,18 @@ function MusicField({ field, values, onChange }) {
 
   return (
     <div className="block">
-      <span className="mb-1.5 block text-sm font-medium text-on-surface">
+      <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">
         {field.label}
-        {field.required ? <span className="text-secondary"> *</span> : null}
+        {field.required ? <span className="text-danger"> *</span> : null}
       </span>
 
       {MUSIC_TRACKS.length === 0 ? (
-        <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-700">
+        <p className="rounded-xl bg-warning-soft px-4 py-3 text-xs text-warning">
           Chưa có bài nhạc nào trong thư mục assets/audios.
         </p>
       ) : (
         <div className="space-y-2">
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-outline-variant/25 px-4 py-2.5 text-sm transition hover:bg-surface-container-low">
+          <label className="flex cursor-pointer items-center gap-3 min-h-11 rounded-xl border border-line-strong px-4 py-2.5 text-sm transition hover:bg-surface-container-low">
             <input
               type="radio"
               name={`music-${field.name}`}
@@ -72,8 +72,8 @@ function MusicField({ field, values, onChange }) {
                 className={[
                   'flex items-center gap-2 rounded-xl border px-3 py-2 transition',
                   active
-                    ? 'border-primary/40 bg-surface-container-low ring-1 ring-primary/15'
-                    : 'border-outline-variant/25 hover:bg-surface-container-low',
+                    ? 'border-primary/40 bg-primary-fixed/50 ring-1 ring-primary/15'
+                    : 'border-line-strong hover:bg-surface-container-low',
                 ].join(' ')}
               >
                 <label className="flex flex-1 cursor-pointer items-center gap-3 text-sm">
@@ -89,7 +89,7 @@ function MusicField({ field, values, onChange }) {
                 <button
                   type="button"
                   onClick={() => togglePreview(track)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-surface-container-low"
+                  className="inline-flex items-center gap-1 h-9 rounded-lg border border-line-strong bg-surface-container-lowest px-3 text-[13px] font-medium text-primary transition hover:bg-surface-container-low"
                 >
                   <MaterialIcon name={isPlaying ? 'stop' : 'play_arrow'} className="text-base" />
                   {isPlaying ? 'Dừng' : 'Nghe thử'}
@@ -134,9 +134,9 @@ function PhraseListField({ field, values, onChange }) {
 
   return (
     <div className="block">
-      <span className="mb-1.5 block text-sm font-medium text-on-surface">
+      <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">
         {field.label}
-        {field.required ? <span className="text-secondary"> *</span> : null}
+        {field.required ? <span className="text-danger"> *</span> : null}
       </span>
       <ImeTextarea
         ref={inputRef}
@@ -153,7 +153,7 @@ function PhraseListField({ field, values, onChange }) {
           <button
             type="button"
             onClick={insertNewBracketPair}
-            className="text-sm font-medium text-primary hover:text-primary"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
           >
             + Thêm cụm từ ({phraseCount}/{maxItems})
           </button>
@@ -184,9 +184,9 @@ function TopicQrForm({ fields, values, onChange }) {
 
         return (
           <label key={field.name} className="block">
-            <span className="mb-1.5 block text-sm font-medium text-on-surface">
+            <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">
               {field.label}
-              {field.required ? <span className="text-secondary"> *</span> : null}
+              {field.required ? <span className="text-danger"> *</span> : null}
             </span>
             <InputTag
               type={isTextarea ? undefined : field.type || 'text'}

@@ -1,5 +1,5 @@
 import { uploadImagesApi } from '../../../../api/uploadsApi'
-import { LANDING_COPY_DEFAULTS, mergeLandingCopy } from '../../../../constants/landingCopy'
+import { LANDING_COPY_DEFAULTS } from '../../../../constants/landingCopy'
 import { PRICE_TIERS } from '../../../../constants/priceTiers'
 import { resizeImageFiles } from '../../../../utils/resizeImage'
 
@@ -111,15 +111,22 @@ export function moveInList(list, id, direction) {
   return next
 }
 
-/** PUT /settings/landing luôn ghi đè heroImages — luôn gửi đủ payload từ settings hiện tại. */
-export function buildLandingPayload(settings = {}, patch = {}) {
-  const copy = mergeLandingCopy({ ...settings, ...patch })
-  return {
-    heroImages: patch.heroImages ?? settings.heroImages ?? [],
-    heroAutoPlayMs: patch.heroAutoPlayMs ?? settings.heroAutoPlayMs ?? 5000,
-    priceTiers: patch.priceTiers ?? settings.priceTiers ?? [],
-    ...Object.fromEntries(COPY_FIELD_KEYS.map((key) => [key, String(copy[key] || '').trim()])),
-  }
+/**
+ * PUT /settings/landing chỉ nhận đúng các trường trang đang sửa (backend merge theo trường có mặt).
+ * Không trộn snapshot SWR cũ — tránh ghi đè trường do trang khác vừa lưu.
+ */
+export function buildLandingPayload(patch = {}) {
+  return Object.fromEntries(
+    Object.entries(patch).map(([key, value]) => [
+      key,
+      COPY_FIELD_KEYS.includes(key) ? String(value ?? '').trim() : value,
+    ]),
+  )
+}
+
+/** Kết quả sau khi lưu: ưu tiên bản server trả về, không có thì ghép payload vào snapshot hiện tại. */
+export function mergeSavedSettings(settings, result, payload) {
+  return result?.data || { ...(settings || {}), ...payload }
 }
 
 export const SETTINGS_MENU_ITEMS = [

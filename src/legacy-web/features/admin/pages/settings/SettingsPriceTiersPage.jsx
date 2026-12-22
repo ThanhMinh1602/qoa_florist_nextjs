@@ -8,9 +8,11 @@ import { useDialog } from '../../../../context/DialogContext'
 import { useLandingSettings } from '../../../../hooks/swr'
 import PriceTierCard from '../../../landing/components/priceTiers/PriceTierCard'
 import ImageListEditor from '../../components/settings/ImageListEditor'
-import SettingsSubpageShell from '../../components/settings/SettingsSubpageShell'
+import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
+import { Button } from '../../../../components/ui'
 import {
   buildLandingPayload,
+  mergeSavedSettings,
   emptyTierState,
   hydrateTierState,
   mapFilesToImages,
@@ -25,6 +27,7 @@ function SettingsPriceTiersPage() {
   const {
     settings,
     isLoading,
+    isValidating,
     error: settingsError,
     mutate: mutateSettings,
   } = useLandingSettings()
@@ -39,11 +42,12 @@ function SettingsPriceTiersPage() {
   tiersRef.current = tiers
 
   useEffect(() => {
-    if (!settings || hydratedRef.current) return
+    // chỉ nạp form khi dữ liệu đã được revalidate, tránh nạp bản cache cũ
+    if (!settings || isValidating || hydratedRef.current) return
     hydratedRef.current = true
     setTiers(hydrateTierState(settings.priceTiers))
     removedPublicIdsRef.current = []
-  }, [settings])
+  }, [settings, isValidating])
 
   useEffect(() => {
     if (settingsError) setError(settingsError.message || 'Không tải được cài đặt.')
@@ -101,7 +105,7 @@ function SettingsPriceTiersPage() {
         })),
       )
 
-      const payload = buildLandingPayload(settings, { priceTiers })
+      const payload = buildLandingPayload({ priceTiers })
       const result = await updateLandingSettingsApi(payload)
 
       const publicIdsToDelete = [...removedPublicIdsRef.current]
@@ -114,7 +118,7 @@ function SettingsPriceTiersPage() {
         ;(tier.images || []).forEach(revokePreviewUrl)
       })
 
-      const nextSettings = result.data || payload
+      const nextSettings = mergeSavedSettings(settings, result, payload)
       setTiers(hydrateTierState(nextSettings.priceTiers))
       await mutateSettings(nextSettings, { revalidate: false })
       setIsSaving(false)
@@ -144,14 +148,9 @@ function SettingsPriceTiersPage() {
   )
 
   const saveButton = (
-    <button
-      type="button"
-      onClick={handleSave}
-      disabled={isSaving || isLoading}
-      className="btn-primary w-full !py-3 text-[10px] disabled:opacity-60 lg:w-auto lg:!py-2.5 lg:text-sm"
-    >
+    <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={isSaving} disabled={isLoading}>
       {isSaving ? 'Đang lưu...' : 'Lưu mức giá'}
-    </button>
+    </Button>
   )
 
   return (
@@ -161,13 +160,13 @@ function SettingsPriceTiersPage() {
       actions={saveButton}
     >
       {error ? (
-        <p className="rounded-xl bg-error-container/50 px-4 py-3 text-sm text-error" role="alert">
+        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
           {error}
         </p>
       ) : null}
 
-      {isLoading ? (
-        <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải...</p>
+      {isLoading || (!hydratedRef.current && !settingsError) ? (
+        <SettingsLoading />
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           {tiers.map((tier) => {
@@ -176,11 +175,11 @@ function SettingsPriceTiersPage() {
             return (
               <section
                 key={tier.id}
-                className="flex flex-col gap-4 rounded-xl border border-outline-variant/20 p-4 md:p-5"
+                className="flex flex-col gap-4 rounded-xl border border-line bg-surface-container-lowest p-4 md:p-5"
               >
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-base font-semibold text-primary">
+                    <h3 className="text-[15px] font-semibold text-on-surface">
                       {meta?.label || tier.id}
                     </h3>
                     <p className="mt-0.5 text-xs text-on-surface-variant">
@@ -189,7 +188,7 @@ function SettingsPriceTiersPage() {
                   </div>
 
                   <label className="block">
-                    <span className="label-caps text-on-surface-variant">Mô tả</span>
+                    <span className="text-[13px] font-medium text-on-surface-variant">Mô tả</span>
                     <ImeTextarea
                       rows={3}
                       value={tier.description}
@@ -229,8 +228,8 @@ function SettingsPriceTiersPage() {
                   />
                 </div>
 
-                <div className="space-y-2 border-t border-outline-variant/15 pt-4">
-                  <p className="text-sm font-semibold text-primary">Preview</p>
+                <div className="space-y-2 border-t border-line pt-4">
+                  <p className="text-[13px] font-medium text-on-surface-variant">Xem trước</p>
                   {preview ? <PriceTierCard tier={preview} size="tablet" preview /> : null}
                 </div>
               </section>

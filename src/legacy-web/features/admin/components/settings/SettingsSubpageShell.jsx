@@ -1,5 +1,16 @@
 import { Link } from 'react-router-dom'
 import MaterialIcon from '../../../../components/common/MaterialIcon'
+import { Skeleton } from '../../../../components/ui'
+
+export function SettingsLoading() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Đang tải">
+      <Skeleton className="h-10 w-full max-w-md" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-10 w-full max-w-sm" />
+    </div>
+  )
+}
 
 /**
  * Khung màn settings: panel trắng bo góc.
@@ -20,22 +31,22 @@ function SettingsSubpageShell({
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <div className={`flex flex-1 flex-col p-2 sm:p-3 lg:p-4 lg:pb-4 ${bottomPad}`}>
-        <section className="flex flex-1 flex-col rounded-2xl border border-outline-variant/15 bg-white shadow-[0_8px_30px_rgba(74,48,32,0.06)]">
-          <header className="shrink-0 border-b border-outline-variant/15 px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4">
+        <section className="flex flex-1 flex-col rounded-2xl border border-line bg-surface-container-lowest shadow-card">
+          <header className="shrink-0 border-b border-line px-4 py-3 sm:px-5 sm:py-3.5 lg:px-6 lg:py-4">
             <Link
               to={backTo}
-              className="mb-1.5 inline-flex items-center gap-1 text-xs font-medium text-on-surface-variant transition hover:text-primary"
+              className="mb-1.5 inline-flex min-h-8 items-center gap-1 text-[13px] font-medium text-on-surface-variant transition hover:text-primary"
             >
               <MaterialIcon name="arrow_back" className="text-base" />
               {backLabel}
             </Link>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="font-display text-lg leading-tight text-primary sm:text-xl lg:text-2xl">
+                <h2 className="font-display text-xl leading-tight text-primary lg:text-[1.75rem]">
                   {title}
                 </h2>
                 {description ? (
-                  <p className="mt-0.5 text-xs text-on-surface-variant lg:text-sm">{description}</p>
+                  <p className="mt-0.5 text-[13px] text-on-surface-variant lg:text-sm">{description}</p>
                 ) : null}
               </div>
               {actions ? (
@@ -51,7 +62,7 @@ function SettingsSubpageShell({
       </div>
 
       {actions ? (
-        <div className="fixed inset-x-0 bottom-[var(--admin-bottom-nav-offset)] z-30 border-t border-outline-variant/20 bg-white/95 px-4 pt-2.5 pb-2.5 backdrop-blur-xl lg:hidden">
+        <div className="glass-chrome fixed inset-x-0 bottom-[var(--admin-bottom-nav-offset)] z-30 border-t px-4 py-2.5 lg:hidden">
           {actions}
         </div>
       ) : null}

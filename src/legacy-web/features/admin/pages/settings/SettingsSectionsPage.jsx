@@ -4,8 +4,9 @@ import { updateLandingSettingsApi } from '../../../../api/settingsApi'
 import { LANDING_COPY_DEFAULTS, mergeLandingCopy } from '../../../../constants/landingCopy'
 import { useDialog } from '../../../../context/DialogContext'
 import { useLandingSettings } from '../../../../hooks/swr'
-import SettingsSubpageShell from '../../components/settings/SettingsSubpageShell'
-import { buildLandingPayload } from '../../components/settings/settingsHelpers'
+import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
+import { Button } from '../../../../components/ui'
+import { buildLandingPayload, mergeSavedSettings } from '../../components/settings/settingsHelpers'
 
 const SECTION_FIELDS = [
   { key: 'priceTiersTitle', label: 'Mức giá', rows: 1 },
@@ -22,6 +23,7 @@ function SettingsSectionsPage() {
   const {
     settings,
     isLoading,
+    isValidating,
     error: settingsError,
     mutate: mutateSettings,
   } = useLandingSettings()
@@ -32,10 +34,11 @@ function SettingsSectionsPage() {
   const hydratedRef = useRef(false)
 
   useEffect(() => {
-    if (!settings || hydratedRef.current) return
+    // chỉ nạp form khi dữ liệu đã được revalidate, tránh nạp bản cache cũ
+    if (!settings || isValidating || hydratedRef.current) return
     hydratedRef.current = true
     setCopy(mergeLandingCopy(settings))
-  }, [settings])
+  }, [settings, isValidating])
 
   useEffect(() => {
     if (settingsError) setError(settingsError.message || 'Không tải được cài đặt.')
@@ -49,7 +52,7 @@ function SettingsSectionsPage() {
     setIsSaving(true)
     setError('')
     try {
-      const payload = buildLandingPayload(settings, {
+      const payload = buildLandingPayload({
         priceTiersTitle: copy.priceTiersTitle,
         featuredTitle: copy.featuredTitle,
         customCardTitle: copy.customCardTitle,
@@ -59,7 +62,7 @@ function SettingsSectionsPage() {
         customCardCta: copy.customCardCta,
       })
       const result = await updateLandingSettingsApi(payload)
-      const nextSettings = result.data || payload
+      const nextSettings = mergeSavedSettings(settings, result, payload)
       setCopy(mergeLandingCopy(nextSettings))
       await mutateSettings(nextSettings, { revalidate: false })
       setIsSaving(false)
@@ -77,14 +80,9 @@ function SettingsSectionsPage() {
   }
 
   const saveButton = (
-    <button
-      type="button"
-      onClick={handleSave}
-      disabled={isSaving || isLoading}
-      className="btn-primary w-full !py-3 text-[10px] disabled:opacity-60 lg:w-auto lg:!py-2.5 lg:text-sm"
-    >
+    <Button size="lg" block className="lg:w-auto" onClick={handleSave} loading={isSaving} disabled={isLoading}>
       {isSaving ? 'Đang lưu...' : 'Lưu tiêu đề'}
-    </button>
+    </Button>
   )
 
   return (
@@ -94,23 +92,23 @@ function SettingsSectionsPage() {
       actions={saveButton}
     >
       {error ? (
-        <p className="rounded-xl bg-error-container/50 px-4 py-3 text-sm text-error" role="alert">
+        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
           {error}
         </p>
       ) : null}
 
-      {isLoading ? (
-        <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải...</p>
+      {isLoading || (!hydratedRef.current && !settingsError) ? (
+        <SettingsLoading />
       ) : (
         <div className="space-y-8">
           <div>
-            <h3 className="mb-3 text-sm font-semibold text-primary">Section trang chủ</h3>
+            <h3 className="mb-3 text-[15px] font-semibold text-on-surface">Section trang chủ</h3>
             <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {SECTION_FIELDS.filter((field) =>
                 ['priceTiersTitle', 'featuredTitle'].includes(field.key),
               ).map((field) => (
                 <label key={field.key} className="block">
-                  <span className="label-caps text-on-surface-variant">{field.label}</span>
+                  <span className="text-[13px] font-medium text-on-surface-variant">{field.label}</span>
                   <ImeInput
                     type="text"
                     value={copy[field.key]}
@@ -124,7 +122,7 @@ function SettingsSectionsPage() {
           </div>
 
           <div>
-            <h3 className="mb-3 text-sm font-semibold text-primary">Khối thiệp số</h3>
+            <h3 className="mb-3 text-[15px] font-semibold text-on-surface">Khối thiệp số</h3>
             <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {SECTION_FIELDS.filter((field) =>
                 !['priceTiersTitle', 'featuredTitle'].includes(field.key),
@@ -138,7 +136,7 @@ function SettingsSectionsPage() {
                     .filter(Boolean)
                     .join(' ')}
                 >
-                  <span className="label-caps text-on-surface-variant">{field.label}</span>
+                  <span className="text-[13px] font-medium text-on-surface-variant">{field.label}</span>
                   {field.rows > 1 ? (
                     <ImeTextarea
                       rows={field.rows}

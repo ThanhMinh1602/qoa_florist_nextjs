@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
+import AdminPageHeader from '../components/AdminPageHeader'
+import { Badge, Button, Card, EmptyState, IconButton, Skeleton, Table, Td, Th, Tr } from '../../../components/ui'
 import { overlayFade, sheetEnter } from '../../../lib/motion'
 import TopicLabel from '../../../components/common/TopicLabel'
 import { getTopicById } from '../../../constants/topics'
@@ -109,19 +111,19 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
     >
       <button
         type="button"
-        className="absolute inset-0 bg-on-surface/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-inverse-surface/40"
         aria-label="Đóng"
         onClick={onClose}
       />
       <motion.div
         role="dialog"
         aria-modal="true"
-        className="relative z-10 flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-xl md:rounded-3xl"
+        className="relative z-10 flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-surface-container-lowest shadow-modal md:rounded-2xl"
         {...sheetEnter}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-outline-variant/25 px-6 py-5 sm:px-8">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-5 sm:px-8">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-outline">
+            <p className="text-[13px] font-medium text-outline">
               {editing ? 'Sửa QR' : 'Chi tiết QR'}
             </p>
             <h3 className="mt-1 truncate text-xl font-semibold text-on-surface sm:text-2xl">
@@ -136,14 +138,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
               {topic?.name ?? card.topicId}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 rounded-xl p-2.5 text-outline hover:bg-surface-container-low hover:text-primary"
-            aria-label="Đóng"
-          >
-            <MaterialIcon name="close" className="text-2xl" />
-          </button>
+          <IconButton icon="close" label="Đóng" onClick={onClose} className="shrink-0" />
         </div>
 
         <div
@@ -158,7 +153,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                 onChange={handleFieldChange}
               />
               {saveError ? (
-                <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600" role="alert">
+                <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
                   {saveError}
                 </p>
               ) : null}
@@ -167,7 +162,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
             <>
               <dl className="grid gap-4 md:grid-cols-2 md:gap-5">
                 <div className="md:col-span-2">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                  <dt className="text-[13px] font-medium text-outline">
                     Mã thiệp
                   </dt>
                   <dd className="mt-1 font-mono text-base font-semibold tracking-wide text-primary">
@@ -175,7 +170,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                   </dd>
                 </div>
                 <div className="md:col-span-2">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                  <dt className="text-[13px] font-medium text-outline">
                     {card.topicId === 'galaxy_love' ? 'Tên khách hàng' : 'Tên gợi nhớ'}
                   </dt>
                   <dd className="mt-1 text-base font-medium text-on-surface">{card.label || '—'}</dd>
@@ -184,7 +179,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                 {card.topicId === 'galaxy_love' ? (
                   <>
                     <div className="md:col-span-2">
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                      <dt className="text-[13px] font-medium text-outline">
                         Keywords
                       </dt>
                       <dd className="mt-1 text-base text-on-surface">
@@ -192,7 +187,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                       </dd>
                     </div>
                     <div className="md:col-span-2">
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                      <dt className="text-[13px] font-medium text-outline">
                         Lời nhắn
                       </dt>
                       <dd className="mt-1 whitespace-pre-wrap text-base leading-relaxed text-on-surface">
@@ -200,7 +195,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                      <dt className="text-[13px] font-medium text-outline">
                         Nhạc nền
                       </dt>
                       <dd className="mt-1 text-base text-on-surface">
@@ -211,7 +206,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                 ) : (
                   <>
                     <div>
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                      <dt className="text-[13px] font-medium text-outline">
                         Người nhận
                       </dt>
                       <dd className="mt-1 text-base font-medium text-on-surface">
@@ -220,14 +215,14 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                     </div>
                     {card.senderName ? (
                       <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                        <dt className="text-[13px] font-medium text-outline">
                           Người gửi
                         </dt>
                         <dd className="mt-1 text-base text-on-surface">{card.senderName}</dd>
                       </div>
                     ) : null}
                     <div className="md:col-span-2">
-                      <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                      <dt className="text-[13px] font-medium text-outline">
                         Lời chúc
                       </dt>
                       <dd className="mt-1 whitespace-pre-wrap text-base leading-relaxed text-on-surface">
@@ -239,7 +234,7 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
 
                 {card.phone ? (
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                    <dt className="text-[13px] font-medium text-outline">
                       SĐT
                     </dt>
                     <dd className="mt-1 text-base text-on-surface">{card.phone}</dd>
@@ -247,14 +242,14 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
                 ) : null}
 
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                  <dt className="text-[13px] font-medium text-outline">
                     Tạo lúc
                   </dt>
                   <dd className="mt-1 text-base text-on-surface">{formatTimeAgo(card.createdAt)}</dd>
                 </div>
 
                 <div className="md:col-span-2">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-outline">
+                  <dt className="text-[13px] font-medium text-outline">
                     Link
                   </dt>
                   <dd className="mt-1 break-all text-base text-primary">{greetingUrl}</dd>
@@ -266,58 +261,42 @@ function QrDetailModal({ card, onClose, onDelete, onUpdated, startInEdit = false
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t border-outline-variant/25 px-6 py-4 sm:px-8 sm:py-5">
+        <div className="flex flex-wrap gap-2 border-t border-line px-6 py-4 sm:px-8 sm:py-5">
           {editing ? (
             <>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={() => {
                   setEditing(false)
                   setFormData(cardToFormValues(card))
                   setSaveError('')
                 }}
                 disabled={isSaving}
-                className="rounded-xl border border-outline-variant/40 px-5 py-3 text-sm font-medium text-on-surface hover:bg-surface-container-low disabled:opacity-60"
               >
                 Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving}
-                className="rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-container disabled:opacity-60"
-              >
+              </Button>
+              <Button size="lg" onClick={handleSave} loading={isSaving}>
                 {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-outline-variant/40 px-5 py-3 text-sm font-medium text-on-surface hover:bg-surface-container-low"
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
+              <Button variant="secondary" size="lg" onClick={onClose}>Đóng</Button>
+              <Button
+                size="lg"
+                icon="edit"
                 onClick={() => {
                   setFormData(cardToFormValues(card))
                   setEditing(true)
                   setSaveError('')
                 }}
-                className="inline-flex items-center gap-1 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-container"
               >
-                <MaterialIcon name="edit" className="text-lg" />
                 Sửa
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(card)}
-                className="rounded-xl px-5 py-3 text-sm font-medium text-red-600 hover:bg-red-50"
-              >
+              </Button>
+              <Button variant="ghost" size="lg" className="text-danger hover:bg-danger-soft hover:text-danger" onClick={() => onDelete(card)}>
                 Xóa QR
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -333,9 +312,6 @@ function QrListPage() {
   const [selected, setSelected] = useState(null)
   const [startInEdit, setStartInEdit] = useState(false)
   const isLgUp = useIsLgUp()
-
-  const actionBtnClass =
-    'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-outline-variant/30 text-on-surface-variant transition hover:bg-surface-container-low'
 
   function openDetail(card, edit = false) {
     setStartInEdit(edit)
@@ -368,207 +344,125 @@ function QrListPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="border-b border-outline-variant/25 bg-surface-container-lowest/80 px-4 py-3 backdrop-blur lg:px-8 lg:py-4">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 lg:items-start lg:gap-3">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg text-primary lg:text-3xl">Danh sách QR</h2>
-            <p className="mt-1 hidden text-sm text-on-surface-variant lg:block">
-              Quản lý và theo dõi các mã QR thiệp đính kèm hoa.
-            </p>
-          </div>
-          <Link
-            to="/admin/qr/new"
-            className="btn-primary inline-flex items-center gap-1 !px-3 !py-2 text-[10px] lg:!px-4 lg:!py-2.5 lg:text-xs"
-          >
-            <MaterialIcon name="add" className="text-lg" />
-            Tạo QR
-          </Link>
-        </div>
-      </header>
+      <AdminPageHeader
+        bordered
+        title="Danh sách QR"
+        subtitle="Quản lý và theo dõi các mã QR thiệp đính kèm hoa."
+        actions={<Button as={Link} to="/admin/qr/new" icon="add">Tạo QR</Button>}
+      />
 
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-8">
-        <div className="flex flex-wrap gap-2">
+        <div className="relative w-full max-w-md">
+          <MaterialIcon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[1.15rem] text-outline" />
           <ImeInput
             type="search"
             value={search}
+            aria-label="Tìm QR"
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm mã thiệp, tên khách, SĐT, lời nhắn..."
-            className="w-full max-w-md rounded-xl border border-outline-variant/25 bg-surface-container-lowest px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary/15"
+            className="input-glass with-leading-icon !h-11 !py-0 !text-base sm:!text-sm"
           />
         </div>
 
         {error ? (
-          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>
+          <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
         ) : null}
 
         {isLoading ? (
-          <p className="py-12 text-center text-sm text-on-surface-variant">Đang tải...</p>
+          <Card padding="sm" aria-busy="true" className="space-y-2">
+            {[0, 1, 2, 3, 4].map((key) => <Skeleton key={key} className="h-10 w-full" />)}
+          </Card>
         ) : cards.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-outline-variant/40 bg-surface-container-lowest px-6 py-16 text-center">
-            <MaterialIcon name="qr_code_2" className="text-4xl text-primary-fixed-dim" />
-            <p className="mt-3 text-sm font-medium text-on-surface">Chưa có QR nào</p>
-            <Link to="/admin/qr/new" className="mt-3 inline-block text-sm font-medium text-primary">
-              Tạo QR đầu tiên
-            </Link>
-          </div>
-        ) : (
-          <div className="overflow-hidden rounded-2xl border border-outline-variant/25 bg-surface-container-lowest shadow-sm">
-            {isLgUp ? (
-              <div className="overflow-x-auto">
-                <table className="min-w-[1180px] w-full text-left text-sm">
-                  <thead className="border-b border-outline-variant/25 bg-surface-container-low text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">
-                    <tr>
-                      <th className="whitespace-nowrap px-3 py-2.5">Mã thiệp</th>
-                      <th className="whitespace-nowrap px-3 py-2.5">Tên / gợi nhớ</th>
-                      <th className="whitespace-nowrap px-3 py-2.5">Chủ đề</th>
-                      <th className="whitespace-nowrap px-3 py-2.5">Người nhận</th>
-                      <th className="whitespace-nowrap px-3 py-2.5">Người gửi</th>
-                      <th className="whitespace-nowrap px-3 py-2.5">SĐT</th>
-                      <th className="px-3 py-2.5">Nội dung</th>
-                      <th className="whitespace-nowrap px-3 py-2.5">Nguồn</th>
-                      <th className="whitespace-nowrap px-3 py-2.5">Ngày tạo</th>
-                      <th className="px-3 py-2.5" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-surface-container">
-                    {cards.map((card) => (
-                      <tr
-                        key={card.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => openDetail(card)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault()
-                            openDetail(card)
-                          }
-                        }}
-                        className="cursor-pointer align-top transition hover:bg-surface-container-low/50"
-                      >
-                        <td className="whitespace-nowrap px-3 py-3">
-                          <span className="font-mono text-sm font-semibold tracking-wide text-primary">
-                            {card.code || '—'}
-                          </span>
-                        </td>
-                        <td className="max-w-[12rem] px-3 py-3 font-semibold text-on-surface">
-                          <p className="truncate">{displayLabel(card)}</p>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3">
-                          <TopicLabel topicId={card.topicId} />
-                        </td>
-                        <td className="max-w-[9rem] truncate px-3 py-3 text-on-surface">
-                          {card.recipientName || '—'}
-                        </td>
-                        <td className="max-w-[9rem] truncate px-3 py-3 text-on-surface-variant">
-                          {card.senderName || '—'}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-on-surface-variant">
-                          {card.phone || '—'}
-                        </td>
-                        <td className="max-w-[18rem] px-3 py-3 text-on-surface-variant">
-                          <p className="line-clamp-2">{messagePreview(card)}</p>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3">
-                          <span
-                            className={[
-                              'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                              cardSource(card) === 'Web'
-                                ? 'bg-primary-fixed text-primary'
-                                : 'bg-surface-container-high text-on-surface-variant',
-                            ].join(' ')}
-                          >
-                            {cardSource(card)}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-on-surface-variant">
-                          <p>{formatCreatedAt(card.createdAt)}</p>
-                          <p className="text-[11px] text-outline">{formatTimeAgo(card.createdAt)}</p>
-                        </td>
-                        <td
-                          className="whitespace-nowrap px-3 py-3 text-right"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openDetail(card, true)}
-                              className={`${actionBtnClass} text-primary`}
-                              title="Sửa"
-                              aria-label="Sửa"
-                            >
-                              <MaterialIcon name="edit" className="text-base" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(card)}
-                              className={`${actionBtnClass} text-red-600 hover:border-red-200 hover:bg-red-50/70`}
-                              title="Xóa"
-                              aria-label="Xóa"
-                            >
-                              <MaterialIcon name="delete" className="text-base" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <ul className="divide-y divide-surface-container">
-                {cards.map((card) => (
-                  <li key={card.id} className="p-4">
-                    <button
-                      type="button"
-                      onClick={() => openDetail(card)}
-                      className="w-full text-left"
-                    >
-                      <p className="font-mono text-sm font-semibold tracking-wide text-primary">
-                        {card.code || 'Chưa có mã'}
-                      </p>
-                      <p className="mt-1 font-semibold text-on-surface">{displayLabel(card)}</p>
-                      <p className="mt-1 text-xs text-on-surface-variant">
-                        <TopicLabel topicId={card.topicId} /> · {cardSource(card)}
-                      </p>
-                      <p className="mt-2 text-sm text-on-surface">
-                        Nhận: {card.recipientName || '—'}
-                        {card.senderName ? ` · Gửi: ${card.senderName}` : ''}
-                      </p>
-                      {card.phone ? (
-                        <p className="mt-0.5 text-sm text-on-surface-variant">{card.phone}</p>
-                      ) : null}
-                      <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">
-                        {messagePreview(card)}
-                      </p>
-                      <p className="mt-2 text-xs text-outline">
-                        {formatCreatedAt(card.createdAt)} · {formatTimeAgo(card.createdAt)}
-                      </p>
-                    </button>
-                    <div className="mt-3 flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openDetail(card, true)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-outline-variant/30 text-primary"
-                        aria-label="Sửa"
-                        title="Sửa"
-                      >
-                        <MaterialIcon name="edit" className="text-base" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(card)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-red-200/80 bg-red-50/50 text-red-600"
-                        aria-label="Xóa"
-                        title="Xóa"
-                      >
-                        <MaterialIcon name="delete" className="text-base" />
-                      </button>
+          <Card padding="none">
+            <EmptyState
+              icon="qr_code_2"
+              title={search.trim() ? 'Không tìm thấy QR phù hợp' : 'Chưa có QR nào'}
+              description={search.trim() ? 'Thử từ khóa khác.' : 'Tạo QR thiệp đầu tiên để gửi khách.'}
+              action={search.trim() ? null : <Button as={Link} to="/admin/qr/new" icon="add">Tạo QR đầu tiên</Button>}
+            />
+          </Card>
+        ) : isLgUp ? (
+          <Table dense tableClassName="min-w-[1180px]">
+            <thead>
+              <tr>
+                <Th>Mã thiệp</Th>
+                <Th>Tên / gợi nhớ</Th>
+                <Th>Chủ đề</Th>
+                <Th>Người nhận</Th>
+                <Th>Người gửi</Th>
+                <Th>SĐT</Th>
+                <Th>Nội dung</Th>
+                <Th>Nguồn</Th>
+                <Th>Ngày tạo</Th>
+                <Th><span className="sr-only">Thao tác</span></Th>
+              </tr>
+            </thead>
+            <tbody>
+              {cards.map((card) => (
+                <Tr
+                  key={card.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openDetail(card)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      openDetail(card)
+                    }
+                  }}
+                  className="align-top"
+                >
+                  <Td className="whitespace-nowrap font-mono font-semibold text-primary">{card.code || '—'}</Td>
+                  <Td className="max-w-[12rem] font-semibold text-on-surface"><p className="truncate">{displayLabel(card)}</p></Td>
+                  <Td className="whitespace-nowrap"><TopicLabel topicId={card.topicId} /></Td>
+                  <Td className="max-w-[9rem] truncate">{card.recipientName || '—'}</Td>
+                  <Td className="max-w-[9rem] truncate text-on-surface-variant">{card.senderName || '—'}</Td>
+                  <Td className="whitespace-nowrap tabular-nums text-on-surface-variant">{card.phone || '—'}</Td>
+                  <Td className="max-w-[18rem] text-on-surface-variant"><p className="line-clamp-2">{messagePreview(card)}</p></Td>
+                  <Td className="whitespace-nowrap">
+                    <Badge tone={cardSource(card) === 'Web' ? 'brand' : 'neutral'}>{cardSource(card)}</Badge>
+                  </Td>
+                  <Td className="whitespace-nowrap text-on-surface-variant">
+                    <p className="tabular-nums">{formatCreatedAt(card.createdAt)}</p>
+                    <p className="text-xs text-outline">{formatTimeAgo(card.createdAt)}</p>
+                  </Td>
+                  <Td className="whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
+                    <div className="flex items-center justify-end gap-0.5">
+                      <IconButton icon="edit" label="Sửa" size="sm" onClick={() => openDetail(card, true)} />
+                      <IconButton icon="delete" label="Xóa" size="sm" variant="danger" onClick={() => handleDelete(card)} />
                     </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <ul className="space-y-2">
+            {cards.map((card) => (
+              <li key={card.id} className="rounded-xl border border-line bg-surface-container-lowest p-4">
+                <button type="button" onClick={() => openDetail(card)} className="w-full text-left">
+                  <p className="font-mono text-sm font-semibold text-primary">{card.code || 'Chưa có mã'}</p>
+                  <p className="mt-1 font-semibold text-on-surface">{displayLabel(card)}</p>
+                  <p className="mt-1 text-xs text-on-surface-variant">
+                    <TopicLabel topicId={card.topicId} /> · {cardSource(card)}
+                  </p>
+                  <p className="mt-2 text-sm text-on-surface">
+                    Nhận: {card.recipientName || '—'}
+                    {card.senderName ? ` · Gửi: ${card.senderName}` : ''}
+                  </p>
+                  {card.phone ? <p className="mt-0.5 text-sm tabular-nums text-on-surface-variant">{card.phone}</p> : null}
+                  <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">{messagePreview(card)}</p>
+                  <p className="mt-2 text-xs text-outline">
+                    {formatCreatedAt(card.createdAt)} · {formatTimeAgo(card.createdAt)}
+                  </p>
+                </button>
+                <div className="mt-3 flex justify-end gap-1">
+                  <IconButton icon="edit" label="Sửa" variant="secondary" onClick={() => openDetail(card, true)} />
+                  <IconButton icon="delete" label="Xóa" variant="danger" onClick={() => handleDelete(card)} />
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 

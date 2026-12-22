@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { downloadBackupExcelApi, fetchBackupStatusApi, previewBackupExcelApi, restoreBackupExcelApi, runBackupNowApi } from '../../../../api/backupsApi'
 import { useDialog } from '../../../../context/DialogContext'
 import SettingsSubpageShell from '../../components/settings/SettingsSubpageShell'
+import { Button, Card } from '../../../../components/ui'
 
 function formatDate(value) {
   if (!value) return '—'
@@ -103,17 +104,17 @@ function SettingsBackupPage() {
   return (
     <SettingsSubpageShell title="Sao lưu dữ liệu" description="Xuất Excel và sao lưu tự động mỗi ngày lúc 00:00 (giờ Việt Nam).">
       <div className="max-w-2xl space-y-5">
-        {error ? <p role="alert" className="rounded-xl bg-error-container/50 px-4 py-3 text-sm text-error">{error}</p> : null}
-        {message ? <p role="status" className="rounded-xl bg-primary/10 px-4 py-3 text-sm text-primary">{message}</p> : null}
-        <section className="rounded-2xl border border-outline-variant/25 p-4 sm:p-5">
-          <h3 className="text-base font-semibold text-on-surface">Tải file Excel</h3>
+        {error ? <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p> : null}
+        {message ? <p role="status" className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success">{message}</p> : null}
+        <Card>
+          <h3 className="text-[15px] font-semibold text-on-surface">Tải file Excel</h3>
           <p className="mt-1 text-sm text-on-surface-variant">File gồm tất cả collection, mỗi collection một hoặc nhiều sheet. Cột __ejson giữ bản ghi đầy đủ để đối chiếu.</p>
-          <button type="button" onClick={exportExcel} disabled={Boolean(busy)} className="btn-primary mt-4 disabled:opacity-60">
+          <Button variant="primary" className="mt-4" onClick={exportExcel} disabled={Boolean(busy)} loading={busy === 'excel'}>
             {busy === 'excel' ? 'Đang tạo file…' : 'Backup data ra Excel'}
-          </button>
-        </section>
-        <section className="rounded-2xl border border-outline-variant/25 p-4 sm:p-5">
-          <h3 className="text-base font-semibold text-on-surface">Nhập file backup Excel</h3>
+          </Button>
+        </Card>
+        <Card>
+          <h3 className="text-[15px] font-semibold text-on-surface">Nhập file backup Excel</h3>
           <p className="mt-1 text-sm text-on-surface-variant">Chọn file .xlsx đã xuất từ QOA. Cột __ejson là dữ liệu dùng để khôi phục. File tối đa 50 MB.</p>
           <input
             ref={fileInputRef}
@@ -126,11 +127,11 @@ function SettingsBackupPage() {
               setError('')
               setMessage('')
             }}
-            className="mt-4 block w-full text-sm text-on-surface-variant file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-semibold file:text-primary"
+            className="mt-4 block w-full text-sm text-on-surface-variant file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-primary-fixed file:px-3 file:py-2 file:font-semibold file:text-primary"
           />
-          <button type="button" onClick={previewImport} disabled={Boolean(busy) || !selectedFile} className="btn-glass mt-4 disabled:opacity-60">
+          <Button variant="secondary" className="mt-4" onClick={previewImport} disabled={Boolean(busy) || !selectedFile} loading={busy === 'preview'}>
             {busy === 'preview' ? 'Đang kiểm tra file…' : 'Xem trước dữ liệu'}
-          </button>
+          </Button>
           {preview ? (
             <div className="mt-4 rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">
               <p>Database trong file: <strong>{preview.sourceDatabase || 'Không rõ'}</strong></p>
@@ -140,14 +141,14 @@ function SettingsBackupPage() {
                 {preview.collections.map((item) => <li key={item.collection}>{item.collection}: {item.rows} bản ghi</li>)}
               </ul>
               <p className="mt-3">Khôi phục sẽ ghi đè bản ghi trùng _id và thêm bản ghi còn thiếu. Các bản ghi khác trong database hiện tại được giữ lại.</p>
-              <button type="button" onClick={restoreImport} disabled={Boolean(busy)} className="btn-primary mt-4 disabled:opacity-60">
-                {busy === 'restore' ? 'Đang khôi phục…' : 'Xác nhận khôi phục'}
-              </button>
+              <Button variant="primary" className="mt-4" onClick={restoreImport} disabled={Boolean(busy)} loading={busy === 'restore'}>
+            {busy === 'restore' ? 'Đang khôi phục…' : 'Xác nhận khôi phục'}
+          </Button>
             </div>
           ) : null}
-        </section>
-        <section className="rounded-2xl border border-outline-variant/25 p-4 sm:p-5">
-          <h3 className="text-base font-semibold text-on-surface">Database dự phòng</h3>
+        </Card>
+        <Card>
+          <h3 className="text-[15px] font-semibold text-on-surface">Database dự phòng</h3>
           <p className="mt-1 text-sm text-on-surface-variant">Mỗi ngày dữ liệu được ghi đè trong một database duy nhất từ MONGODB_URI_BACKUP. Nút bên dưới cũng cập nhật ngay database đó.</p>
           {status ? (
             <div className="mt-3 text-sm text-on-surface-variant">
@@ -156,10 +157,10 @@ function SettingsBackupPage() {
               ) : 'Chưa có bản sao nào.'}
             </div>
           ) : <p className="mt-3 text-sm text-on-surface-variant">Đang tải trạng thái…</p>}
-          <button type="button" onClick={backupNow} disabled={Boolean(busy) || !status?.configured} className="btn-glass mt-4 disabled:opacity-60">
+          <Button variant="secondary" className="mt-4" onClick={backupNow} disabled={Boolean(busy) || !status?.configured} loading={busy === 'database'}>
             {busy === 'database' ? 'Đang sao lưu…' : 'Cập nhật DB backup ngay'}
-          </button>
-        </section>
+          </Button>
+        </Card>
       </div>
     </SettingsSubpageShell>
   )

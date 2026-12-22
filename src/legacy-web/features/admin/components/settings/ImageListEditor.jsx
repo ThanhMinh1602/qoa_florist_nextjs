@@ -1,4 +1,5 @@
 import MaterialIcon from '../../../../components/common/MaterialIcon'
+import { IconButton } from '../../../../components/ui'
 
 function ImageListEditor({
   images,
@@ -14,7 +15,7 @@ function ImageListEditor({
 }) {
   return (
     <div className="space-y-3">
-      <label className="btn-glass inline-flex cursor-pointer">
+      <label className="btn-glass inline-flex min-h-11 cursor-pointer">
         <MaterialIcon name="upload" className="text-lg" />
         Thêm ảnh
         <input
@@ -27,7 +28,7 @@ function ImageListEditor({
       </label>
 
       {images.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-outline-variant/40 px-4 py-8 text-center">
+        <div className="rounded-xl border border-dashed border-line-strong bg-surface-container-low px-4 py-8 text-center">
           <MaterialIcon name="image" className="text-3xl text-outline" />
           <p className="mt-2 text-sm text-on-surface-variant">{emptyLabel}</p>
         </div>
@@ -43,7 +44,7 @@ function ImageListEditor({
               onDragEnd={onDragEnd}
               className={[
                 'flex items-center gap-3 rounded-xl border bg-surface-container-lowest p-2 transition',
-                dragId === image.id ? 'border-primary/50 opacity-60' : 'border-outline-variant/25',
+                dragId === image.id ? 'border-primary/50 opacity-60' : 'border-line',
               ].join(' ')}
             >
               <span
@@ -52,7 +53,7 @@ function ImageListEditor({
                 aria-hidden="true"
               >
                 <MaterialIcon name="drag_indicator" className="text-xl" />
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-container-low text-xs font-bold text-primary">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-container text-xs font-semibold tabular-nums text-primary">
                   {index + 1}
                 </span>
               </span>
@@ -71,32 +72,9 @@ function ImageListEditor({
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onMove(image.id, -1)}
-                  disabled={index === 0}
-                  className="rounded-lg border border-outline-variant/30 p-2 text-on-surface-variant hover:bg-surface-container-low disabled:opacity-30"
-                  aria-label="Đưa lên"
-                >
-                  <MaterialIcon name="keyboard_arrow_up" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onMove(image.id, 1)}
-                  disabled={index === images.length - 1}
-                  className="rounded-lg border border-outline-variant/30 p-2 text-on-surface-variant hover:bg-surface-container-low disabled:opacity-30"
-                  aria-label="Đưa xuống"
-                >
-                  <MaterialIcon name="keyboard_arrow_down" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onRemove(image)}
-                  className="rounded-lg p-2 text-error hover:bg-error-container/40"
-                  aria-label="Xóa"
-                >
-                  <MaterialIcon name="delete" />
-                </button>
+                <IconButton icon="keyboard_arrow_up" label="Đưa lên" variant="secondary" onClick={() => onMove(image.id, -1)} disabled={index === 0} />
+                <IconButton icon="keyboard_arrow_down" label="Đưa xuống" variant="secondary" onClick={() => onMove(image.id, 1)} disabled={index === images.length - 1} />
+                <IconButton icon="delete" label="Xóa" variant="danger" onClick={() => onRemove(image)} />
               </div>
             </li>
           ))}
