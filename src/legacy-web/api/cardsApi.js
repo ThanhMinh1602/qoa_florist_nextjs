@@ -40,3 +40,10 @@ export function deleteCardApi(id) {
     method: 'DELETE',
   })
 }
+
+export function bulkDeleteCardsApi(ids) {
+  return request('/cards/bulk-delete', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  })
+}

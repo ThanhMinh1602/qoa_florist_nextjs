@@ -31,6 +31,7 @@ const SettingsSectionsPage = lazy(() => import('./features/admin/pages/settings/
 const SettingsBackupPage = lazy(() => import('./features/admin/pages/settings/SettingsBackupPage'))
 const SettingsVtpPage = lazy(() => import('./features/admin/pages/settings/SettingsVtpPage'))
 const SettingsGuidePage = lazy(() => import('./features/admin/pages/settings/SettingsGuidePage'))
+const UiKitPage = lazy(() => import('./features/admin/pages/UiKitPage'))
 const GalaxyOfLoveScreen = lazy(() => import('./features/greeting/GalaxyOfLoveScreen'))
 const GreetingPage = lazy(() => import('./features/greeting/pages/GreetingPage'))
 const LandingPage = lazy(() => import('./features/landing/pages/LandingPage'))
@@ -111,6 +112,7 @@ function App() {
           <Route path="cards" element={<Navigate to="/admin/qr" replace />} />
           <Route path="requests" element={<Navigate to="/admin/manage" replace />} />
           <Route path="change-password" element={<ChangePasswordPage />} />
+          <Route path="ui-kit" element={<UiKitPage />} />
         </Route>
       </Route>
 

@@ -1,7 +1,7 @@
 import { Be_Vietnam_Pro, Inter } from 'next/font/google'
 import './globals.css'
 
-// Inter: chữ UI + số (tabular-nums). Be Vietnam Pro: tiêu đề — dấu tiếng Việt được thiết kế gốc.
+// Inter: số (tabular-nums) + chữ shop. Be Vietnam Pro: tiêu đề + chữ UI admin (400 cho body) — dấu tiếng Việt được thiết kế gốc.
 const inter = Inter({
   subsets: ['latin', 'vietnamese'],
   style: ['normal', 'italic'],
@@ -11,7 +11,7 @@ const inter = Inter({
 
 const beVietnam = Be_Vietnam_Pro({
   subsets: ['latin', 'vietnamese'],
-  weight: ['500', '600', '700'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-be-vietnam',
   display: 'swap',
 })

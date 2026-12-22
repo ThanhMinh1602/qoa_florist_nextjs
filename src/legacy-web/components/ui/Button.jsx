@@ -6,6 +6,8 @@ const VARIANTS = {
   secondary: 'border border-line-strong bg-surface-container-lowest text-primary hover:border-primary/30 hover:bg-surface-container-low',
   ghost: 'text-on-surface-variant hover:bg-surface-container hover:text-primary',
   danger: 'bg-danger text-white shadow-card hover:bg-danger/90',
+  /** Accent đất hồng — hiếm, tối đa 1 nút/màn (CTA đặc biệt). Hành động chính thường vẫn là primary nâu. */
+  accent: 'bg-accent text-white shadow-card hover:bg-clay-700',
 }
 
 const SIZES = {
@@ -17,7 +19,7 @@ const SIZES = {
 const ICON_SIZES = { sm: 'text-[1rem]', md: 'text-[1.15rem]', lg: 'text-[1.25rem]' }
 
 /**
- * <Button variant="primary|secondary|ghost|danger" size="sm|md|lg" icon="add" loading>
+ * <Button variant="primary|secondary|ghost|danger|accent" size="sm|md|lg" icon="add" loading>
  * as={Link} to="/x" để dùng như link.
  */
 function Button({

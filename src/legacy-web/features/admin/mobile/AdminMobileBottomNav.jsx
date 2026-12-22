@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import MaterialIcon from '../../../components/common/MaterialIcon'
-import { overlayFade, sheetEnter } from '../../../lib/motion'
+import { overlayFade, sheetEnter, springs } from '../../../lib/motion'
 import {
   ADMIN_MOBILE_TABS,
   isAdminMobileTabActive,
@@ -66,52 +66,62 @@ function AdminMobileBottomNav() {
         className="pointer-events-none fixed inset-x-0 bottom-0 z-40 lg:hidden"
       >
         <nav
-          className="glass-chrome pointer-events-auto relative flex w-full items-stretch justify-between border-t px-1 pb-[env(safe-area-inset-bottom)]"
+          className="pointer-events-auto relative flex w-full items-stretch justify-between border-t border-line bg-background/95 px-1 pb-[env(safe-area-inset-bottom)] font-ui"
           aria-label="Điều hướng chính"
         >
-          {ADMIN_MOBILE_TABS.map((tab) => {
+          {ADMIN_MOBILE_TABS.map((tab, index) => {
             const isActive = isAdminMobileTabActive(pathname, tab)
             const hasChildren = (tab.children || []).length > 1
 
             return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleTabPress(tab)}
-                className={[
-                  'relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 pb-1 pt-1.5 transition-colors duration-200 ease-out active:opacity-80',
-                  isActive ? 'text-primary' : 'text-on-surface-variant hover:text-primary',
-                ].join(' ')}
-                aria-current={isActive ? 'page' : undefined}
-                aria-haspopup={hasChildren ? 'dialog' : undefined}
-              >
-                <span className="relative flex h-7 w-12 items-center justify-center">
-                  {isActive ? (
-                    <motion.span
-                      layoutId="admin-bottom-nav-active"
-                      className="absolute inset-0 rounded-full bg-primary"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.7 }}
+              <Fragment key={tab.id}>
+                {index === 2 ? (
+                  <Link
+                    to="/admin/orders/new"
+                    aria-label="Tạo đơn"
+                    className="relative flex min-h-14 flex-1 flex-col items-center justify-end gap-0.5 pb-1 text-warm-700"
+                  >
+                    <span className="absolute -top-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-on-primary shadow-e2 ring-4 ring-background transition-transform duration-(--motion-fast) active:scale-95">
+                      <MaterialIcon name="add" className="text-[1.6rem]" />
+                    </span>
+                    <span className="text-[11px] font-medium leading-4">Tạo đơn</span>
+                  </Link>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => handleTabPress(tab)}
+                  className={[
+                    'relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 pb-1 pt-1.5 transition-colors duration-200 ease-out active:opacity-80',
+                    isActive ? 'text-on-surface' : 'text-warm-600 hover:text-on-surface',
+                  ].join(' ')}
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-haspopup={hasChildren ? 'dialog' : undefined}
+                >
+                  <span className="relative flex h-7 w-12 items-center justify-center">
+                    {isActive ? (
+                      <motion.span
+                        layoutId="admin-bottom-nav-active"
+                        className="absolute inset-0 rounded-full bg-warm-200"
+                        transition={springs.snappy}
+                      />
+                    ) : null}
+                    <MaterialIcon
+                      name={tab.icon}
+                      filled={isActive}
+                      className={['relative text-[1.25rem]', isActive ? 'text-accent' : ''].join(' ')}
                     />
-                  ) : null}
-                  <MaterialIcon
-                    name={tab.icon}
-                    filled={isActive}
-                    className={['relative text-[1.25rem]', isActive ? 'text-on-primary' : ''].join(' ')}
-                  />
-                  {hasChildren ? (
-                    <span
-                      aria-hidden="true"
-                      className={[
-                        'absolute right-1.5 top-1 h-1 w-1 rounded-full',
-                        isActive ? 'bg-on-primary/70' : 'bg-primary/45',
-                      ].join(' ')}
-                    />
-                  ) : null}
-                </span>
-                <span className={['text-[11px] leading-tight', isActive ? 'font-semibold' : 'font-medium'].join(' ')}>
-                  {tab.shortLabel || tab.label}
-                </span>
-              </button>
+                    {hasChildren ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-1.5 top-1 h-1 w-1 rounded-full bg-warm-500"
+                      />
+                    ) : null}
+                  </span>
+                  <span className={['text-[11px] leading-4', isActive ? 'font-semibold' : 'font-medium'].join(' ')}>
+                    {tab.shortLabel || tab.label}
+                  </span>
+                </button>
+              </Fragment>
             )
           })}
         </nav>

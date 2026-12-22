@@ -28,7 +28,6 @@ import { printTransferStamps } from '../../../utils/printTransferStamps'
 import ManageUnifiedTable, { ManageUnifiedTableHeader, ManageUnifiedTableSkeleton } from '../components/ManageUnifiedTable'
 import ManageUnifiedGrid, { ManageUnifiedGridSkeleton } from '../components/ManageUnifiedGrid'
 import ExportOrdersExcelModal from '../components/ExportOrdersExcelModal'
-import NotificationBell from '../components/NotificationBell'
 import OrderFilters from '../components/OrderFilters'
 import ManageUnifiedListMobile, {
   ManageUnifiedListMobileSkeleton,
@@ -532,7 +531,6 @@ function AdminManagePage() {
             </h1>
             {isLgUp ? (
               <div className="flex shrink-0 items-center gap-2">
-                <NotificationBell compact />
                 <Button as={Link} to="/admin/orders/trash" variant="secondary" icon="delete">
                   Đã xóa
                 </Button>

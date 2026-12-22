@@ -3,9 +3,10 @@ import NotificationBell from './NotificationBell'
 
 /**
  * Page header dùng chung admin — compact trên mobile, giữ desktop.
- * Bọc ui/PageHeader + chuông thông báo (desktop). Trang mới có thể dùng thẳng ui/PageHeader.
+ * Bọc ui/PageHeader. Chuông thông báo desktop nay nằm ở top bar (AdminHeader) nên mặc định tắt;
+ * showNotifications giữ lại cho tương thích. Trang mới có thể dùng thẳng ui/PageHeader.
  */
-function AdminPageHeader({ title, subtitle, actions, breadcrumbs, bordered = false, className = '', showNotifications = true }) {
+function AdminPageHeader({ title, subtitle, actions, breadcrumbs, bordered = false, className = '', showNotifications = false }) {
   return (
     <PageHeader
       title={title}

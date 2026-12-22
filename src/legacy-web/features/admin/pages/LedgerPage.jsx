@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import useSWR from 'swr'
 import { Button, EmptyState, IconButton, Input, MoneyText, Select, Skeleton, StatCard, Tabs, Toolbar } from '../../../components/ui'
@@ -44,6 +44,18 @@ export default function LedgerPage() {
   const [notice, setNotice] = useState('')
   const [exporting, setExporting] = useState(false)
   const [vtpOpen, setVtpOpen] = useState(false)
+
+  // ?import=vtp (từ ⌘K "Nhập file VTP"): mở hộp nhập rồi bỏ param để chọn lại lần nữa vẫn mở
+  const importParam = params.get('import')
+  useEffect(() => {
+    if (importParam !== 'vtp') return
+    setVtpOpen(true)
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('import')
+      return next
+    }, { replace: true })
+  }, [importParam, setParams])
 
   const { data, error, isLoading, mutate } = useSWR(['ledger', month, basis], ledgerFetcher, { keepPreviousData: false })
   const { data: monthsData } = useSWR(['ledger-months', basis], async ([, b]) => (await fetchLedgerMonthsApi(b)).data || [])

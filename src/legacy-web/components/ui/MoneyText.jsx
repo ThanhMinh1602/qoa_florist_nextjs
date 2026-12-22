@@ -20,7 +20,7 @@ function MoneyText({ value, unit = true, signed = false, muteZero = false, class
   return (
     <span
       className={cx(
-        'whitespace-nowrap tabular-nums',
+        'whitespace-nowrap font-num tabular-nums',
         amount < 0 && 'text-danger',
         muteZero && amount === 0 && 'text-outline',
         className,

@@ -82,6 +82,108 @@
   --shadow-glass: 0 2px 6px rgb(74 48 32 / 0.06), 0 14px 36px -10px rgb(74 48 32 / 0.2);
 }
 
+/*
+ * ─── Design system v2 — "Workspace sáng, ấm" (admin) ───────────────────────────
+ * Chỉ THÊM token mới, không đổi token cũ ở trên. Tài liệu + ví dụ: components/ui/README.md, trang /admin/ui-kit.
+ * `static`: luôn xuất biến CSS kể cả khi chưa có class nào dùng (component dùng var(--…) trực tiếp).
+ */
+@theme static {
+  /* Neutral ấm 10 bậc — nền, viền, chữ phụ. warm-50 = --color-background để trang cũ liền mạch.
+     Chữ: 600 trở lên đạt AA (≥4.5:1) trên trắng/warm-50/warm-100. 400–500 chỉ cho icon, viền, placeholder. */
+  --color-warm-50: #faf7f2;
+  --color-warm-100: #f4efe8;
+  --color-warm-200: #ebe4da;
+  --color-warm-300: #dcd2c5;
+  --color-warm-400: #c2b4a4;
+  --color-warm-500: #9c8b7b;
+  --color-warm-600: #7a685b;
+  --color-warm-700: #5f4e42;
+  --color-warm-800: #4a3020;
+  --color-warm-900: #2c1a12;
+
+  /* Accent duy nhất: đất hồng (rose-clay). Dùng ít: focus ring, icon mục đang chọn, chấm chưa đọc, nút accent hiếm.
+     Chữ/nền đặc dùng 600+ (5.8:1 trên trắng). 500 chỉ cho mảng lớn/icon. */
+  --color-clay-50: #fbf2ef;
+  --color-clay-100: #f6e2dc;
+  --color-clay-200: #ecc5bb;
+  --color-clay-300: #dfa294;
+  --color-clay-400: #cc7e6d;
+  --color-clay-500: #b86352;
+  --color-clay-600: #9f4d3e;
+  --color-clay-700: #823e33;
+  --color-clay-800: #65312a;
+  --color-clay-900: #4a2520;
+  --color-accent: #9f4d3e;
+  --color-accent-soft: #fbf2ef;
+
+  /* Viền trạng thái (badge có viền, khung cảnh báo) — đi cùng --color-*-soft ở block trên */
+  --color-success-line: #c9dcc5;
+  --color-warning-line: #efd3a3;
+  --color-info-line: #c5d5e6;
+  --color-danger-line: #f1c2bb;
+  --color-rose-line: #e8c5cd;
+  --color-focus: #9f4d3e;
+
+  /* Font UI admin: Be Vietnam Pro (dấu tiếng Việt chuẩn). Số: Inter tabular (class font-num). */
+  --font-ui: var(--font-be-vietnam), var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-num: var(--font-inter), 'Inter', system-ui, sans-serif;
+
+  /* Thang chữ 7 bậc (cỡ / line-height). Body admin 14/22, dày 13/20. Line-height ≥1.4 cho chữ thân để dấu không bị cắt. */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.125rem;
+  --text-dense: 0.8125rem;
+  --text-dense--line-height: 1.25rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.375rem;
+  --text-title-sm: 1rem;
+  --text-title-sm--line-height: 1.5rem;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.625rem;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.875rem;
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.25rem;
+  --text-display--letter-spacing: -0.015em;
+
+  /* Bán kính v2: item 6 (hàng menu, chip, kbd, nút sm) · field 10 (nút, ô nhập, popover) · panel 14 (thẻ, bảng, sheet, dialog) · full */
+  --radius-item: 6px;
+  --radius-field: 10px;
+  --radius-panel: 14px;
+
+  /* 3 bậc nổi: e1 nằm trên nền · e2 popover/menu/toast · e3 sheet/dialog/command palette */
+  --shadow-e1: 0 1px 0 rgb(74 48 32 / 0.04), 0 0 0 1px rgb(74 48 32 / 0.06);
+  --shadow-e2: 0 0 0 1px rgb(74 48 32 / 0.08), 0 4px 10px -2px rgb(74 48 32 / 0.08), 0 12px 28px -8px rgb(74 48 32 / 0.16);
+  --shadow-e3: 0 0 0 1px rgb(74 48 32 / 0.08), 0 24px 60px -12px rgb(44 26 18 / 0.3);
+  --shadow-focus: 0 0 0 2px #fff, 0 0 0 4px rgb(159 77 62 / 0.6);
+
+  /* Kích thước khung admin (w-sidebar, h-topbar …) — spacing gốc giữ lưới 4pt của Tailwind (--spacing: 0.25rem) */
+  --spacing-sidebar: 15rem;
+  --spacing-rail: 3.5rem;
+  --spacing-topbar: 3.25rem;
+
+  /* Chuyển động: ease-standard (đa số), ease-emphasized (vào màn), ease-exit (ra) */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Thời lượng không có namespace trong Tailwind → biến thường. Dùng: duration-(--motion-fast) */
+:root {
+  --motion-instant: 80ms;
+  --motion-fast: 140ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-instant: 0ms;
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -113,6 +215,36 @@ body {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+
+  /* Admin v2: gốc AdminLayout mang class admin-ui → font UI, body 14/22, focus ring màu accent (phân biệt với trạng thái "đang chọn" màu nâu) */
+  .admin-ui {
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--color-on-surface);
+  }
+
+  /* body:has(.admin-ui): cả popup portal ra body (palette, sheet, menu) khi đang ở admin */
+  body:has(.admin-ui) :where(a, button, input, select, textarea, summary, [tabindex], [role='button']):focus-visible {
+    outline-color: var(--color-focus);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body:has(.admin-ui) *,
+    body:has(.admin-ui) *::before,
+    body:has(.admin-ui) *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Số liệu/tiền: Inter tabular để cột thẳng hàng (UI chữ dùng Be Vietnam Pro) */
+@utility font-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
 }
 
 /* iOS Safari tự zoom khi focus ô có chữ < 16px — bỏ maximumScale nên chặn bằng cỡ chữ */

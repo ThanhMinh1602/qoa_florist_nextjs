@@ -10,36 +10,39 @@ export const ADMIN_LEDGER_ITEM = {
   icon: 'table_view',
 }
 
+export const ADMIN_TODAY_ITEM = {
+  to: '/admin',
+  label: 'Hôm nay',
+  icon: 'today',
+  end: true,
+}
+
+const MARKETING_SECTION = {
+  id: 'marketing',
+  label: 'Marketing',
+  type: 'group',
+  icon: 'campaign',
+  children: [
+    {
+      to: '/admin/qr/new',
+      label: 'Tạo QR mới',
+      icon: 'qr_code_2',
+    },
+    {
+      to: '/admin/qr',
+      label: 'Danh sách QR',
+      icon: 'list_alt',
+      end: true,
+    },
+  ],
+}
+
 export const ADMIN_SIDEBAR_SECTIONS = [
   {
     id: 'overview',
     label: 'Tổng quan',
     type: 'link',
-    item: {
-      to: '/admin',
-      label: 'Dashboard',
-      icon: 'dashboard',
-      end: true,
-    },
-  },
-  {
-    id: 'marketing',
-    label: 'Marketing',
-    type: 'group',
-    icon: 'campaign',
-    children: [
-      {
-        to: '/admin/qr/new',
-        label: 'Tạo QR mới',
-        icon: 'qr_code_2',
-      },
-      {
-        to: '/admin/qr',
-        label: 'Danh sách QR',
-        icon: 'list_alt',
-        end: true,
-      },
-    ],
+    item: ADMIN_TODAY_ITEM,
   },
   {
     id: 'sales',
@@ -47,6 +50,17 @@ export const ADMIN_SIDEBAR_SECTIONS = [
     type: 'group',
     icon: 'storefront',
     children: [
+      {
+        to: '/admin/manage',
+        label: 'Đơn hàng',
+        icon: 'receipt_long',
+      },
+      ADMIN_LEDGER_ITEM,
+      {
+        to: '/admin/calendar',
+        label: 'Lịch giao hàng',
+        icon: 'calendar_month',
+      },
       {
         to: '/admin/orders/new',
         label: 'Tạo đơn hàng',
@@ -58,20 +72,9 @@ export const ADMIN_SIDEBAR_SECTIONS = [
         icon: 'upload_file',
       },
       {
-        to: '/admin/manage',
-        label: 'Quản lý đơn',
-        icon: 'receipt_long',
-      },
-      ADMIN_LEDGER_ITEM,
-      {
         to: '/admin/orders/trash',
         label: 'Đơn đã xóa',
         icon: 'delete',
-      },
-      {
-        to: '/admin/calendar',
-        label: 'Lịch giao hàng',
-        icon: 'calendar_month',
       },
     ],
   },
@@ -82,15 +85,15 @@ export const ADMIN_SIDEBAR_SECTIONS = [
     icon: 'local_florist',
     children: [
       {
-        to: '/admin/products/inventory',
-        label: 'Tồn kho & ưu tiên',
-        icon: 'warehouse',
-      },
-      {
         to: '/admin/products',
         label: 'Sản phẩm',
         icon: 'inventory_2',
         end: true,
+      },
+      {
+        to: '/admin/products/inventory',
+        label: 'Tồn kho & ưu tiên',
+        icon: 'warehouse',
       },
       {
         to: '/admin/categories',
@@ -114,6 +117,7 @@ export const ADMIN_SIDEBAR_SECTIONS = [
       icon: 'account_balance_wallet',
     },
   },
+  MARKETING_SECTION,
   {
     id: 'system',
     label: 'Hệ thống',
@@ -139,33 +143,67 @@ export const ADMIN_SIDEBAR_SECTIONS = [
   },
 ]
 
-/** 4 tab chính trên mobile bottom nav */
+/**
+ * Sidebar v2: nhóm phẳng (nhãn nhóm + mục), "Hôm nay" đứng đầu không nhãn.
+ * Suy ra từ ADMIN_SIDEBAR_SECTIONS để chỉ sửa 1 chỗ.
+ */
+export const ADMIN_NAV_GROUPS = ADMIN_SIDEBAR_SECTIONS.map((section) => ({
+  id: section.id,
+  label: section.id === 'overview' ? null : section.label,
+  items: section.type === 'link' ? [section.item] : section.children,
+}))
+
+/** Hành động nhanh cho Command Palette (⌘K). `to` có query được trang đích đọc (vd. ledger ?import=vtp mở hộp nhập VTP). */
+export const ADMIN_QUICK_ACTIONS = [
+  { id: 'act-new-order', label: 'Tạo đơn', icon: 'add', to: '/admin/orders/new', keywords: ['len don', 'don moi', 'order'] },
+  { id: 'act-vtp-import', label: 'Nhập file VTP', icon: 'local_shipping', to: '/admin/ledger?import=vtp', keywords: ['viettel post', 'trang thai giao', 'excel'] },
+  { id: 'act-ledger', label: 'Sổ đơn tháng', icon: 'table_view', to: '/admin/ledger', keywords: ['so don', 'doi soat', 'thang'] },
+  { id: 'act-import-sheet', label: 'Import đơn từ Sheet', icon: 'upload_file', to: '/admin/orders/import', keywords: ['google sheet', 'nhap don'] },
+  { id: 'act-new-product', label: 'Thêm sản phẩm', icon: 'add_box', to: '/admin/products/new', keywords: ['san pham moi', 'hoa'] },
+  { id: 'act-new-qr', label: 'Tạo QR mới', icon: 'qr_code_2', to: '/admin/qr/new', keywords: ['thiep', 'qr'] },
+]
+
+/** Tiêu đề cho route không có trong menu (breadcrumb top bar) */
+const EXTRA_ROUTE_TRAILS = [
+  { test: /^\/admin\/orders\/[^/]+\/edit$/, trail: ['Bán hàng', 'Sửa đơn'] },
+  { test: /^\/admin\/orders\/[^/]+$/, trail: ['Bán hàng', 'Chi tiết đơn'] },
+  { test: /^\/admin\/products\/new$/, trail: ['Sản phẩm', 'Thêm sản phẩm'] },
+  { test: /^\/admin\/products\/[^/]+(\/edit)?$/, trail: ['Sản phẩm', 'Chi tiết sản phẩm'] },
+  { test: /^\/admin\/ui-kit$/, trail: ['Hệ thống', 'UI kit'] },
+]
+
+/**
+ * Breadcrumb mặc định cho pathname: [{ label: 'Bán hàng' }, { label: 'Đơn hàng', to }].
+ * Ưu tiên: mục menu khớp đúng → route chi tiết (EXTRA_ROUTE_TRAILS) → mục menu khớp tiền tố dài nhất.
+ */
+export function findAdminNavTrail(pathname) {
+  let best = null
+  for (const group of ADMIN_NAV_GROUPS) {
+    for (const item of group.items) {
+      if (isAdminNavItemActive(pathname, item) && (!best || item.to.length > best.item.to.length)) best = { group, item }
+    }
+  }
+  const extra = EXTRA_ROUTE_TRAILS.find((entry) => entry.test.test(pathname))
+  if (extra && best?.item.to !== pathname) return extra.trail.map((label) => ({ label }))
+  if (!best) return []
+  return [...(best.group.label ? [{ label: best.group.label }] : []), { label: best.item.label, to: best.item.to }]
+}
+
+/** 4 tab chính trên mobile bottom nav — nút nổi "Tạo đơn" chen giữa tab 2 và 3 (AdminMobileBottomNav) */
 export const ADMIN_MOBILE_TABS = [
   {
-    id: 'dashboard',
-    label: 'Dashboard',
-    shortLabel: 'Dashboard',
-    icon: 'dashboard',
+    id: 'today',
+    label: 'Hôm nay',
+    shortLabel: 'Hôm nay',
+    icon: 'today',
     to: '/admin',
     end: true,
   },
   {
-    id: 'marketing',
-    label: 'Marketing',
-    shortLabel: 'Marketing',
-    icon: 'campaign',
-    defaultTo: '/admin/qr',
-    matchPrefixes: ['/admin/qr'],
-    children: [
-      { to: '/admin/qr', label: 'Danh sách QR', icon: 'list_alt', end: true },
-      { to: '/admin/qr/new', label: 'Tạo QR mới', icon: 'qr_code_2' },
-    ],
-  },
-  {
     id: 'sales',
-    label: 'Bán hàng',
-    shortLabel: 'Bán hàng',
-    icon: 'storefront',
+    label: 'Đơn hàng',
+    shortLabel: 'Đơn hàng',
+    icon: 'receipt_long',
     to: '/admin/manage',
     defaultTo: '/admin/manage',
     matchPrefixes: ['/admin/manage', '/admin/orders', '/admin/calendar', '/admin/orders/trash', '/admin/ledger'],
@@ -179,11 +217,23 @@ export const ADMIN_MOBILE_TABS = [
     defaultTo: '/admin/products',
     matchPrefixes: ['/admin/products', '/admin/categories', '/admin/accessories'],
   },
+  {
+    id: 'marketing',
+    label: 'Marketing',
+    shortLabel: 'Marketing',
+    icon: 'campaign',
+    defaultTo: '/admin/qr',
+    matchPrefixes: ['/admin/qr'],
+    children: [
+      { to: '/admin/qr', label: 'Danh sách QR', icon: 'list_alt', end: true },
+      { to: '/admin/qr/new', label: 'Tạo QR mới', icon: 'qr_code_2' },
+    ],
+  },
 ]
 
 /** Mục phụ trong menu góc phải (không nằm 4 tab) */
 export const ADMIN_MOBILE_MORE_SECTIONS = [
-  { id: 'ledger', label: 'Bán hàng', type: 'link', item: ADMIN_LEDGER_ITEM },
+  { id: 'ledger', label: 'Sổ đơn tháng', type: 'link', item: ADMIN_LEDGER_ITEM },
   ...ADMIN_SIDEBAR_SECTIONS.filter(
     (section) => section.id === 'finance' || section.id === 'system',
   ),

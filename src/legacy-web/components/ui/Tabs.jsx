@@ -28,7 +28,7 @@ function Tabs({ items, value, onChange, variant = 'underline', label, className 
       onKeyDown={onKeyDown}
       className={cx(
         'flex max-w-full overflow-x-auto [scrollbar-width:none]',
-        segmented ? 'inline-flex gap-0.5 rounded-xl bg-surface-container p-1' : 'gap-1 shadow-[inset_0_-1px_0_var(--color-line)]',
+        segmented ? 'inline-flex gap-0.5 rounded-field bg-warm-200/70 p-1' : 'gap-1 shadow-[inset_0_-1px_0_var(--color-line)]',
         className,
       )}
     >
@@ -46,7 +46,7 @@ function Tabs({ items, value, onChange, variant = 'underline', label, className 
             className={cx(
               'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium transition-colors',
               segmented
-                ? cx('h-8 rounded-lg px-3', selected ? 'bg-surface-container-lowest text-primary shadow-card' : 'text-on-surface-variant hover:text-primary')
+                ? cx('h-8 rounded-item px-3', selected ? 'bg-surface-container-lowest text-on-surface shadow-e1' : 'text-warm-600 hover:text-on-surface')
                 : cx('h-10 border-b-2 px-3', selected ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-primary'),
             )}
           >

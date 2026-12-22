@@ -176,7 +176,7 @@ function AdminAssistant() {
   return createPortal(
     <Fragment>
       {open && (
-        <section aria-label="Trợ lý QOA" style={panelStyle || undefined} className="fixed bottom-[calc(var(--admin-bottom-nav-offset,0px)+5rem)] right-3 z-[130] flex h-[min(620px,calc(100dvh-var(--admin-bottom-nav-offset,0px)-6rem))] w-[min(390px,calc(100vw-1.5rem))] flex-col overflow-hidden glass-popover rounded-2xl lg:bottom-24 lg:right-6">
+        <section aria-label="Trợ lý QOA" style={panelStyle || undefined} className="fixed bottom-[calc(var(--admin-bottom-nav-offset,0px)+5rem)] right-3 z-[80] flex h-[min(620px,calc(100dvh-var(--admin-bottom-nav-offset,0px)-6rem))] w-[min(390px,calc(100vw-1.5rem))] flex-col overflow-hidden glass-popover rounded-2xl lg:bottom-24 lg:right-6">
           <header className="flex items-center gap-3 border-b border-line px-4 py-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-primary">
               <MaterialIcon name="smart_toy" className="text-2xl" />
@@ -226,7 +226,7 @@ function AdminAssistant() {
       <button ref={buttonRef} type="button" onClick={() => { if (suppressClickRef.current) return; setOpen((value) => !value) }} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishPointer} onPointerCancel={finishPointer}
         style={iconPosition ? { left: iconPosition.x, top: iconPosition.y, right: 'auto', bottom: 'auto' } : undefined}
         aria-label={open ? 'Đóng trợ lý QOA' : 'Mở trợ lý QOA'} aria-expanded={open} title="Kéo để di chuyển trợ lý QOA"
-        className="fixed bottom-[calc(var(--admin-bottom-nav-offset,0px)+0.75rem)] right-3 z-[131] flex h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full border-2 border-white bg-primary text-on-primary shadow-pop transition hover:-translate-y-0.5 hover:bg-primary-container active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:bottom-6 lg:right-6">
+        className="fixed bottom-[calc(var(--admin-bottom-nav-offset,0px)+0.75rem)] right-3 z-[81] flex h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full border-2 border-white bg-primary text-on-primary shadow-pop transition hover:-translate-y-0.5 hover:bg-primary-container active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:bottom-6 lg:right-6">
         <MaterialIcon name={open ? 'close' : 'smart_toy'} className="text-[29px]" />
       </button>
     </Fragment>,
