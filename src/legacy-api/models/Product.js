@@ -32,9 +32,7 @@ const productSchema = new mongoose.Schema(
     code: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
-      index: true,
     },
     name: {
       type: String,
@@ -119,6 +117,12 @@ const productSchema = new mongoose.Schema(
     },
   },
   { versionKey: false },
+)
+
+// Mã SP chỉ unique giữa các SP chưa xóa mềm (SP đã xóa không chặn tạo lại mã).
+productSchema.index(
+  { code: 1 },
+  { name: 'code_active_unique', unique: true, partialFilterExpression: { deletedAt: null } },
 )
 
 productSchema.index(

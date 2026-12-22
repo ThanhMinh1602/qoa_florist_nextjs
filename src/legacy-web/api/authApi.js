@@ -1,4 +1,4 @@
-import { getAuthToken } from '../utils/authStorage'
+import { getAuthToken, notifyAuthExpired } from '../utils/authStorage'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? '/api'
 
@@ -25,7 +25,10 @@ async function request(path, options = {}) {
   const payload = await response.json().catch(() => ({}))
 
   if (!response.ok) {
-    throw new Error(payload.message || 'Yêu cầu thất bại.')
+    const error = new Error(payload.message || 'Yêu cầu thất bại.')
+    error.status = response.status
+    if (response.status === 401) notifyAuthExpired(path)
+    throw error
   }
 
   return payload

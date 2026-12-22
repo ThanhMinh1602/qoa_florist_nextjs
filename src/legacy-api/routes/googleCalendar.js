@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import jwt from 'jsonwebtoken'
 import { requireAuth } from '../middleware/requireAuth.js'
+import { getJwtSecret } from '../services/authService.js'
 import {
   buildAuthUrl,
   disconnectGoogle,
@@ -19,13 +20,13 @@ const router = Router()
 function signOAuthState(userId) {
   return jwt.sign(
     { purpose: 'google_calendar_connect', sub: userId },
-    process.env.JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '10m' },
   )
 }
 
 function verifyOAuthState(state) {
-  const payload = jwt.verify(state, process.env.JWT_SECRET)
+  const payload = jwt.verify(state, getJwtSecret())
   if (payload.purpose !== 'google_calendar_connect' || !payload.sub) {
     throw new Error('Invalid OAuth state')
   }

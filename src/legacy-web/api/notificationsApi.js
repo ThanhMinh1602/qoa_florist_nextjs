@@ -1,4 +1,4 @@
-import { getAuthToken } from '../utils/authStorage'
+import { getAuthToken, notifyAuthExpired } from '../utils/authStorage'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? '/api'
 
@@ -26,9 +26,11 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const error = new Error(payload.message || 'Yêu cầu thất bại.')
+    error.status = response.status
     error.code = payload.code
     error.shortages = payload.shortages
     error.duplicates = payload.duplicates
+    if (response.status === 401) notifyAuthExpired(path)
     throw error
   }
 
@@ -119,10 +121,10 @@ export function fetchDeletedOrdersApi(params = {}) {
   return request(`/custom-requests/trash?${search.toString()}`)
 }
 
-export function restoreDeletedOrdersApi(ids) {
+export function restoreDeletedOrdersApi(ids, extra = {}) {
   return request('/custom-requests/trash/restore', {
     method: 'POST',
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, ...extra }),
   })
 }
 

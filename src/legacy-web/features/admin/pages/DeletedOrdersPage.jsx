@@ -27,6 +27,7 @@ function formatDeletedAt(value) {
     return formatViDate(value) || '—'
   }
 }
+import { stockConfirmationMessage } from '../../../utils/stockConfirmation'
 import { getInvoiceCode } from '../../../utils/invoiceCode'
 import { formatMoney } from '../../../utils/money'
 
@@ -115,7 +116,20 @@ function DeletedOrdersPage() {
     if (!ok) return
     setBusy(true)
     try {
-      const result = await restoreDeletedOrdersApi(ids)
+      let result
+      try {
+        result = await restoreDeletedOrdersApi(ids)
+      } catch (stockError) {
+        if (stockError.code !== 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED') throw stockError
+        const approved = await confirm({
+          title: 'Xác nhận đơn hàng âm kho',
+          message: stockConfirmationMessage(stockError.shortages, 'khôi phục các đơn này'),
+          confirmLabel: 'Vẫn khôi phục',
+          cancelLabel: 'Hủy',
+        })
+        if (!approved) return
+        result = await restoreDeletedOrdersApi(ids, { confirmNegativeStock: true })
+      }
       await alert({ title: 'Đã khôi phục', message: result.message || 'Đơn đã trở lại danh sách.' })
       await load(page, query)
     } catch (err) {
@@ -149,7 +163,7 @@ function DeletedOrdersPage() {
   }
 
   async function emptyTrash() {
-    if (busy || pagination.total === 0) return
+    if (busy || pagination.total === 0 || query.trim()) return
     const ok = await confirm({
       title: 'Dọn thùng rác',
       message: `Xóa vĩnh viễn toàn bộ ${pagination.total} đơn trong thùng rác? Không thể hoàn tác.`,
@@ -192,7 +206,8 @@ function DeletedOrdersPage() {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={busy || pagination.total === 0}
+              disabled={busy || pagination.total === 0 || Boolean(query.trim())}
+              title={query.trim() ? 'Xóa bộ lọc tìm kiếm để dọn toàn bộ thùng rác' : undefined}
               onClick={() => void emptyTrash()}
               className="btn-glass !px-3 !py-2 text-xs text-red-700 disabled:opacity-50"
             >

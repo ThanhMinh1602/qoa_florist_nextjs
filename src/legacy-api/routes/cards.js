@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { Router } from 'express'
+import { requireAuth, getOptionalUser } from '../middleware/requireAuth.js'
 import { Card } from '../models/Card.js'
 
 const router = Router()
@@ -140,7 +141,7 @@ function validateTopicPayload(topicId, body) {
   return { ok: true, label }
 }
 
-router.get('/', async (req, res, next) => {
+router.get('/', requireAuth, async (req, res, next) => {
   try {
     const filter = buildFilter(req.query)
     const cards = await Card.find(filter).sort({ createdAt: -1 }).lean()
@@ -156,13 +157,18 @@ router.get('/:id', async (req, res, next) => {
     if (!card) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy thiệp' })
     }
+    // Trang thiệp công khai (/q/:id): ẩn SĐT + nhãn nội bộ nếu không phải admin.
+    if (!getOptionalUser(req)) {
+      const { phone: _phone, label: _label, _id, ...publicCard } = card
+      return res.json({ success: true, data: publicCard })
+    }
     res.json({ success: true, data: card })
   } catch (error) {
     next(error)
   }
 })
 
-router.post('/', async (req, res, next) => {
+router.post('/', requireAuth, async (req, res, next) => {
   try {
     const { topicId, senderName, recipientName, phone, message } = req.body
     if (!topicId?.trim()) {
@@ -197,7 +203,7 @@ router.post('/', async (req, res, next) => {
   }
 })
 
-router.patch('/:id', async (req, res, next) => {
+router.patch('/:id', requireAuth, async (req, res, next) => {
   try {
     const existing = await Card.findOne({ id: req.params.id })
     if (!existing) {
@@ -262,7 +268,7 @@ router.patch('/:id', async (req, res, next) => {
   }
 })
 
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', requireAuth, async (req, res, next) => {
   try {
     const card = await Card.findOneAndDelete({ id: req.params.id }).lean()
     if (!card) {

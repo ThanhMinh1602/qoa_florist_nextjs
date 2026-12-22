@@ -3,17 +3,24 @@ import jwt from 'jsonwebtoken'
 import { User } from '../models/User.js'
 import { logger } from '../utils/logger.js'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'qoa-florist-dev-secret'
+/** Production bắt buộc có JWT_SECRET; dev mới dùng secret mặc định. */
+export function getJwtSecret() {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Thiếu JWT_SECRET trong môi trường production.')
+  }
+  return 'qoa-florist-dev-secret'
+}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d'
 
 export function signToken(user) {
-  return jwt.sign({ sub: user._id.toString(), username: user.username }, JWT_SECRET, {
+  return jwt.sign({ sub: user._id.toString(), username: user.username }, getJwtSecret(), {
     expiresIn: JWT_EXPIRES_IN,
   })
 }
 
 export function verifyToken(token) {
-  return jwt.verify(token, JWT_SECRET)
+  return jwt.verify(token, getJwtSecret())
 }
 
 export async function findUserByUsername(username) {
@@ -35,6 +42,11 @@ export async function seedDefaultAdmin() {
 
   const defaultUsername = process.env.ADMIN_DEFAULT_USERNAME || 'admin'
   const defaultPassword = process.env.ADMIN_DEFAULT_PASSWORD || 'admin'
+
+  if (process.env.NODE_ENV === 'production' && (!process.env.ADMIN_DEFAULT_PASSWORD || defaultPassword === 'admin')) {
+    logger.warn('Production: bỏ qua seed admin mặc định — đặt ADMIN_DEFAULT_PASSWORD (khác "admin") để tạo admin đầu tiên.')
+    return
+  }
 
   await User.create({
     username: defaultUsername.toLowerCase(),

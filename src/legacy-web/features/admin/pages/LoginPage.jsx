@@ -17,7 +17,9 @@ function LoginPage() {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const redirectPath = location.state?.from?.pathname || '/admin'
+  const redirectPath = location.state?.from
+    ? `${location.state.from.pathname}${location.state.from.search || ''}`
+    : '/admin'
 
   if (isLoading) {
     return (

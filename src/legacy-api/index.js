@@ -18,7 +18,7 @@ import accessoriesRouter from './routes/accessories.js'
 import settingsRouter from './routes/settings.js'
 import statsRouter from './routes/stats.js'
 import uploadsRouter from './routes/uploads.js'
-import { seedDefaultAdmin } from './services/authService.js'
+import { getJwtSecret, seedDefaultAdmin } from './services/authService.js'
 import { seedCategories } from './services/seedCategories.js'
 import { seedProducts } from './services/seedProducts.js'
 import { backfillLegacyOrders } from './services/backfillOrders.js'
@@ -74,6 +74,7 @@ app.use(errorHandler)
 const server = createServer(app)
 
 async function start() {
+  getJwtSecret() // fail-fast ở production nếu thiếu JWT_SECRET
   await connectDB()
   await seedDefaultAdmin()
   try {

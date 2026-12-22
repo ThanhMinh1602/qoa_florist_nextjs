@@ -225,7 +225,15 @@ function ProductDetailPage() {
       if (isCreate) {
         await createProductApi(payload)
       } else {
-        await updateProductApi(productId, payload)
+        // Chỉ gửi updateStock khi người dùng thực sự sửa tồn kho (tránh ghi đè tồn đã đổi bởi đơn hàng).
+        const originalColors = Array.isArray(product?.colors) ? product.colors : []
+        const stockEdited =
+          originalColors.length !== colors.length ||
+          colors.some((color) => {
+            const old = originalColors.find((item) => item.id === color.id)
+            return !old || (Math.trunc(Number(old.stock)) || 0) !== (Math.trunc(Number(color.stock)) || 0)
+          })
+        await updateProductApi(productId, { ...payload, updateStock: stockEdited })
       }
 
       await Promise.all(

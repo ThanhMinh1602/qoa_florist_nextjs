@@ -31,6 +31,14 @@ const customerRequestSchema = new mongoose.Schema(
       trim: true,
       default: undefined,
     },
+    /** Key chống tạo trùng đơn khi client retry (optional) */
+    idempotencyKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+      default: undefined,
+    },
     cardId: {
       type: String,
       default: '',
@@ -191,7 +199,6 @@ const customerRequestSchema = new mongoose.Schema(
     codAmount: {
       type: Number,
       default: 0,
-      min: 0,
     },
     paidAmount: {
       type: Number,

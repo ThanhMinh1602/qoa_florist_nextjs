@@ -7,6 +7,8 @@ import { findDuplicateName, nameKey, normalizeDisplayName } from '../../lib/name
 
 const router = Router()
 
+const escapeRegex = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 function slugify(value = '') {
   return String(value)
     .normalize('NFD')
@@ -53,7 +55,7 @@ router.get('/', async (req, res, next) => {
     if (active === 'true') filter.active = true
     if (active === 'false') filter.active = false
     if (q?.trim()) {
-      const keyword = q.trim()
+      const keyword = escapeRegex(q.trim())
       filter.$or = [
         { name: new RegExp(keyword, 'i') },
         { slug: new RegExp(keyword, 'i') },

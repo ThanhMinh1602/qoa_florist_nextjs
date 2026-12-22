@@ -17,3 +17,14 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ success: false, message: 'Phiên đăng nhập đã hết hạn.' })
   }
 }
+
+/** Có Bearer token hợp lệ không (không chặn request) — dùng cho route public có nhánh admin. */
+export function getOptionalUser(req) {
+  const header = req.headers.authorization
+  if (!header?.startsWith('Bearer ')) return null
+  try {
+    return verifyToken(header.slice(7))
+  } catch {
+    return null
+  }
+}

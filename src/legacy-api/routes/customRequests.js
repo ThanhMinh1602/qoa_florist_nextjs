@@ -3,7 +3,7 @@ import { normalizeAddOnItems, sumAddOnItems } from '../../lib/order-add-ons.js'
 import { linkOrderItemsToCatalog } from '../../lib/catalog-product-match.js'
 import { nameKey } from '../../lib/name-key.js'
 import { Router } from 'express'
-import { requireAuth } from '../middleware/requireAuth.js'
+import { getOptionalUser, requireAuth } from '../middleware/requireAuth.js'
 import { Card } from '../models/Card.js'
 import { Accessory } from '../models/Accessory.js'
 import { CashEntry } from '../models/CashEntry.js'
@@ -191,8 +191,8 @@ function calcOrderTotals({
   const hasCod =
     codAmount !== undefined && codAmount !== null && codAmount !== ''
   const resolvedCod = hasCod
-    ? Math.max(0, Number(codAmount) || 0)
-    : Math.max(0, orderTotal + shipQuoted - dep)
+    ? Number(codAmount) || 0
+    : orderTotal + shipQuoted - (dep - incidental)
 
   return {
     productsTotal: products,
@@ -262,13 +262,25 @@ router.post('/', async (req, res, next) => {
       paymentStatus,
       paymentNote,
       shippingTrackingCode,
+      shippingProvider,
       monthEndChecked,
-      createCashEntry = true,
+      createCashEntry: rawCreateCashEntry = true,
       source: rawSource,
       zaloUserId,
     } = req.body
 
-    const source = ['shop', 'custom', 'admin', 'zalo'].includes(rawSource) ? rawSource : 'custom'
+    // Không có token admin hợp lệ → không tin source 'admin', tiền thu, cọc/COD, giá client.
+    const trusted = Boolean(getOptionalUser(req))
+    const createCashEntry = trusted ? rawCreateCashEntry : false
+    const idempotencyKey = String(req.body.idempotencyKey || '').trim().slice(0, 120)
+    if (idempotencyKey) {
+      const dup = await CustomerRequest.findOne({ idempotencyKey })
+      if (dup) return res.status(200).json({ success: true, data: dup.toJSON() })
+    }
+
+    const source = (trusted ? ['shop', 'custom', 'admin', 'zalo'] : ['shop', 'custom', 'zalo']).includes(rawSource)
+      ? rawSource
+      : 'custom'
     const isShopOrder = source === 'shop' || source === 'zalo'
     const isAdminOrder = source === 'admin'
 
@@ -323,6 +335,15 @@ router.post('/', async (req, res, next) => {
     let normalizedItems
     try {
       normalizedItems = isShopOrder ? await resolveShopItems(items) : await normalizeItemsWithCatalog(items)
+      if (!trusted && !isShopOrder) {
+        const ids = normalizedItems.map((item) => item.productId).filter(Boolean)
+        const catalog = await Product.find({ id: { $in: ids }, deletedAt: null }).select('id sellPrice listPrice costPrice').lean()
+        const byId = new Map(catalog.map((product) => [product.id, product]))
+        normalizedItems = normalizedItems.map((item) => {
+          const product = byId.get(item.productId)
+          return { ...item, unitPrice: product ? product.sellPrice || product.listPrice || 0 : 0, unitCost: product?.costPrice || 0 }
+        })
+      }
     } catch (itemError) {
       if (itemError.status) {
         return res.status(itemError.status).json({
@@ -341,7 +362,7 @@ router.post('/', async (req, res, next) => {
     }
 
     let normalizedAddOns = []
-    if (!isShopOrder && addOnItems !== undefined) {
+    if (!isShopOrder && trusted && addOnItems !== undefined) {
       try {
         normalizedAddOns = normalizeAddOnItems(addOnItems)
       } catch (error) {
@@ -379,21 +400,21 @@ router.post('/', async (req, res, next) => {
         })
       : calcOrderTotals({
           productsTotal,
-          addOnAmount: addOnItems !== undefined ? sumAddOnItems(normalizedAddOns) : addOnAmount,
-          deposit,
+          addOnAmount: !trusted ? 0 : addOnItems !== undefined ? sumAddOnItems(normalizedAddOns) : addOnAmount,
+          deposit: trusted ? deposit : 0,
           shippingFee,
-          actualShippingFee,
-          incidentalAmount,
+          actualShippingFee: trusted ? actualShippingFee : 0,
+          incidentalAmount: trusted ? incidentalAmount : 0,
           codAmount:
-            req.body.codAmount !== undefined && req.body.codAmount !== ''
+            trusted && req.body.codAmount !== undefined && req.body.codAmount !== ''
               ? codAmount
               : undefined,
         })
 
-    const paidAmountValue = isShopOrder
+    const paidAmountValue = isShopOrder || !trusted
       ? 0
       : Math.max(0, Number(paidAmount) || money.deposit)
-    const resolvedPaymentStatus = isShopOrder
+    const resolvedPaymentStatus = isShopOrder || !trusted
       ? 'unpaid'
       : inferPaymentStatus({
           deposit: money.deposit,
@@ -449,6 +470,8 @@ router.post('/', async (req, res, next) => {
           paymentStatus: resolvedPaymentStatus,
           paymentNote: paymentNote?.trim() ?? '',
           shippingTrackingCode: trackingCodeValue,
+          shippingProvider: String(shippingProvider || '').trim() || 'viettel_post',
+          ...(idempotencyKey ? { idempotencyKey } : {}),
           shippingStatus: 'pending',
           monthEndChecked: monthEndChecked === true || monthEndChecked === 'true',
           status: 'pending',
@@ -456,6 +479,10 @@ router.post('/', async (req, res, next) => {
         })
         break
       } catch (error) {
+        if (idempotencyKey && error.code === 11000 && /idempotencyKey/.test(JSON.stringify(error.keyPattern || error.message))) {
+          const dup = await CustomerRequest.findOne({ idempotencyKey })
+          if (dup) return res.status(200).json({ success: true, data: dup.toJSON() })
+        }
         if (!isInvoiceCodeConflict(error) || attempt === 7) throw error
       }
     }
@@ -555,11 +582,19 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
 
     const created = []
     const errors = []
+    let duplicateCount = 0
+    const batchKey = String(req.body?.idempotencyKey || '').trim().slice(0, 100)
 
     for (let index = 0; index < rawOrders.length; index += 1) {
       const body = rawOrders[index] || {}
       const rowLabel = body.rowLabel || body.stt || index + 1
+      // Key theo dòng: client gửi riêng, hoặc batchKey + chỉ số dòng → retry không tạo đơn trùng.
+      const rowKey = String(body.idempotencyKey || '').trim() || (batchKey ? `${batchKey}:${index}` : '')
       try {
+        if (rowKey && (await CustomerRequest.exists({ idempotencyKey: rowKey }))) {
+          duplicateCount += 1
+          continue
+        }
         const trimmedCustomerName = String(body.customerName || '').trim()
         if (!trimmedCustomerName) {
           throw new Error('Thiếu tên khách hàng.')
@@ -664,6 +699,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
               paymentNote: String(body.paymentNote || '').trim(),
               shippingTrackingCode: String(body.shippingTrackingCode || '').trim(),
               shippingProvider: String(body.shippingProvider || 'viettel_post').trim() || 'viettel_post',
+              ...(rowKey ? { idempotencyKey: rowKey } : {}),
               shippingStatus: resolvedShippingStatus,
               monthEndChecked:
                 body.monthEndChecked === true || body.monthEndChecked === 'true',
@@ -722,6 +758,7 @@ router.post('/bulk', requireAuth, async (req, res, next) => {
       success: true,
       data: {
         createdCount: created.length,
+        duplicateCount,
         errorCount: errors.length,
         created,
         errors,
@@ -962,9 +999,20 @@ router.post('/trash/restore', requireAuth, async (req, res, next) => {
     }
 
     const restoredIds = toRestore.map((order) => order.id)
+    const shortages = await getStockShortages(
+      toRestore.filter((order) => orderHoldsStock(order.shippingStatus)).flatMap((order) => order.toObject().items || []),
+    )
+    if (shortages.length && req.body?.confirmNegativeStock !== true) {
+      return res.status(409).json({
+        success: false,
+        code: 'NEGATIVE_STOCK_CONFIRMATION_REQUIRED',
+        message: 'Khôi phục các đơn này sẽ làm tồn kho âm. Vui lòng xác nhận trước khi tiếp tục.',
+        shortages,
+      })
+    }
     for (const order of toRestore) {
       if (orderHoldsStock(order.shippingStatus)) {
-        await deductOrderStock(order.items || [])
+        await deductOrderStock(order.toObject().items || [])
       }
     }
     await CustomerRequest.updateMany(
@@ -1057,9 +1105,8 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     }
     const previousDateKey = resolveOrderDateKey(existing)
     const previousShippingStatus = existing.shippingStatus || 'pending'
-    const previousItems = Array.isArray(existing.items)
-      ? existing.items.map((item) => ({ ...item }))
-      : []
+    // toObject(): spread subdoc mongoose làm mất productId/quantity → kho bị trừ/hoàn sai.
+    const previousItems = existing.toObject().items || []
 
     const {
       status,
@@ -1302,6 +1349,56 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
     queueOrderCalendarSync(existing, { previousDateKey })
 
     res.json({ success: true, data: existing.toJSON() })
+  } catch (error) {
+    next(error)
+  }
+})
+
+/** Ghi thu / hoàn tiền cho đơn: tạo CashEntry + cập nhật paidAmount/paymentStatus. */
+router.post('/:id/payments', requireAuth, async (req, res, next) => {
+  try {
+    const kind = req.body?.kind === 'refund' ? 'refund' : req.body?.kind === 'receipt' ? 'receipt' : ''
+    const amount = Math.trunc(Number(req.body?.amount))
+    if (!kind || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ success: false, message: 'Loại giao dịch hoặc số tiền không hợp lệ.' })
+    }
+    const order = await CustomerRequest.findOne({ id: req.params.id, ...ACTIVE_ORDER_FILTER })
+    if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' })
+    if (kind === 'refund' && amount > (order.paidAmount || 0)) {
+      return res.status(400).json({ success: false, message: 'Số tiền hoàn lớn hơn số đã thu.' })
+    }
+
+    const key = String(req.body?.idempotencyKey || '').trim().slice(0, 100)
+    try {
+      await CashEntry.create({
+        id: key ? `pay:${order.id}:${key}` : randomUUID(),
+        type: kind === 'refund' ? 'expense' : 'income',
+        date: new Date(),
+        amount,
+        content: `${kind === 'refund' ? 'Hoàn tiền' : 'Thu tiền'} đơn ${order.invoiceCode}`,
+        note: [order.invoiceCode, String(req.body?.method || '').trim()].filter(Boolean).join(' · '),
+        counterparty: order.customerName,
+        isDebt: false,
+        orderId: order.id,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      if (error.code === 11000) return res.json({ success: true, data: order.toJSON() }) // đã ghi (retry)
+      throw error
+    }
+
+    const updated = await CustomerRequest.findOneAndUpdate(
+      { id: order.id, ...ACTIVE_ORDER_FILTER },
+      { $inc: { paidAmount: kind === 'refund' ? -amount : amount } },
+      { new: true },
+    )
+    updated.paymentStatus = inferPaymentStatus({
+      deposit: 0,
+      paidAmount: updated.paidAmount,
+      subtotal: updated.subtotal,
+    })
+    await updated.save()
+    res.status(201).json({ success: true, data: updated.toJSON() })
   } catch (error) {
     next(error)
   }

@@ -53,4 +53,12 @@ export function clearAuthSession() {
   removeStorage(AUTH_USERNAME_KEY)
 }
 
+export const AUTH_EXPIRED_EVENT = 'qoa:auth-expired'
+
+/** Gọi khi API trả 401 cho request đã gửi token → AuthContext logout, ProtectedRoute chuyển về login. */
+export function notifyAuthExpired(path = '') {
+  if (typeof window === 'undefined' || path.startsWith('/auth/login') || !getAuthToken()) return
+  window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
+}
+
 export { AUTH_TOKEN_KEY, AUTH_USERNAME_KEY }

@@ -3,6 +3,7 @@ import { changePasswordApi, fetchMeApi, loginApi } from '../api/authApi'
 import {
   clearAuthSession,
   getAuthToken,
+  AUTH_EXPIRED_EVENT,
   getAuthUsername,
   saveAuthSession,
 } from '../utils/authStorage'
@@ -60,9 +61,11 @@ export function AuthProvider({ children }) {
           saveAuthSession(token, nextUsername)
           setIsAuthenticated(true)
         }
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          clearSession()
+          // Chỉ xóa phiên khi token bị từ chối (401); lỗi mạng/5xx giữ token.
+          if (err.status === 401) clearSession()
+          else setIsAuthenticated(true)
         }
       } finally {
         if (!cancelled) {
@@ -77,6 +80,11 @@ export function AuthProvider({ children }) {
       cancelled = true
     }
   }, [token, clearSession])
+
+  useEffect(() => {
+    window.addEventListener(AUTH_EXPIRED_EVENT, clearSession)
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, clearSession)
+  }, [clearSession])
 
   const login = useCallback(
     async (loginUsername, password) => {

@@ -9,6 +9,8 @@ import { buildInventoryOverview } from '../../lib/inventory-overview.js'
 
 const router = Router()
 
+const escapeRegex = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 /** Chưa xóa mềm */
 const NOT_DELETED = { deletedAt: null }
 
@@ -26,7 +28,7 @@ function generateProductCode(length = 8) {
 async function createUniqueProductCode() {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const code = generateProductCode(8)
-    const exists = await Product.exists({ code, ...NOT_DELETED })
+    const exists = await Product.exists({ code }) // gồm cả SP đã xóa mềm
     if (!exists) return code
   }
   throw new Error('Không thể tạo mã sản phẩm.')
@@ -50,14 +52,14 @@ async function createUniqueCodeFromName(name) {
     return createUniqueProductCode()
   }
 
-  if (!(await Product.exists({ code: base, ...NOT_DELETED }))) {
+  if (!(await Product.exists({ code: base }))) {
     return base
   }
 
   for (let index = 2; index < 100; index += 1) {
     const suffix = String(index)
     const code = `${base.slice(0, Math.max(2, 20 - suffix.length))}${suffix}`
-    if (isValidProductCode(code) && !(await Product.exists({ code, ...NOT_DELETED }))) {
+    if (isValidProductCode(code) && !(await Product.exists({ code }))) {
       return code
     }
   }
@@ -340,7 +342,7 @@ router.get('/catalog', async (req, res, next) => {
 
     const andClauses = []
     if (q?.trim()) {
-      const keyword = q.trim()
+      const keyword = escapeRegex(q.trim())
       andClauses.push({
         $or: [
           { name: new RegExp(keyword, 'i') },
@@ -351,7 +353,7 @@ router.get('/catalog', async (req, res, next) => {
       })
     }
     if (tag?.trim()) {
-      const tagKeyword = tag.trim()
+      const tagKeyword = escapeRegex(tag.trim())
       andClauses.push({
         $or: [
           { name: new RegExp(tagKeyword, 'i') },
@@ -496,7 +498,7 @@ router.get('/', async (req, res, next) => {
     if (active === 'false') filter.active = false
 
     if (q?.trim()) {
-      const keyword = q.trim()
+      const keyword = escapeRegex(q.trim())
       filter.$or = [
         { name: new RegExp(keyword, 'i') },
         { code: new RegExp(keyword, 'i') },
@@ -606,10 +608,19 @@ router.patch('/:id', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Không tìm thấy sản phẩm.' })
     }
 
-    const payload = normalizeProductBody({
-      ...existing.toObject(),
-      ...req.body,
-    })
+    const merged = { ...existing.toObject(), ...req.body }
+    // Tồn kho chỉ đổi khi client báo rõ updateStock === true (tránh ghi đè tồn đã bị đơn hàng trừ/hoàn).
+    if (req.body.updateStock !== true) {
+      const current = existing.toObject()
+      merged.stock = current.stock
+      if (Array.isArray(req.body.colors)) {
+        merged.colors = req.body.colors.map((color) => {
+          const old = (current.colors || []).find((item) => item.id === color?.id)
+          return old ? { ...color, stock: old.stock } : color
+        })
+      }
+    }
+    const payload = normalizeProductBody(merged)
     if (!payload.name) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên sản phẩm.' })
     }
@@ -654,6 +665,9 @@ router.post('/:id/restock', async (req, res, next) => {
     const { colors: resolvedColors } = resolveProductColors(existing.toObject())
     const increments = Array.isArray(req.body?.colors) ? req.body.colors : []
     const fallbackQty = Math.max(0, Math.trunc(Number(req.body?.qty) || 0))
+    // Dùng $inc nguyên tử để không đè tồn kho khi đơn hàng cùng lúc trừ/hoàn.
+    let update
+    let options = {}
 
     if (resolvedColors.length) {
       const byId = new Map(
@@ -664,31 +678,37 @@ router.post('/:id/restock', async (req, res, next) => {
       if (!byId.size) {
         return res.status(400).json({ success: false, message: 'Nhập số lượng nhập kho cho ít nhất một màu.' })
       }
-
-      const nextColors = resolvedColors.map((color) => {
-        const add = byId.get(String(color.id || '')) || 0
-        return {
-          ...color,
-          stock: normalizeColorStock(color.stock, 0) + add,
-        }
-      })
       const unknown = [...byId.keys()].filter((id) => !resolvedColors.some((color) => String(color.id) === id))
       if (unknown.length) {
         return res.status(400).json({ success: false, message: 'Có màu không thuộc sản phẩm này.' })
       }
-
-      existing.colors = nextColors
-      existing.images = flattenColorImages(nextColors)
-      existing.stock = sumColorStocks(nextColors)
+      // Sản phẩm legacy chưa lưu colors[] → ghi colors đã migrate rồi mới $inc.
+      const stored = Array.isArray(existing.colors) && existing.colors.length
+      if (!stored) {
+        existing.colors = resolvedColors
+        existing.images = flattenColorImages(resolvedColors)
+        await existing.save()
+      }
+      const inc = { stock: 0 }
+      const arrayFilters = []
+      let n = 0
+      for (const [id, qty] of byId) {
+        inc[`colors.$[c${n}].stock`] = qty
+        arrayFilters.push({ [`c${n}.id`]: id })
+        inc.stock += qty
+        n += 1
+      }
+      update = { $inc: inc }
+      options = { arrayFilters }
     } else {
       if (fallbackQty <= 0) {
         return res.status(400).json({ success: false, message: 'Nhập số lượng nhập kho lớn hơn 0.' })
       }
-      existing.stock = normalizeColorStock(existing.stock, 0) + fallbackQty
+      update = { $inc: { stock: fallbackQty } }
     }
 
-    await existing.save()
-    const lean = existing.toObject()
+    const updated = await Product.findOneAndUpdate({ id: existing.id, ...NOT_DELETED }, update, { ...options, new: true })
+    const lean = updated.toObject()
     const categoryMap = await loadCategoryMap(lean.categoryIds || [])
     res.json({ success: true, data: serializeProduct(lean, categoryMap) })
   } catch (error) {
