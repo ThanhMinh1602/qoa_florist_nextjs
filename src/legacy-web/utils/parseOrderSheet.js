@@ -97,13 +97,14 @@ function matchField(header) {
   return bestField
 }
 
-function parseMoney(value) {
+function parseMoney(value, { signed = false } = {}) {
+  const floor = (n) => (signed ? n : Math.max(0, n))
   if (value === null || value === undefined || value === '') return ''
-  if (typeof value === 'number' && Number.isFinite(value)) return Math.max(0, Math.round(value))
+  if (typeof value === 'number' && Number.isFinite(value)) return floor(Math.round(value))
   const raw = String(value).replace(/[^\d.-]/g, '')
   if (!raw || raw === '-' || raw === '.') return ''
   const num = Number(raw)
-  return Number.isFinite(num) ? Math.max(0, Math.round(num)) : ''
+  return Number.isFinite(num) ? floor(Math.round(num)) : ''
 }
 
 function parseQuantity(value) {
@@ -282,7 +283,8 @@ function emptyDraft(stt) {
     productsTotal: '',
     addOnAmount: '',
     deposit: '',
-    shippingFee: 30000,
+    shippingFee: '',
+    unparsedShipText: '',
     actualShippingFee: '',
     incidentalAmount: '',
     codAmount: '',
@@ -293,7 +295,7 @@ function emptyDraft(stt) {
   }
 }
 
-function finalizeDraft(draft) {
+function finalizeDraft(draft, warnings = []) {
   if (!draft.customerName.trim() && draft.items.length === 0) return null
 
   const items = draft.items.length
@@ -335,12 +337,27 @@ function finalizeDraft(draft) {
     orderTotalHint > 0 ? orderTotalHint : productsTotal + addOn
 
   // If sheet gave order total but no add-on, derive add-on
+  if (orderTotalHint > 0 && orderTotalHint !== productsTotal + addOn && !(!addOn && orderTotalHint > productsTotal)) {
+    warnings.push(
+      `STT ${draft.stt || '?'} (${draft.customerName}): tổng đơn trong sheet ${orderTotalHint} khác tổng tính được ${productsTotal + addOn}.`,
+    )
+  }
   let addOnAmount = addOn
   if (!addOnAmount && orderTotalHint > productsTotal) {
     addOnAmount = orderTotalHint - productsTotal
   }
   const explicitShipDate = draft.shipDate || parseSheetDate(draft.deliveryTimeSlot)
-  const shipDate = explicitShipDate || suggestOrderShipDate(draft.orderDate || new Date(), draft.deliveryDate)
+  // Text tự do ("Đầu t11") không phải ngày thật: giữ nguyên chữ, không tự bịa shipDate.
+  if (!explicitShipDate && draft.unparsedShipText) {
+    warnings.push(
+      `STT ${draft.stt || '?'} (${draft.customerName}): "${draft.unparsedShipText}" không phải ngày, cần nhập ngày ship tay.`,
+    )
+  }
+  const shipDate =
+    explicitShipDate ||
+    (draft.unparsedShipText
+      ? ''
+      : suggestOrderShipDate(draft.orderDate || new Date(), draft.deliveryDate))
 
   return {
     rowLabel: draft.stt || draft.customerName,
@@ -352,8 +369,7 @@ function finalizeDraft(draft) {
     orderDate: draft.orderDate || undefined,
     deliveryDate: draft.deliveryDate || '',
     shipDate: shipDate || undefined,
-    deliveryTimeSlot:
-      draft.shipDate || parseSheetDate(draft.deliveryTimeSlot) || draft.deliveryTimeSlot.trim(),
+    deliveryTimeSlot: explicitShipDate ? '' : draft.deliveryTimeSlot.trim(),
     note: draft.note.trim(),
     paymentNote: draft.paymentNote.trim(),
     invoiceCode: String(draft.invoiceCode || '').trim().toUpperCase(),
@@ -364,10 +380,7 @@ function finalizeDraft(draft) {
     addOnAmount,
     subtotal,
     deposit: Number(draft.deposit) || 0,
-    shippingFee:
-      draft.shippingFee === '' || draft.shippingFee === undefined
-        ? 30000
-        : Number(draft.shippingFee) || 0,
+    shippingFee: Number(draft.shippingFee) || 0,
     actualShippingFee: Number(draft.actualShippingFee) || 0,
     incidentalAmount: Number(draft.incidentalAmount) || 0,
     codAmount: draft.codAmount === '' ? undefined : Number(draft.codAmount) || 0,
@@ -403,7 +416,7 @@ function applyMoneyFields(draft, row, map, { primary = true } = {}) {
     const incidental = parseMoney(cell(row, map, 'incidentalAmount'))
     if (incidental !== '') draft.incidentalAmount = incidental
 
-    const cod = parseMoney(cell(row, map, 'codAmount'))
+    const cod = parseMoney(cell(row, map, 'codAmount'), { signed: true })
     if (cod !== '') draft.codAmount = cod
 
     const paymentNote = String(cell(row, map, 'paymentNote') || '').trim()
@@ -533,7 +546,7 @@ function parseSheetRows(rows, { sheetName = '', filename = '' } = {}) {
 
     if (isNewOrder) {
       if (current) {
-        const finalized = finalizeDraft(current)
+        const finalized = finalizeDraft(current, warnings)
         if (finalized) {
           finalized.sheetName = sheetName
           drafts.push(finalized)
@@ -546,8 +559,13 @@ function parseSheetRows(rows, { sheetName = '', filename = '' } = {}) {
       current.orderDate = parseSheetDate(cell(row, map, 'orderDate'))
       current.deliveryDate = parseSheetDate(cell(row, map, 'deliveryDate'))
       const shipRaw = cell(row, map, 'shipDate') || cell(row, map, 'deliveryTimeSlot')
+      const shipText = String(shipRaw || '').trim()
+      const deliveryText = String(cell(row, map, 'deliveryDate') || '').trim()
       current.shipDate = parseSheetDate(shipRaw)
-      current.deliveryTimeSlot = current.shipDate || String(shipRaw || '').trim()
+      current.unparsedShipText = current.shipDate
+        ? ''
+        : shipText || (deliveryText && !current.deliveryDate ? deliveryText : '')
+      current.deliveryTimeSlot = current.unparsedShipText
       current.invoiceCode = String(cell(row, map, 'invoiceCode') || '').trim()
       current.status = parseStatusKey(cell(row, map, 'status'), ORDER_STATUS_IMPORT)
       current.shippingStatus = parseStatusKey(
@@ -563,12 +581,15 @@ function parseSheetRows(rows, { sheetName = '', filename = '' } = {}) {
     if (current && item) {
       current.items.push(item)
       applyMoneyFields(current, row, map, { primary: false })
+      // Dòng phụ của đơn gộp: cột "Thêm theo y/c" cộng dồn vào đơn
+      const extra = parseMoney(cell(row, map, 'addOnAmount'))
+      if (extra !== '') current.addOnAmount = (Number(current.addOnAmount) || 0) + extra
       continue
     }
   }
 
   if (current) {
-    const finalized = finalizeDraft(current)
+    const finalized = finalizeDraft(current, warnings)
     if (finalized) {
       finalized.sheetName = sheetName
       drafts.push(finalized)
@@ -577,7 +598,8 @@ function parseSheetRows(rows, { sheetName = '', filename = '' } = {}) {
 
   return {
     orders: drafts,
-    errors: warnings,
+    errors: warnings.filter((w) => w.startsWith('Bỏ dòng')),
+    warnings: warnings.filter((w) => !w.startsWith('Bỏ dòng')),
     skipped: false,
     meta: {
       filename,
@@ -601,6 +623,7 @@ export function parseOrderSheetFile(input, filename = '') {
 
   const allOrders = []
   const allErrors = []
+  const allWarnings = []
   const sheetMetas = []
 
   for (const sheetName of workbook.SheetNames) {
@@ -615,6 +638,7 @@ export function parseOrderSheetFile(input, filename = '') {
     if (parsed.skipped || !parsed.orders.length) continue
     allOrders.push(...parsed.orders)
     allErrors.push(...parsed.errors)
+    allWarnings.push(...parsed.warnings)
     sheetMetas.push(parsed.meta)
   }
 
@@ -630,6 +654,7 @@ export function parseOrderSheetFile(input, filename = '') {
   return {
     orders: allOrders,
     errors: allErrors,
+    warnings: allWarnings,
     meta: {
       filename,
       sheetName: sheetMetas.map((s) => s.sheetName).join(', '),

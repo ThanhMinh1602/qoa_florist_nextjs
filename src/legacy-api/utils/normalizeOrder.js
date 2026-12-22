@@ -121,7 +121,7 @@ export function serializeOrder(doc) {
     shippingFee: Math.max(0, Number(doc.shippingFee) || 0),
     actualShippingFee: Math.max(0, Number(doc.actualShippingFee) || 0),
     incidentalAmount: Math.max(0, Number(doc.incidentalAmount) || 0),
-    codAmount: Math.max(0, Number(doc.codAmount) || 0),
+    codAmount: Number(doc.codAmount) || 0,
     paidAmount: Math.max(0, Number(doc.paidAmount) || 0),
     monthEndChecked: Boolean(doc.monthEndChecked),
   }

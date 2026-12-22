@@ -4,7 +4,7 @@
  * - Tổng đơn = Tổng SP + Thêm theo y/c
  * - Chênh ship = Ship báo khách − Ship thực tế (chỉ hiển thị)
  * - Cọc net = Cọc − Phát sinh
- * - COD = Tổng đơn + Ship báo khách − Cọc
+ * - COD = Tổng đơn + Ship báo khách − (Cọc − Phát sinh); cho phép âm (hoàn khách)
  * - Thu về app = COD − Ship thực tế
  */
 export function calcOrderMoney({
@@ -26,9 +26,9 @@ export function calcOrderMoney({
 
   const shipDiff = shipQuoted - shipActual
   const netDeposit = dep - incidental
-  const autoCod = Math.max(0, orderTotal + shipQuoted - dep)
+  const autoCod = orderTotal + shipQuoted - netDeposit
   const hasOverride = codOverride !== '' && codOverride !== undefined && codOverride !== null
-  const codAmount = hasOverride ? Math.max(0, Number(codOverride) || 0) : autoCod
+  const codAmount = hasOverride ? Number(codOverride) || 0 : autoCod
   const appReceive = codAmount - shipActual
 
   return {
