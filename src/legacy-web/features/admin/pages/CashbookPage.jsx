@@ -6,11 +6,10 @@ import AdminPageHeader from '../components/AdminPageHeader'
 import { createCashEntryApi, deleteCashEntryApi, updateCashEntryApi } from '../../../api/cashbookApi'
 import { useDialog } from '../../../context/DialogContext'
 import { useCashbook } from '../../../hooks/swr'
-import { useScrollLock } from '../../../hooks/useScrollLock'
 import { toDateInputValue } from '../../../utils/money'
 import MoneyInput from '../components/MoneyInput'
 import ViDatePicker from '../../../components/common/ViDatePicker'
-import { Badge, Button, Card, CardHeader, EmptyState, IconButton, MoneyText, Skeleton, StatCard, Table, Td, Th, Tr, Tabs, Toolbar } from '../../../components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, IconButton, Modal, MoneyText, Skeleton, StatCard, Table, Td, Th, Tr, Tabs, Toolbar } from '../../../components/ui'
 
 const makeEmptyEntry = (type = 'expense') => ({
   type,
@@ -84,7 +83,6 @@ function CashbookPage() {
     setDateRange({ from: query.get('from') || '', to: query.get('to') || '' })
     setDebtOnly(query.get('debt') === 'true')
   }, [location.search])
-  useScrollLock(formOpen)
 
   const cashParams = useMemo(() => dateRange.from
     ? { from: dateRange.from, to: dateRange.to || dateRange.from }
@@ -319,18 +317,13 @@ function CashbookPage() {
       </aside>
     </div>
 
-    {formOpen && <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
-      <button type="button" className="absolute inset-0 bg-inverse-surface/40" aria-label="Đóng" onClick={closeForm} />
-      <form onSubmit={handleSubmit} className="relative z-10 flex max-h-[94dvh] w-full flex-col rounded-t-2xl bg-surface-container-lowest shadow-modal sm:max-w-xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-6">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-on-surface">{editingId ? 'Sửa bút toán' : 'Thêm bút toán'}</h2>
-            <p className="text-xs text-on-surface-variant">Điền theo các cột trong sổ quỹ.</p>
-          </div>
-          <IconButton icon="close" label="Đóng" onClick={closeForm} />
-        </div>
-        <div data-scroll-lock-scrollable className="grid min-h-0 grid-cols-1 gap-4 overflow-y-auto overscroll-contain p-4 md:grid-cols-2 md:p-6">
-          <div className="sm:col-span-2">
+    <Modal open={formOpen} onClose={closeForm} size="lg" title={editingId ? 'Sửa bút toán' : 'Thêm bút toán'} description="Điền theo các cột trong sổ quỹ."
+      footer={<>
+        <Button variant="secondary" onClick={closeForm}>Hủy</Button>
+        <Button type="submit" form="cashbook-entry-form" loading={isSaving}>{isSaving ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Thêm vào sổ'}</Button>
+      </>}>
+      <form id="cashbook-entry-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="md:col-span-2">
             <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">Loại bút toán</span>
             <div className="grid grid-cols-2 gap-2">
               {[['expense', 'Khoản chi'], ['income', 'Khoản thu']].map(([value, label]) =>
@@ -346,12 +339,12 @@ function CashbookPage() {
             <MoneyInput required value={form.amount} onChange={(value) => setForm((prev) => ({ ...prev, amount: value }))}
               placeholder="0" className="input-glass !h-11 !py-0 !text-base sm:!text-sm w-full" />
           </label>
-          <label className="sm:col-span-2">
+          <label className="md:col-span-2">
             <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">Nội dung *</span>
             <ImeInput required value={form.content} onChange={(event) => setForm((prev) => ({ ...prev, content: event.target.value }))}
               placeholder="Ví dụ: Mua hoa, nhận cọc đơn..." className="input-glass !h-11 !py-0 !text-base sm:!text-sm w-full" />
           </label>
-          <label className="sm:col-span-2">
+          <label className="md:col-span-2">
             <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">
               {form.type === 'expense' ? 'Người mua / đối tượng' : 'Người giao / nguồn tiền'}
             </span>
@@ -359,26 +352,21 @@ function CashbookPage() {
               placeholder={form.type === 'expense' ? 'Ví dụ: Minh, Ny, Hiếu' : 'Ví dụ: Khách hàng, Ny nhận cọc'}
               className="input-glass !h-11 !py-0 !text-base sm:!text-sm w-full" />
           </label>
-          <label className="sm:col-span-2">
+          <label className="md:col-span-2">
             <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">Ghi chú thêm</span>
             <ImeInput value={form.note} onChange={(event) => setForm((prev) => ({ ...prev, note: event.target.value }))}
               placeholder="Chi tiết để đối chiếu về sau" className="input-glass !h-11 !py-0 !text-base sm:!text-sm w-full" />
           </label>
-          {form.type === 'expense' && <label className="flex items-start gap-3 rounded-xl border border-warning/20 bg-warning-soft p-3 sm:col-span-2">
+          {form.type === 'expense' && <label className="flex items-start gap-3 rounded-xl border border-warning/20 bg-warning-soft p-3 md:col-span-2">
             <input type="checkbox" checked={form.isDebt} onChange={(event) => setForm((prev) => ({ ...prev, isDebt: event.target.checked }))}
               className="mt-0.5 h-4 w-4 accent-[var(--color-warning)]" />
             <span className="text-sm text-on-surface"><strong>Cần đối soát với người mua</strong>
               <span className="mt-0.5 block text-xs text-on-surface-variant">Khoản này xuất hiện trong phần tổng hợp chi cần đối soát.</span>
             </span>
           </label>}
-          {formError && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger sm:col-span-2">{formError}</p>}
-        </div>
-        <div className="flex justify-end gap-2 border-t border-line px-4 py-3 sm:px-6">
-          <Button variant="secondary" onClick={closeForm}>Hủy</Button>
-          <Button type="submit" loading={isSaving}>{isSaving ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Thêm vào sổ'}</Button>
-        </div>
+          {formError && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger md:col-span-2">{formError}</p>}
       </form>
-    </div>}
+    </Modal>
   </div>
 }
 

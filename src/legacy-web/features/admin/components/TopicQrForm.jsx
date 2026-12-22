@@ -45,7 +45,7 @@ function MusicField({ field, values, onChange }) {
 
       {MUSIC_TRACKS.length === 0 ? (
         <p className="rounded-xl bg-warning-soft px-4 py-3 text-xs text-warning">
-          Chưa có bài nhạc nào trong thư mục assets/audios.
+          Chưa có bài nhạc nào trong thư mục public/audio.
         </p>
       ) : (
         <div className="space-y-2">

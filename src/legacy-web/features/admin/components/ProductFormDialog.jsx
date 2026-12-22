@@ -2,13 +2,11 @@ import { ImeInput } from '../../../components/common/ImeTextField'
 import NumericInput from '../../../components/common/NumericInput'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion } from 'framer-motion'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import RichTextContent from '../../../components/common/RichTextContent'
 import RichTextEditor from '../../../components/common/RichTextEditor'
-import { overlayFade } from '../../../lib/motion'
 import { uploadImagesApi } from '../../../api/uploadsApi'
-import { useScrollLock } from '../../../hooks/useScrollLock'
+import { Button, Modal } from '../../../components/ui'
 import { cloudinaryUrl } from '../../../utils/cloudinaryUrl'
 import { createId } from '../../../utils/id'
 import { resizeImageFile, resizeImageFiles } from '../../../utils/resizeImage'
@@ -139,7 +137,7 @@ async function prepareImagesPayload(images = []) {
 }
 
 const inputClass =
-  'w-full rounded-xl border border-outline-variant/25 bg-white px-3 py-2.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20'
+  'h-10 w-full rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm text-on-surface outline-none transition-[border-color,box-shadow] placeholder:text-outline/75 hover:border-primary/30 focus:border-primary focus:ring-[3px] focus:ring-primary/12'
 
 function withMainFirst(list = []) {
   return list.map((image, index) => ({
@@ -475,8 +473,8 @@ function ProductImagesField({
                       className={[
                         'rounded-full border border-white/50 bg-white/35 font-bold tracking-[0.12em] text-success uppercase shadow-sm backdrop-blur-md',
                         compact
-                          ? 'px-1 py-0.5 text-[7px]'
-                          : 'px-1.5 py-0.5 text-[8px] sm:px-3 sm:py-1.5 sm:text-xs sm:tracking-[0.16em]',
+                          ? 'px-1 py-0.5 text-[10px]'
+                          : 'px-1.5 py-0.5 text-[10px] sm:px-3 sm:py-1.5 sm:text-xs sm:tracking-[0.16em]',
                       ].join(' ')}
                     >
                       Main
@@ -494,8 +492,8 @@ function ProductImagesField({
                     className={[
                       'absolute top-0 right-0 z-10 flex items-start justify-end p-0.5',
                       compact
-                        ? 'h-7 w-7'
-                        : 'h-9 w-9 sm:top-2 sm:right-2 sm:h-7 sm:w-7 sm:items-center sm:justify-center sm:p-0',
+                        ? 'h-10 w-10'
+                        : 'h-10 w-10 sm:top-2 sm:right-2 sm:items-center sm:justify-center sm:p-0',
                     ].join(' ')}
                     aria-label="Xóa ảnh"
                     title="Xóa ảnh"
@@ -503,7 +501,7 @@ function ProductImagesField({
                     <span
                       className={[
                         'flex items-center justify-center rounded-full border border-white/50 bg-black/40 text-white backdrop-blur-md transition hover:bg-danger-soft0/90',
-                        compact ? 'h-4 w-4' : 'h-5 w-5 sm:h-7 sm:w-7',
+                        compact ? 'h-5 w-5' : 'h-6 w-6 sm:h-7 sm:w-7',
                       ].join(' ')}
                     >
                       <MaterialIcon
@@ -584,7 +582,7 @@ function ProductColorsField({
                   <button
                     type="button"
                     onClick={() => removeColor(color.id)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-danger hover:bg-danger-soft"
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-danger hover:bg-danger-soft"
                   >
                     <MaterialIcon name="delete" className="text-base" />
                     Xóa màu
@@ -619,7 +617,7 @@ function ProductColorsField({
                       value={color.name || ''}
                       onChange={(event) => updateColor(color.id, { name: event.target.value })}
                       placeholder="Tên màu"
-                      className="min-w-0 flex-1 basis-0 rounded-lg border border-outline-variant/30 bg-white px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                      className={`${inputClass} min-w-0 flex-1 basis-0`}
                     />
                     <input
                       type="color"
@@ -627,7 +625,7 @@ function ProductColorsField({
                       onChange={(event) =>
                         updateColor(color.id, { hex: normalizeHexInput(event.target.value) })
                       }
-                      className="h-9 w-9 shrink-0 cursor-pointer rounded-lg border border-outline-variant/30 bg-white p-0.5"
+                      className="h-10 w-10 shrink-0 cursor-pointer rounded-xl border border-outline-variant/30 bg-white p-0.5"
                       title="Chọn mã màu"
                       aria-label="Chọn mã màu"
                     />
@@ -638,7 +636,7 @@ function ProductColorsField({
                       }
                       placeholder="#C4A484"
                       maxLength={7}
-                      className="w-[5.75rem] shrink-0 rounded-lg border border-outline-variant/30 bg-white px-2 py-2 font-mono text-xs uppercase outline-none focus:ring-2 focus:ring-primary/20"
+                      className={`${inputClass} !w-[5.75rem] shrink-0 !px-2 font-mono text-xs uppercase`}
                       aria-label="Mã màu hex"
                     />
                   </div>
@@ -655,7 +653,7 @@ function ProductColorsField({
                       parse={parseStockInput}
                       onChange={(next) => updateColorStock(color.id, next)}
                       placeholder="0"
-                      className={`min-w-0 flex-1 rounded-lg border border-outline-variant/30 bg-white px-2.5 py-2 text-sm tabular-nums outline-none focus:ring-2 focus:ring-primary/20 ${
+                      className={`${inputClass} min-w-0 flex-1 tabular-nums ${
                         Number(color.stock) < 0 ? '!text-danger' : ''
                       }`}
                       aria-label={`Tồn kho màu ${color.name || index + 1}`}
@@ -721,7 +719,6 @@ function ProductFormDialog({
 }) {
   const isPage = mode === 'page'
   const isEmbedded = mode === 'embedded'
-  useScrollLock(!isPage && !isEmbedded && open)
   const selectedIds = Array.isArray(values.categoryIds) ? values.categoryIds : []
   const [quickCategoryOpen, setQuickCategoryOpen] = useState(false)
   const [quickCategoryName, setQuickCategoryName] = useState('')
@@ -736,12 +733,8 @@ function ProductFormDialog({
   const categoryListRef = useRef(null)
 
   const useCompactFields = isPage || isEmbedded
-  const fieldClass = useCompactFields
-    ? 'w-full rounded-lg border border-outline-variant/25 px-3 py-2.5 text-[15px] text-on-surface outline-none transition placeholder:text-outline/55 focus:border-primary/40 focus:ring-2 focus:ring-primary/20'
-    : inputClass
-  const labelClass = useCompactFields
-    ? 'mb-1 block text-xs font-medium text-on-surface'
-    : 'mb-1 block font-medium text-on-surface'
+  const fieldClass = inputClass
+  const labelClass = 'mb-1 block text-[13px] font-medium text-on-surface-variant'
   const sectionTitleClass =
     'text-xs font-semibold text-on-surface-variant'
 
@@ -864,7 +857,7 @@ function ProductFormDialog({
             setQuickCategoryError('')
             setCategoryMenuOpen(true)
           }}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-outline-variant/35 bg-white text-primary"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-surface-container-lowest text-primary hover:bg-surface-container-low"
           aria-label="Tạo nhanh danh mục"
           title="Tạo nhanh danh mục"
         >
@@ -977,7 +970,7 @@ function ProductFormDialog({
             setQuickCategoryOpen((prev) => !prev)
             setQuickCategoryError('')
           }}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-outline-variant/35 bg-white text-primary transition hover:bg-primary/10"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line-strong bg-surface-container-lowest text-primary transition hover:bg-primary/10"
           aria-label="Tạo nhanh danh mục"
           title="Tạo nhanh danh mục"
         >
@@ -1071,7 +1064,7 @@ function ProductFormDialog({
                   <button
                     type="button"
                     onClick={onRegenerateCode}
-                    className="inline-flex h-[42px] w-10 shrink-0 items-center justify-center rounded-lg border border-outline-variant/40 bg-white text-primary"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-surface-container-lowest text-primary hover:bg-surface-container-low"
                     title="Tạo mã ngẫu nhiên"
                   >
                     <MaterialIcon name="casino" className="text-lg" />
@@ -1310,28 +1303,13 @@ function ProductFormDialog({
 
   const formActions = (
     <>
-      <button
-        type="submit"
-        className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-container"
-      >
-        Lưu
-      </button>
-      <button
-        type="button"
-        onClick={onClose}
-        className="rounded-xl border border-outline-variant/25 px-4 py-2.5 text-sm font-medium text-on-surface-variant hover:bg-surface-container"
-      >
-        Hủy
-      </button>
       {onDelete ? (
-        <button
-          type="button"
-          onClick={onDelete}
-          className="rounded-xl border border-danger/30 px-4 py-2.5 text-sm font-medium text-danger hover:bg-danger-soft sm:ml-auto"
-        >
+        <Button variant="danger" onClick={onDelete} className="sm:mr-auto">
           Xóa sản phẩm
-        </button>
+        </Button>
       ) : null}
+      <Button variant="secondary" onClick={onClose}>Hủy</Button>
+      <Button type="submit" form={formId}>Lưu</Button>
     </>
   )
 
@@ -1397,7 +1375,7 @@ function ProductFormDialog({
                     <button
                       type="button"
                       onClick={onRegenerateCode}
-                      className="inline-flex h-[42px] w-10 shrink-0 items-center justify-center rounded-lg border border-outline-variant/40 bg-white text-primary"
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-surface-container-lowest text-primary hover:bg-surface-container-low"
                       title="Tạo mã ngẫu nhiên"
                     >
                       <MaterialIcon name="casino" className="text-lg" />
@@ -1618,64 +1596,11 @@ function ProductFormDialog({
   }
 
   return (
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          className="fixed inset-0 z-[90] flex items-end justify-center p-0 md:items-center md:p-4"
-          {...overlayFade}
-        >
-          <button
-            type="button"
-            className="absolute inset-0 bg-on-surface/50"
-            aria-label="Đóng"
-            onClick={onClose}
-          />
-
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="product-form-title"
-            className="relative z-10 flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-surface-container-lowest shadow-2xl md:rounded-2xl"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-surface-container px-4 py-4 sm:px-6">
-              <div>
-                <h3 id="product-form-title" className="text-lg font-semibold text-on-surface">
-                  {title}
-                </h3>
-                <p className="mt-1 hidden text-sm text-on-surface-variant lg:block">
-                  Thông tin sẽ được lưu khi bạn bấm Lưu.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-outline transition hover:bg-surface-container hover:text-on-surface-variant"
-                aria-label="Đóng"
-              >
-                <MaterialIcon name="close" className="text-xl" />
-              </button>
-            </div>
-
-            <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-              <div
-                data-scroll-lock-scrollable
-                className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6"
-              >
-                {formBody}
-              </div>
-
-              <div className="flex shrink-0 flex-wrap gap-2 border-t border-surface-container px-4 py-4 sm:px-6">
-                {formActions}
-              </div>
-            </form>
-          </motion.div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+    <Modal open={open} onClose={onClose} title={title} size="lg" footer={formActions}>
+      <form id={formId} onSubmit={onSubmit} className="space-y-4">
+        {formBody}
+      </form>
+    </Modal>
   )
 }
 

@@ -59,7 +59,7 @@ const cardSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
-    /** Galaxy: id bài nhạc nền (tên file trong assets/audios) */
+    /** Galaxy: id bài nhạc nền (tên file trong public/audio) */
     music: {
       type: String,
       default: '',

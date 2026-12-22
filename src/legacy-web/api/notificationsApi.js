@@ -1,41 +1,4 @@
-import { getAuthToken, notifyAuthExpired } from '../utils/authStorage'
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') ?? '/api'
-
-function getAuthHeaders() {
-  const token = getAuthToken()
-  if (!token) return {}
-
-  return {
-    Authorization: `Bearer ${token}`,
-  }
-}
-
-async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      'ngrok-skip-browser-warning': 'true',
-      ...getAuthHeaders(),
-      ...options.headers,
-    },
-    ...options,
-  })
-
-  const payload = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    const error = new Error(payload.message || 'Yêu cầu thất bại.')
-    error.status = response.status
-    error.code = payload.code
-    error.shortages = payload.shortages
-    error.duplicates = payload.duplicates
-    if (response.status === 401) notifyAuthExpired(path)
-    throw error
-  }
-
-  return payload
-}
+import { apiRequest as request } from './client'
 
 export function fetchNotificationsApi(limit = 20) {
   return request(`/notifications?limit=${limit}`)

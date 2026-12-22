@@ -124,12 +124,6 @@ body {
   }
 }
 
-#root {
-  width: 100%;
-  min-height: 100dvh;
-  min-height: 100svh;
-}
-
 .font-display {
   font-family: var(--font-display);
   font-weight: 600;

@@ -1,4 +1,4 @@
-import { useScrollLock } from '../../../hooks/useScrollLock'
+import Modal from '../../../components/ui/Modal'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 
 function ImportProgressModal({
@@ -10,9 +10,6 @@ function ImportProgressModal({
   phase = 'importing',
   currentLabel = '',
 }) {
-  useScrollLock(open)
-  if (!open) return null
-
   const safeTotal = Math.max(1, Number(total) || 1)
   const safeDone = Math.min(safeTotal, Math.max(0, Number(done) || 0))
   const percent = Math.round((safeDone / safeTotal) * 100)
@@ -20,13 +17,8 @@ function ImportProgressModal({
   const isError = phase === 'error'
 
   return (
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="import-progress-title"
-    >
-      <div className="w-full max-w-md rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5 shadow-xl">
+    <Modal open={open} dismissible={false} size="sm">
+      <div>
         <div className="flex items-start gap-3">
           <div
             className={[
@@ -40,7 +32,7 @@ function ImportProgressModal({
             />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 id="import-progress-title" className="text-base font-semibold text-on-surface">
+            <h3 className="text-base font-semibold text-on-surface">
               {isError ? 'Import gặp lỗi' : isDone ? 'Import hoàn tất' : 'Đang import đơn…'}
             </h3>
             <p className="mt-0.5 text-sm text-on-surface-variant">
@@ -74,7 +66,7 @@ function ImportProgressModal({
           </span>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 

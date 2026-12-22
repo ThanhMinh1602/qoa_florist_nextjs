@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchCustomRequestsApi } from '../../../api/customRequestsApi'
+import { fetchCustomRequestsApi } from '../../../api/notificationsApi'
 import { fetchGoogleCalendarStatusApi } from '../../../api/googleCalendarApi'
 import MaterialIcon from '../../../components/common/MaterialIcon'
 import { Button, Card, IconButton } from '../../../components/ui'

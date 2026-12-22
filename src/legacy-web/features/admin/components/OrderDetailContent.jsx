@@ -139,7 +139,8 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
       toIsoDateInput(request.deliveryTimeSlot) ||
       '',
   )
-  const effectiveShipDate = shipDate || suggestOrderShipDate(orderDate, neededDate)
+  const [shipDateEdited, setShipDateEdited] = useState(false)
+  const effectiveShipDate = shipDateEdited ? shipDate : shipDate || suggestOrderShipDate(orderDate, neededDate)
   const [shippingProvider, setShippingProvider] = useState(request.shippingProvider || '')
   const [trackingCode, setTrackingCode] = useState(() =>
     normalizeTrackingCode(request.shippingTrackingCode),
@@ -199,6 +200,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
     setOrderDate(next.orderDate)
     setNeededDate(next.neededDate)
     setShipDate(next.shipDate)
+    setShipDateEdited(false)
     setShippingProvider(next.shippingProvider)
     setTrackingCode(next.trackingCode)
     setMonthEndChecked(next.monthEndChecked)
@@ -450,10 +452,13 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
               <span className="mb-1 block font-medium text-on-surface-variant">Thời gian ship</span>
               <DateDmYField
                 value={effectiveShipDate}
-                onChange={setShipDate}
+                onChange={(value) => {
+                  setShipDateEdited(true)
+                  setShipDate(value)
+                }}
                 className="w-full min-w-0 max-w-full h-10 rounded-xl border border-line-strong bg-surface-container-lowest px-3 text-sm outline-none [color-scheme:light] focus:border-primary focus:ring-[3px] focus:ring-primary/12"
               />
-              <span className="mt-1 block text-xs text-outline">Xóa ngày ship để tính lại theo ngày đặt/ngày cần.</span>
+              <span className="mt-1 block text-xs text-outline">Để trống nếu chưa có ngày ship.</span>
             </label>
             <div className="block text-sm">
               <span className="mb-1 block text-[13px] font-medium text-on-surface-variant">Đơn vị vận chuyển</span>
