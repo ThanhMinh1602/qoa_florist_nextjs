@@ -1465,13 +1465,28 @@ router.post('/:id/payments', requireAuth, async (req, res, next) => {
       throw error
     }
 
+    // Theo sổ QOA: mọi khoản khách chuyển là "Cọc + CK" (Ny nhận) → COD tự giảm/tăng theo.
+    const delta = kind === 'refund' ? -amount : amount
     const updated = await CustomerRequest.findOneAndUpdate(
       { id: order.id, ...ACTIVE_ORDER_FILTER },
-      { $inc: { paidAmount: kind === 'refund' ? -amount : amount } },
+      { $inc: { paidAmount: delta } },
       { new: true },
     )
+    const moneyOf = (deposit, codAmount) => calcOrderTotals({
+      productsTotal: updated.productsTotal,
+      addOnAmount: updated.addOnAmount,
+      deposit,
+      shippingFee: updated.shippingFee,
+      actualShippingFee: updated.actualShippingFee,
+      incidentalAmount: updated.incidentalAmount,
+      codAmount,
+    })
+    const previousDeposit = Number(updated.deposit) || 0
+    const codWasAuto = (Number(updated.codAmount) || 0) === moneyOf(previousDeposit).codAmount
+    updated.deposit = Math.max(0, previousDeposit + delta)
+    if (codWasAuto) updated.codAmount = moneyOf(updated.deposit).codAmount
     updated.paymentStatus = inferPaymentStatus({
-      deposit: 0,
+      deposit: updated.deposit,
       paidAmount: updated.paidAmount,
       subtotal: updated.subtotal,
     })

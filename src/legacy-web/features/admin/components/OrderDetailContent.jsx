@@ -633,6 +633,7 @@ const OrderDetailContent = forwardRef(function OrderDetailContent(
               {request.status !== 'cancelled' ? (
                 <div className="mt-5 border-t border-line pt-4">
                   <h5 className="text-[15px] font-semibold text-on-surface">Ghi thu / hoàn tiền</h5>
+                  <p className="mt-0.5 text-xs text-on-surface-variant">Khoản thu cộng vào Cọc + CK (Ny nhận), khoản hoàn trừ ra; COD tự tính lại nếu chưa nhập tay.</p>
                   <div className="mt-3 flex flex-wrap items-center gap-2.5">
                     <select value={paymentKind} onChange={(event) => setPaymentKind(event.target.value)} aria-label="Loại giao dịch" className="w-full rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold text-on-surface-variant outline-none focus:ring-2 focus:ring-primary/20 sm:w-36">
                       <option value="receipt">Thu tiền</option><option value="refund">Hoàn tiền</option>
