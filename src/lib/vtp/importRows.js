@@ -1,7 +1,6 @@
 import { canAdvance, codeFromStatusName, mapVtpStatus } from './status.js'
 
-// TODO: ánh xạ header file Excel «Quản lý vận đơn → Xuất Excel» sang dòng chuẩn hóa
-// {orderNumber, statusCode?, statusName?, statusDate, codCollected, totalFee} khi có file mẫu.
+// Dòng chuẩn hóa lấy từ excel.js parseVtpExportRows (file «Quản lý vận đơn → Xuất Excel»).
 
 /**
  * Xem trước thay đổi từ các dòng đã chuẩn hóa. Pure.
@@ -13,7 +12,7 @@ export function previewImportRows(rows, ordersByTracking) {
   return rows.map((row) => {
     const orderNumber = String(row.orderNumber || '').trim()
     const order = get(orderNumber)
-    if (!order) return { orderNumber, matched: false, changes: {}, note: 'Không có đơn khớp mã vận đơn.' }
+    if (!order) return { orderNumber, matched: false, changes: {}, statusLabel: row.statusName || '', note: 'Không có đơn khớp mã vận đơn.', receiverName: row.receiverName || '' }
     const code = row.statusCode ?? codeFromStatusName(row.statusName)
     const mapped = code == null ? null : mapVtpStatus(code)
     const changes = {}
@@ -29,6 +28,8 @@ export function previewImportRows(rows, ordersByTracking) {
       statusCode: code, statusLabel: mapped?.label ?? (row.statusName || ''),
       unknownStatus: code == null, needsAttention: !!mapped?.needsAttention,
       changes, codMismatch, codExpected: Number(order.codAmount) || 0, codReported: cod,
+      reason: row.reason || '', codReconcile: row.codReconcile || '', statusDate: row.statusDate || '',
+      customerName: order.customerName || '',
     }
   })
 }

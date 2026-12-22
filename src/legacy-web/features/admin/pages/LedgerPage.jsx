@@ -7,6 +7,7 @@ import { fetchLedgerApi, fetchLedgerMonthsApi, patchLedgerOrderApi } from '../..
 import { computeLedgerTotals, isCancelledOrder, ledgerMoney, parseMonth } from '../../../../lib/ledger'
 import { vnIsoDate } from '../../../../legacy-api/utils/vnDate'
 import AdminPageHeader from '../components/AdminPageHeader'
+import VtpImportDialog from '../components/VtpImportDialog'
 import LedgerCards from '../ledger/LedgerCards'
 import LedgerTable from '../ledger/LedgerTable'
 import { matchesSearch, patchErrorMessage } from '../ledger/format'
@@ -42,6 +43,7 @@ export default function LedgerPage() {
   const [query, setQuery] = useState('')
   const [notice, setNotice] = useState('')
   const [exporting, setExporting] = useState(false)
+  const [vtpOpen, setVtpOpen] = useState(false)
 
   const { data, error, isLoading, mutate } = useSWR(['ledger', month, basis], ledgerFetcher, { keepPreviousData: false })
   const { data: monthsData } = useSWR(['ledger-months', basis], async ([, b]) => (await fetchLedgerMonthsApi(b)).data || [])
@@ -107,10 +109,13 @@ export default function LedgerPage() {
         actions={
           <>
             <Button as={Link} to="/admin/orders/import" variant="secondary" icon="upload_file" size="sm">Import</Button>
+            <Button variant="secondary" icon="local_shipping" size="sm" onClick={() => setVtpOpen(true)}>Nhập file VTP</Button>
             <Button variant="secondary" icon="download" size="sm" loading={exporting} disabled={!orders.length} onClick={onExport}>Xuất Excel</Button>
           </>
         }
       />
+
+      <VtpImportDialog open={vtpOpen} onClose={() => setVtpOpen(false)} onApplied={() => mutate()} />
 
       <div className="space-y-4 px-4 lg:px-8">
         <Toolbar

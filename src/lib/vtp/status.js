@@ -66,8 +66,27 @@ for (const [code, name] of Object.entries(VTP_STATUS_NAMES)) {
   if (!NAME_TO_CODE.has(key)) NAME_TO_CODE.set(key, Number(code)) // «Phát tiếp» -> 508
 }
 
+// Tên trạng thái trong file «Quản lý vận đơn → Xuất Excel» (khác tên của webhook).
+const EXPORT_NAME_RULES = [
+  [/^giao thanh cong|^phat thanh cong/, 501],
+  [/^da tra|chuyen hoan thanh cong|da hoan/, 504],
+  [/dang chuyen hoan|cho duyet hoan|duyet hoan|yeu cau chuyen hoan/, 505],
+  [/giao (khong thanh cong|that bai)|phat that bai/, 506],
+  [/den buu cuc nhan/, 507],
+  [/dang (giao|phat)/, 500],
+  [/dang van chuyen|khai thac/, 300],
+  [/lay (hang )?thanh cong|da lay hang/, 200],
+  [/lay (hang )?(khong thanh cong|that bai)/, 102],
+  [/huy/, 201],
+  [/cho lay|da tiep nhan|dang lay/, 103],
+]
+
 export function codeFromStatusName(name) {
-  return NAME_TO_CODE.get(normalizeName(name)) ?? null
+  const key = normalizeName(name)
+  if (!key) return null
+  const exact = NAME_TO_CODE.get(key)
+  if (exact != null) return exact
+  return EXPORT_NAME_RULES.find(([re]) => re.test(key))?.[1] ?? null
 }
 
 /** "dd/MM/yyyy HH:mm:ss" (giờ VN) -> Date, hoặc null. */
