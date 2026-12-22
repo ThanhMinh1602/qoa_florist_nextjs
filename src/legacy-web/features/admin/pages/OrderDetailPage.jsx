@@ -162,14 +162,14 @@ function OrderDetailPage() {
   }
 
   async function handleVtpCancel() {
-    if (await confirm({ title: 'Hủy đơn VTP', message: 'Hủy đơn trên Viettel Post và trả kho? Có thể lên đơn lại sau.', confirmLabel: 'Hủy đơn VTP', cancelLabel: 'Giữ lại' })) {
+    if (await confirm({ title: vtpDraft ? 'Hủy đơn nháp' : 'Hủy đơn VTP', message: vtpDraft ? 'Bỏ đơn nháp (chưa gửi VTP)?' : 'Hủy đơn trên Viettel Post và trả kho? Có thể lên đơn lại sau.', confirmLabel: vtpDraft ? 'Hủy đơn nháp' : 'Hủy đơn VTP', cancelLabel: 'Giữ lại' })) {
       await runVtp('cancel', 'Không hủy được đơn VTP')
     }
   }
 
   const hasTracking = Boolean(request?.shippingTrackingCode)
-  const vtpDraft = hasTracking && request?.vtp?.mode === 'draft'
-  const vtpCancellable = hasTracking && ['booking', 'booked'].includes(request?.shippingStatus)
+  const vtpDraft = !hasTracking && request?.vtp?.mode === 'draft' && request?.shippingStatus === 'booking'
+  const vtpCancellable = vtpDraft || (hasTracking && ['booking', 'booked'].includes(request?.shippingStatus))
   const shippingKey = request?.shippingStatus || 'pending'
   const orderKey = request?.status || 'pending'
   const selectClass =
@@ -218,15 +218,15 @@ function OrderDetailPage() {
               ) : null}
               {!hasTracking && ['pending', 'booking'].includes(request.shippingStatus) ? (
                 <>
-                  <Button variant="secondary" icon="local_shipping" onClick={() => setVtpMode('confirm')}>Lên đơn VTP</Button>
-                  <Button variant="secondary" icon="edit_note" onClick={() => setVtpMode('draft')}>Lên đơn nháp</Button>
+                  {vtpDraft ? null : <Button variant="secondary" icon="local_shipping" onClick={() => setVtpMode('confirm')}>Lên đơn VTP</Button>}
+                  {vtpDraft ? null : <Button variant="secondary" icon="edit_note" onClick={() => setVtpMode('draft')}>Lên đơn nháp</Button>}
                 </>
               ) : null}
               {vtpDraft ? (
-                <Button variant="secondary" icon="task_alt" disabled={updatingId === request.id} onClick={() => void runVtp('confirm', 'Không duyệt được đơn VTP')}>Duyệt đơn VTP</Button>
+                <Button variant="secondary" icon="task_alt" disabled={updatingId === request.id} onClick={() => void runVtp('confirm', 'Không gửi được đơn lên VTP')}>Gửi đơn nháp lên VTP</Button>
               ) : null}
               {vtpCancellable ? (
-                <Button variant="danger" icon="cancel" disabled={updatingId === request.id} onClick={() => void handleVtpCancel()}>Hủy đơn VTP</Button>
+                <Button variant="danger" icon="cancel" disabled={updatingId === request.id} onClick={() => void handleVtpCancel()}>{vtpDraft ? 'Hủy đơn nháp' : 'Hủy đơn VTP'}</Button>
               ) : null}
               {hasTracking ? (
                 <Button variant="secondary" icon="print" disabled={updatingId === request.id} onClick={() => void runVtp('print', 'Không in được tem')}>In tem</Button>

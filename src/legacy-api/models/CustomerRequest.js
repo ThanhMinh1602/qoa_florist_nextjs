@@ -234,7 +234,10 @@ const customerRequestSchema = new mongoose.Schema(
     },
     /** Lên đơn Viettel Post qua API */
     vtp: {
-      mode: { type: String, enum: ['draft', 'confirmed', 'cancelled'] },
+      mode: { type: String, enum: ['draft', 'sent', 'confirmed', 'cancelled'] },
+      estimatedFee: Number,
+      receiverIds: { provinceId: Number, districtId: Number, wardId: Number },
+      senderId: String,
       attempt: { type: Number, default: 0 },
       createdAt: Date,
       confirmedAt: Date,

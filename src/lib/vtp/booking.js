@@ -2,10 +2,15 @@ import 'server-only'
 import { ACTIVE_ORDER_FILTER, CustomerRequest } from '../../legacy-api/models/CustomerRequest.js'
 import { VtpSettings } from '../../legacy-api/models/VtpSettings.js'
 import { syncOrderStockChange } from '../../legacy-api/utils/orderStock.js'
-import { buildVtpOrderPayload } from './orderPayload.js'
-import { vtpCreateOrder, vtpPrintUrl, vtpUpdateOrder } from './orders.js'
+import { bookOne, cancelOne, prepareOrder } from './bookingCore.js'
+import { vtpCancelOrder, vtpCreateOrder, vtpPrintUrl, vtpResolve } from './orders.js'
 
 const NO_TRACKING = { $in: ['', null] }
+const deps = {
+  vtp: { resolve: vtpResolve, create: vtpCreateOrder, cancel: vtpCancelOrder },
+  stock: syncOrderStockChange,
+  update: (id, set, push) => CustomerRequest.updateOne({ id }, push ? { $set: set, $push: push } : { $set: set }),
+}
 
 export async function getVtpSettings() {
   return (await VtpSettings.findById('default').lean()) || { senders: [], service: 'VSL7', defaultWeightGram: 1000, codPayment: 3, labelSize: 'A6', showPostage: true }
@@ -57,94 +62,37 @@ async function withLock(orderId, extraFilter, fn) {
 
 const head = (o) => ({ orderId: o.id, invoiceCode: o.invoiceCode })
 
-/** Duyệt đơn trên VTP + chuyển 'booked' (trừ kho). Gọi trong khóa. */
-async function approve(o) {
-  await vtpUpdateOrder(1, o.shippingTrackingCode)
-  const stock = { previousShippingStatus: o.shippingStatus, nextShippingStatus: 'booked', previousItems: o.items, nextItems: o.items }
-  // Đơn thật đã tạo trên VTP nên cho phép kho âm / màu chưa khớp.
-  await syncOrderStockChange({ ...stock, confirmNegativeStock: true, confirmColorFallback: true })
-  try {
-    await CustomerRequest.updateOne({ id: o.id }, { $set: { shippingStatus: 'booked', 'vtp.mode': 'confirmed', 'vtp.confirmedAt': new Date(), 'vtp.lastError': '' } })
-  } catch (err) {
-    await syncOrderStockChange({ previousShippingStatus: 'booked', nextShippingStatus: o.shippingStatus, previousItems: o.items, nextItems: o.items, confirmNegativeStock: true, confirmColorFallback: true }).catch(() => null)
-    throw err
-  }
-}
-
-export async function createOrders({ orderIds, mode = 'confirm', senderId, validateOnly = false }) {
+export async function createOrders({ orderIds, mode = 'confirm', senderId, validateOnly = false, onlyDraft = false }) {
   const settings = await getVtpSettings()
-  const sender = pickSender(settings, senderId)
-  const cfg = { ...settings, sender }
+  const cfgFor = (o) => ({ ...settings, sender: pickSender(settings, senderId || (onlyDraft ? o.vtp?.senderId : '')) })
 
   if (validateOnly) {
     const docs = await CustomerRequest.find({ id: { $in: orderIds }, ...ACTIVE_ORDER_FILTER }).lean()
     const byId = new Map(docs.map((d) => [d.id, d]))
-    return orderIds.map((orderId) => {
+    return runEach(orderIds, async (orderId) => {
       const o = byId.get(orderId)
       if (!o) return { orderId, ok: false, errors: ['Không tìm thấy đơn'], warnings: [] }
-      const { payload, errors, warnings } = buildVtpOrderPayload(o, cfg)
+      const { payload, errors, warnings, estimate } = await prepareOrder(o, cfgFor(o), deps)
       if (o.vtp?.creating) errors.push('Đơn đang được xử lý')
       return {
         ...head(o), ok: !errors.length, errors, warnings,
         summary: { receiver: payload.RECEIVER_FULLNAME, phone: payload.RECEIVER_PHONE, address: payload.RECEIVER_ADDRESS, cod: payload.MONEY_COLLECTION, product: payload.PRODUCT_NAME, orderNumber: payload.ORDER_NUMBER },
+        estimate: estimate && { fee: estimate.fee, time: estimate.time, resolvedAddress: estimate.receiverText },
       }
     })
   }
 
-  return runEach(orderIds, (orderId) =>
-    withLock(orderId, { shippingTrackingCode: NO_TRACKING }, async (o) => {
-      const { payload, errors, warnings } = buildVtpOrderPayload(o, cfg)
-      if (errors.length) return { ...head(o), ok: false, message: errors.join('; ') }
-      let data
-      try {
-        data = await vtpCreateOrder(payload)
-      } catch (err) {
-        await CustomerRequest.updateOne({ id: o.id }, { $set: { 'vtp.lastError': err.message } })
-        return { ...head(o), ok: false, message: err.message }
-      }
-      const code = String(data?.ORDER_NUMBER || '').trim()
-      if (!code) return { ...head(o), ok: false, message: 'VTP không trả mã vận đơn' }
-      const fee = Number(data.MONEY_TOTAL) || 0
-      const set = {
-        shippingProvider: 'viettel_post', shippingTrackingCode: code, shippingStatus: 'booking',
-        'vtp.mode': 'draft', 'vtp.attempt': (Number(o.vtp?.attempt) || 0) + 1, 'vtp.createdAt': new Date(),
-        'vtp.moneyTotal': fee, 'vtp.lastError': '',
-      }
-      if (Number(data.KPI_HT)) set['vtp.kpiHours'] = Number(data.KPI_HT)
-      if (!o.actualShippingFee && fee) set.actualShippingFee = fee
-      await CustomerRequest.updateOne({ id: o.id }, { $set: set })
-      const res = { ...head(o), ok: true, trackingCode: code, fee, warnings }
-      if (mode === 'confirm') {
-        try {
-          await approve({ ...o, shippingTrackingCode: code, shippingStatus: 'booking' })
-        } catch (err) {
-          res.message = `Đã tạo đơn nháp ${code} nhưng duyệt thất bại: ${err.message}`
-        }
-      }
-      return res
-    }),
-  )
+  const extra = { shippingTrackingCode: NO_TRACKING, ...(onlyDraft ? { 'vtp.mode': 'draft', shippingStatus: 'booking' } : {}) }
+  return runEach(orderIds, (orderId) => withLock(orderId, extra, (o) => bookOne(o, cfgFor(o), mode, deps)))
 }
 
-export async function confirmOrders({ orderIds }) {
-  return runEach(orderIds, (orderId) =>
-    withLock(orderId, { shippingTrackingCode: { $nin: ['', null] }, 'vtp.mode': 'draft', shippingStatus: { $in: ['pending', 'booking'] } }, async (o) => {
-      await approve(o)
-      return { ...head(o), ok: true, trackingCode: o.shippingTrackingCode }
-    }),
-  )
-}
+/** Gửi đơn nháp (web) lên VTP = tạo đơn thật. */
+export const confirmOrders = ({ orderIds }) => createOrders({ orderIds, mode: 'confirm', onlyDraft: true })
 
 export async function cancelOrders({ orderIds, note = '' }) {
+  const hasCodeOrDraft = { $or: [{ shippingTrackingCode: { $nin: ['', null] } }, { 'vtp.mode': 'draft' }] }
   return runEach(orderIds, (orderId) =>
-    withLock(orderId, { shippingTrackingCode: { $nin: ['', null] }, shippingStatus: { $in: ['pending', 'booking', 'booked'] } }, async (o) => {
-      await vtpUpdateOrder(4, o.shippingTrackingCode, note)
-      await syncOrderStockChange({ previousShippingStatus: o.shippingStatus, nextShippingStatus: 'pending', previousItems: o.items, nextItems: o.items, confirmNegativeStock: true, confirmColorFallback: true })
-      const set = { shippingStatus: 'pending', shippingTrackingCode: '', 'vtp.mode': 'cancelled' }
-      if (o.vtp?.moneyTotal && o.actualShippingFee === o.vtp.moneyTotal) set.actualShippingFee = 0
-      await CustomerRequest.updateOne({ id: o.id }, { $set: set, $push: { 'vtp.cancelledCodes': o.shippingTrackingCode } })
-      return { ...head(o), ok: true, trackingCode: o.shippingTrackingCode }
-    }),
+    withLock(orderId, { ...hasCodeOrDraft, shippingStatus: { $in: ['pending', 'booking', 'booked'] } }, (o) => cancelOne(o, note, deps)),
   )
 }
 

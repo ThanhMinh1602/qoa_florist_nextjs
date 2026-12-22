@@ -3,7 +3,7 @@ import { parseIds, requireAdmin } from '../../../../../lib/vtp/adminRoute.js'
 
 export const runtime = 'nodejs'
 
-/** { orderIds, mode: 'confirm'|'draft', senderId?, validateOnly? } — validateOnly không gọi VTP. */
+/** { orderIds, mode: 'confirm'|'draft', senderId?, validateOnly? } — validateOnly chỉ đọc VTP (báo giá); mode 'draft' chỉ lưu web, 'confirm' tạo đơn thật. */
 export async function POST(request) {
   const denied = await requireAdmin(request)
   if (denied) return denied

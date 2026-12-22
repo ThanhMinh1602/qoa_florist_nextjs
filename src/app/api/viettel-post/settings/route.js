@@ -21,12 +21,16 @@ export async function PUT(request) {
   if (!b || typeof b !== 'object') return Response.json({ success: false, message: 'Dữ liệu không hợp lệ.' }, { status: 400 })
 
   const senders = []
-  for (const s of Array.isArray(b.senders) ? b.senders.slice(0, 10) : []) {
+  for (const s of Array.isArray(b.senders) ? b.senders.slice(0, 20) : []) {
     const phone = normalizeVnPhone(s.phone)
     const address = str(s.address)
     if (!str(s.name) || !phone || !address) return Response.json({ success: false, message: 'Mỗi người gửi cần tên, SĐT hợp lệ và địa chỉ.' }, { status: 400 })
     if (Buffer.byteLength(address) > 150) return Response.json({ success: false, message: 'Địa chỉ người gửi tối đa 150 byte.' }, { status: 400 })
-    senders.push({ id: str(s.id, 64) || randomUUID(), label: str(s.label, 60), name: str(s.name, 100), phone, address })
+    const n = (v) => Math.max(0, Math.trunc(Number(v)) || 0)
+    senders.push({
+      id: str(s.id, 64) || randomUUID(), label: str(s.label, 60), name: str(s.name, 100), phone, address,
+      groupaddressId: n(s.groupaddressId), cusId: n(s.cusId), provinceId: n(s.provinceId), districtId: n(s.districtId), wardsId: n(s.wardsId),
+    })
   }
   const codPayment = Number(b.codPayment)
   const weight = Number(b.defaultWeightGram)

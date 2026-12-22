@@ -1,4 +1,4 @@
-// Dựng payload /v2/order/createOrderNlp từ đơn QOA. Thuần: không I/O, test được bằng node --test.
+// Dựng payload /v2/order/createOrder (bản dùng ID tỉnh/huyện/xã) từ đơn QOA. Thuần: không I/O, test được bằng node --test.
 const MAX_BYTES = 150
 const bytes = (s) => Buffer.byteLength(String(s ?? ''), 'utf8')
 
@@ -21,13 +21,20 @@ export function normalizeVnPhone(raw) {
 
 const itemName = (it) => String(it.productName || it.name || 'Sản phẩm').trim()
 
-/** Số lần đặt (1 = lần đầu). Lần sau thêm hậu tố -2, -3 để qua CHECK_UNIQUE. */
+// Một chỗ đổi nếu VTP không nhận '-' (vd: .replace(/-/g, '')).
+const orderNumberOf = (code) => String(code)
+
+/** Số lần đặt (1 = lần đầu). Lần sau (sau khi hủy) thêm hậu tố -2, -3 để mã không trùng. */
 export function nextOrderNumber(order) {
   const n = (Number(order.vtp?.attempt) || 0) + 1
-  return n > 1 ? `${order.invoiceCode}-${n}` : order.invoiceCode
+  return orderNumberOf(n > 1 ? `${order.invoiceCode}-${n}` : order.invoiceCode)
 }
 
-export function buildVtpOrderPayload(order, settings = {}) {
+/** Kho đã đồng bộ từ VTP (có đủ ID) mới lên đơn được. */
+export const isLinkedSender = (s) => Boolean(s?.groupaddressId && s.cusId && s.provinceId && s.districtId && s.wardsId)
+
+/** receiverIds: { provinceId, districtId, wardId } đã resolve; bỏ trống = chưa resolve (chưa kiểm tra). */
+export function buildVtpOrderPayload(order, settings = {}, receiverIds) {
   const errors = []
   const warnings = []
   const sender = settings.sender || {}
@@ -39,6 +46,7 @@ export function buildVtpOrderPayload(order, settings = {}) {
   if (String(order.shippingTrackingCode || '').trim()) errors.push('Đơn đã có mã vận đơn')
 
   if (!sender.name || !sender.address || !normalizeVnPhone(sender.phone)) errors.push('Thiếu thông tin người gửi (cài đặt VTP)')
+  else if (!isLinkedSender(sender)) errors.push('Kho chưa liên kết VTP, bấm Tải kho từ VTP')
   else if (bytes(sender.address) > MAX_BYTES) errors.push('Địa chỉ người gửi quá 150 byte')
 
   const receiverName = String(order.deliveryRecipientName || order.customerName || '').trim()
@@ -61,7 +69,8 @@ export function buildVtpOrderPayload(order, settings = {}) {
   const perItemWeight = Math.max(1, Math.floor(weight / Math.max(items.length, 1)))
 
   const cod = Number(order.codAmount) || 0
-  if (cod < 0) errors.push('COD âm (hoàn khách), không lên đơn thu hộ được')
+  // COD âm = cọc dư: gửi không thu hộ, nhắc hoàn tiền cho khách.
+  if (cod < 0) warnings.push(`COD âm: gửi không thu hộ, nhớ hoàn khách ${(-cod).toLocaleString('vi-VN')}đ`)
   const hasCod = cod > 0
   const codPayment = [1, 2, 3, 4].includes(Number(settings.codPayment)) ? Number(settings.codPayment) : 3
 
@@ -69,31 +78,61 @@ export function buildVtpOrderPayload(order, settings = {}) {
   const note = truncateBytes(fullNote)
   if (note !== fullNote) warnings.push('Ghi chú dài, đã cắt bớt')
 
+  const ids = receiverIds || {}
+  if (receiverIds && !(ids.provinceId && ids.districtId && ids.wardId)) {
+    errors.push('VTP không nhận diện được địa chỉ, sửa địa chỉ chi tiết hơn (phường/xã, quận/huyện, tỉnh)')
+  }
+
   const payload = {
     ORDER_NUMBER: nextOrderNumber(order),
-    CHECK_UNIQUE: true,
-    ENABLE_SORT_CODE: false,
+    GROUPADDRESS_ID: sender.groupaddressId,
+    CUS_ID: sender.cusId,
     SENDER_FULLNAME: sender.name || '',
-    SENDER_PHONE: normalizeVnPhone(sender.phone),
     SENDER_ADDRESS: sender.address || '',
+    SENDER_PHONE: normalizeVnPhone(sender.phone),
+    SENDER_EMAIL: '',
+    SENDER_WARD: sender.wardsId,
+    SENDER_DISTRICT: sender.districtId,
+    SENDER_PROVINCE: sender.provinceId,
+    SENDER_LATITUDE: 0,
+    SENDER_LONGITUDE: 0,
     RECEIVER_FULLNAME: receiverName,
-    RECEIVER_PHONE: receiverPhone,
     RECEIVER_ADDRESS: receiverAddress,
+    RECEIVER_PHONE: receiverPhone,
+    RECEIVER_EMAIL: '',
+    RECEIVER_WARD: ids.wardId || 0,
+    RECEIVER_DISTRICT: ids.districtId || 0,
+    RECEIVER_PROVINCE: ids.provinceId || 0,
+    RECEIVER_LATITUDE: 0,
+    RECEIVER_LONGITUDE: 0,
     PRODUCT_NAME: productName,
+    PRODUCT_DESCRIPTION: '',
     PRODUCT_QUANTITY: totalQty,
     PRODUCT_PRICE: goodsValue,
     PRODUCT_WEIGHT: weight,
+    PRODUCT_LENGTH: 0,
+    PRODUCT_WIDTH: 0,
+    PRODUCT_HEIGHT: 0,
     PRODUCT_TYPE: 'HH',
     ORDER_PAYMENT: hasCod ? codPayment : 1,
     ORDER_SERVICE: settings.service || 'VSL7',
-    ORDER_SERVICE_ADD: settings.serviceAdd || null,
+    ORDER_SERVICE_ADD: settings.serviceAdd || '',
+    ORDER_VOUCHER: '',
     ORDER_NOTE: note,
     MONEY_COLLECTION: hasCod ? cod : 0,
-    PRODUCT_DETAIL: items.map((it) => ({
+    MONEY_TOTALFEE: 0,
+    MONEY_FEECOD: 0,
+    MONEY_FEEVAS: 0,
+    MONEY_FEEINSURRANCE: 0,
+    MONEY_FEE: 0,
+    MONEY_FEEOTHER: 0,
+    MONEY_TOTALVAT: 0,
+    MONEY_TOTAL: 0,
+    LIST_ITEM: items.map((it) => ({
       PRODUCT_NAME: truncateBytes(itemName(it)),
-      PRODUCT_QUANTITY: qtyOf(it),
       PRODUCT_PRICE: (Number(it.unitPrice) || 0) * qtyOf(it),
       PRODUCT_WEIGHT: perItemWeight,
+      PRODUCT_QUANTITY: qtyOf(it),
     })),
   }
   return { payload, errors, warnings }

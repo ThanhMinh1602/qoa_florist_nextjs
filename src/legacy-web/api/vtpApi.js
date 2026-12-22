@@ -12,6 +12,8 @@ export function importVtpRowsApi(rows, apply = false) {
 export const fetchVtpSettingsApi = () => apiRequest('/viettel-post/settings')
 export const saveVtpSettingsApi = (settings) => apiRequest('/viettel-post/settings', { method: 'PUT', body: JSON.stringify(settings) })
 
+export const fetchVtpInventoryApi = () => apiRequest('/viettel-post/inventory')
+
 const post = (path, body) => apiRequest(`/viettel-post/orders/${path}`, { method: 'POST', body: JSON.stringify(body) })
 /** body: { orderIds, mode:'confirm'|'draft', senderId?, validateOnly? } */
 export const createVtpOrdersApi = (body) => post('create', body)

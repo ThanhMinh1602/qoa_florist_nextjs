@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
-import { fetchVtpSettingsApi, saveVtpSettingsApi } from '../../../../api/vtpApi'
+import { fetchVtpInventoryApi, fetchVtpSettingsApi, saveVtpSettingsApi } from '../../../../api/vtpApi'
 import { Button, Card, Input, Select } from '../../../../components/ui'
 import SettingsSubpageShell, { SettingsLoading } from '../../components/settings/SettingsSubpageShell'
 
-const newSender = () => ({ id: crypto.randomUUID(), label: '', name: '', phone: '', address: '' })
+const linked = (x) => Boolean(x.groupaddressId && x.cusId && x.provinceId && x.districtId && x.wardsId)
+const fromWarehouse = (w, old = {}) => ({ ...w, id: old.id || String(w.groupaddressId), label: old.label || w.name })
 
 function SettingsVtpPage() {
   const [s, setS] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [inventory, setInventory] = useState(null)
+  const [loadingInv, setLoadingInv] = useState(false)
   const [msg, setMsg] = useState({ text: '', error: false })
 
   useEffect(() => {
@@ -17,6 +20,25 @@ function SettingsVtpPage() {
 
   const set = (patch) => setS((cur) => ({ ...cur, ...patch }))
   const setSender = (id, patch) => set({ senders: s.senders.map((x) => (x.id === id ? { ...x, ...patch } : x)) })
+
+  async function loadInventory() {
+    setLoadingInv(true); setMsg({ text: '', error: false })
+    try {
+      const { data } = await fetchVtpInventoryApi()
+      setInventory(data)
+      // Làm mới SĐT/địa chỉ/ID của các kho đã chọn theo dữ liệu VTP.
+      set({ senders: s.senders.map((x) => { const w = data.find((y) => y.groupaddressId === x.groupaddressId); return w ? fromWarehouse(w, x) : x }) })
+    } catch (err) {
+      setMsg({ text: err.message || 'Không tải được kho từ VTP.', error: true })
+    } finally { setLoadingInv(false) }
+  }
+
+  function toggleWarehouse(w) {
+    const exists = s.senders.find((x) => x.groupaddressId === w.groupaddressId)
+    if (!exists) return set({ senders: [...s.senders, fromWarehouse(w)] })
+    const rest = s.senders.filter((x) => x !== exists)
+    set({ senders: rest, defaultSenderId: s.defaultSenderId === exists.id ? rest[0]?.id || '' : s.defaultSenderId })
+  }
 
   async function save() {
     setBusy(true); setMsg({ text: '', error: false })
@@ -35,23 +57,36 @@ function SettingsVtpPage() {
       {!s ? (msg.text ? <p className="text-danger">{msg.text}</p> : <SettingsLoading />) : (
         <div className="max-w-2xl space-y-5">
           <Card>
-            <h3 className="mb-3 font-semibold">Người gửi</h3>
-            <div className="space-y-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="font-semibold">Kho gửi (từ VTP)</h3>
+              <Button size="sm" variant="secondary" icon="cloud_download" loading={loadingInv} onClick={() => void loadInventory()}>Tải kho từ VTP</Button>
+            </div>
+            {inventory ? (
+              <div className="mb-4 space-y-1">
+                <p className="text-sm text-on-surface-variant">Chọn kho hiện trong hộp thoại lên đơn:</p>
+                {inventory.map((w) => (
+                  <label key={w.groupaddressId} className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-1" checked={s.senders.some((x) => x.groupaddressId === w.groupaddressId)} onChange={() => toggleWarehouse(w)} />
+                    <span><b>{w.name}</b> · {w.phone}<br /><span className="text-on-surface-variant">{w.address}</span></span>
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            <div className="space-y-3">
+              {!s.senders.length ? <p className="text-sm text-on-surface-variant">Chưa có kho. Bấm Tải kho từ VTP rồi chọn kho.</p> : null}
               {s.senders.map((x) => (
-                <div key={x.id} className="space-y-2 rounded-xl border border-line p-3">
+                <div key={x.id} className="space-y-2 rounded-xl border border-line p-3 text-sm">
                   <Input label="Tên gợi nhớ" value={x.label} onChange={(e) => setSender(x.id, { label: e.target.value })} />
-                  <Input label="Họ tên" required value={x.name} onChange={(e) => setSender(x.id, { name: e.target.value })} />
-                  <Input label="SĐT" required value={x.phone} onChange={(e) => setSender(x.id, { phone: e.target.value })} />
-                  <Input label="Địa chỉ lấy hàng (tối đa 150 byte)" required value={x.address} onChange={(e) => setSender(x.id, { address: e.target.value })} />
+                  <p>{x.name} · {x.phone}<br /><span className="text-on-surface-variant">{x.address}</span></p>
+                  {linked(x) ? null : <p className="text-danger">Kho chưa liên kết VTP, bấm Tải kho từ VTP.</p>}
                   <div className="flex gap-2">
                     <Button size="sm" variant={s.defaultSenderId === x.id ? 'primary' : 'secondary'} onClick={() => set({ defaultSenderId: x.id })}>
                       {s.defaultSenderId === x.id ? 'Mặc định' : 'Đặt mặc định'}
                     </Button>
-                    <Button size="sm" variant="danger" onClick={() => set({ senders: s.senders.filter((y) => y.id !== x.id) })}>Xóa</Button>
+                    <Button size="sm" variant="danger" onClick={() => set({ senders: s.senders.filter((y) => y.id !== x.id) })}>Bỏ</Button>
                   </div>
                 </div>
               ))}
-              <Button variant="secondary" icon="add" onClick={() => set({ senders: [...s.senders, newSender()] })}>Thêm người gửi</Button>
             </div>
           </Card>
           <Card>

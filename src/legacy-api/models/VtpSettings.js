@@ -2,7 +2,7 @@ import mongoose from 'mongoose'
 
 // Một doc duy nhất (_id 'default'): cấu hình lên đơn Viettel Post.
 const senderSchema = new mongoose.Schema(
-  { id: String, label: { type: String, default: '' }, name: String, phone: String, address: String },
+  { id: String, label: { type: String, default: '' }, name: String, phone: String, address: String, groupaddressId: Number, cusId: Number, provinceId: Number, districtId: Number, wardsId: Number },
   { _id: false },
 )
 
