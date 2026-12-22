@@ -87,7 +87,7 @@ function SiteFooter() {
               ) : null}
               <Link
                 to={link.to}
-                className="label-caps px-1.5 py-1 text-[10px] text-on-surface-variant transition hover:text-primary sm:text-xs"
+                className="rounded-lg px-2 py-1.5 text-sm font-medium text-on-surface-variant transition hover:text-primary"
               >
                 {link.label}
               </Link>
@@ -100,7 +100,7 @@ function SiteFooter() {
             href={`https://zalo.me/${zaloPhone}`}
             target="_blank"
             rel="noreferrer"
-            className="site-footer-cta inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary px-5 py-2.5 text-[10px] font-bold tracking-[0.12em] text-on-primary uppercase transition hover:-translate-y-0.5 hover:bg-primary-container sm:text-[11px]"
+            className="site-footer-cta inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition hover:bg-primary-container"
           >
             <MaterialIcon name="chat" className="text-base" filled />
             Chat Zalo
@@ -109,18 +109,18 @@ function SiteFooter() {
             href={messengerUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-full border border-outline-variant/40 bg-white/55 px-5 py-2.5 text-[10px] font-bold tracking-[0.12em] text-primary uppercase backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white/80 sm:text-[11px]"
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-line-strong bg-surface-container-lowest px-5 text-sm font-semibold text-primary transition hover:bg-surface-container-low"
           >
             <MaterialIcon name="forum" className="text-base" />
             Nhắn Facebook
           </a>
         </Reveal>
 
-        <div className="mt-12 flex flex-col items-center gap-2 border-t border-outline-variant/25 pt-6 sm:mt-14 sm:pt-8">
-          <p className="text-[11px] text-on-surface-variant sm:text-xs">
+        <div className="mt-12 flex flex-col items-center gap-2 border-t border-line pt-6 sm:mt-14 sm:pt-8">
+          <p className="text-xs text-on-surface-variant">
             © {year} {copy.footerBrand}. {copy.footerCopyright}
           </p>
-          <p className="text-[10px] text-on-surface-variant/75">Giao diện responsive · v{appVersion}</p>
+          <p className="text-[11px] text-outline">Giao diện responsive · v{appVersion}</p>
         </div>
       </div>
     </footer>

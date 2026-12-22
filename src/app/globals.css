@@ -2,22 +2,27 @@
 @source '../legacy-web';
 
 @theme {
-  /* Brand — nâu logo / kem nền */
+  /*
+   * QOA Florist — "Clean + điểm glass nhẹ".
+   * Nền kem, chữ nâu logo, thẻ nội dung trắng đặc; glass chỉ cho chrome (header/nav/popover/sheet/toast).
+   * Giữ nguyên tên --color-* cũ (≈300 chỗ dùng) — chỉ tinh chỉnh giá trị.
+   */
   --color-background: #faf7f2;
   --color-surface: #faf7f2;
   --color-surface-dim: #efe8df;
-  --color-surface-bright: #faf7f2;
+  --color-surface-bright: #fdfbf8;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f5f2eb;
+  --color-surface-container-low: #f6f2ec;
   --color-surface-container: #f0ebe3;
-  --color-surface-container-high: #efe8df;
-  --color-surface-container-highest: #e8e0d6;
+  --color-surface-container-high: #ebe4da;
+  --color-surface-container-highest: #e4dbd0;
   --color-surface-variant: #efe8df;
   --color-on-surface: #4a3020;
-  --color-on-surface-variant: #7a5646;
+  --color-on-surface-variant: #74574a;
   --color-on-background: #4a3020;
-  --color-outline: #9a7a6a;
-  --color-outline-variant: #d4c4b8;
+  /* outline đậm hơn bản cũ (#9a7a6a) để chữ phụ text-outline đạt AA trên nền trắng */
+  --color-outline: #8a6c5c;
+  --color-outline-variant: #d9cbbf;
   --color-primary: #4a3020;
   --color-on-primary: #faf7f2;
   --color-primary-container: #5d3a2c;
@@ -36,16 +41,45 @@
   --color-tertiary: #5d3a2c;
   --color-on-tertiary: #faf7f2;
   --color-tertiary-container: #7a5646;
-  --color-error: #ba1a1a;
+  --color-error: #b3261e;
   --color-on-error: #ffffff;
-  --color-error-container: #ffdad6;
-  --color-on-error-container: #93000a;
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-serif: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-display: 'Inter', system-ui, -apple-system, sans-serif;
-  --radius-glass: 1.5rem;
+  --color-error-container: #fbe4e1;
+  --color-on-error-container: #8c1d17;
+
+  /* Hairline viền — border-line / divide-line */
+  --color-line: rgb(74 48 32 / 0.1);
+  --color-line-strong: rgb(74 48 32 / 0.18);
+
+  /* Tông trạng thái (text-* / bg-*-soft). Map: xem components/ui/StatusBadge.jsx
+     pending → warning · booking/booked → info · shipping → warning · delivered/paid → success
+     cancelled/returned → neutral · failed/unpaid → danger · arranging → rose · deposit → warning */
+  --color-success: #3d6b45;
+  --color-success-soft: #e7f0e5;
+  --color-warning: #8a5300;
+  --color-warning-soft: #fbefd8;
+  --color-info: #355a7a;
+  --color-info-soft: #e5edf5;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fbe7e4;
+  /* Accent mềm duy nhất ngoài nâu/kem — hồng đất (hoa) */
+  --color-rose: #94485a;
+  --color-rose-soft: #f6e7ea;
+
+  /* Inter cho UI/số; Be Vietnam Pro (thiết kế cho tiếng Việt) cho tiêu đề. Biến font từ next/font ở app/layout.jsx */
+  --font-sans: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-be-vietnam), var(--font-inter), system-ui, -apple-system, sans-serif;
+
+  /* Bán kính: 8 (rounded-lg) · 12 (rounded-xl / control) · 16 (rounded-2xl / card) · full */
   --radius-control: 0.75rem;
-  --shadow-glass: 0 12px 40px rgba(74, 48, 32, 0.08);
+  --radius-card: 1rem;
+  --radius-glass: 1rem;
+
+  /* Đổ bóng: card (nằm trên nền) · pop (popover/menu/chrome nổi) · modal */
+  --shadow-card: 0 1px 2px rgb(74 48 32 / 0.05), 0 1px 3px rgb(74 48 32 / 0.04);
+  --shadow-pop: 0 2px 6px rgb(74 48 32 / 0.06), 0 14px 36px -10px rgb(74 48 32 / 0.2);
+  --shadow-modal: 0 28px 72px -16px rgb(44 26 18 / 0.32);
+  --shadow-glass: 0 2px 6px rgb(74 48 32 / 0.06), 0 14px 36px -10px rgb(74 48 32 / 0.2);
 }
 
 *,
@@ -73,34 +107,51 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Focus ring chung — @layer base để utility (outline-none, ring-*) vẫn ghi đè được */
+@layer base {
+  :where(a, button, input, select, textarea, summary, [tabindex], [role='button']):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* iOS Safari tự zoom khi focus ô có chữ < 16px — bỏ maximumScale nên chặn bằng cỡ chữ */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
 #root {
   width: 100%;
   min-height: 100dvh;
   min-height: 100svh;
 }
 
-.font-display,
-.font-headline,
-.font-eb-garamond {
+.font-display {
   font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   font-feature-settings: 'liga' 1, 'kern' 1;
 }
 
-.font-body,
-.font-inter,
-.font-work-sans {
+.font-body {
   font-family: var(--font-sans);
 }
 
+/*
+ * Tên giữ lại cho trang cũ; không còn viết HOA — chữ hoa tiếng Việt chồng dấu (Ấ, Ở, Ữ) khó đọc.
+ * Không nằm trong @layer nên cỡ 12px luôn thắng text-[10px] rải rác ở trang cũ (giữ tối thiểu dễ đọc).
+ */
 .label-caps {
   font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .markdown-body {
@@ -299,23 +350,55 @@ body {
   border-top: 1px solid var(--color-outline-variant);
 }
 
-/* Glass surfaces */
-.glass-card {
-  background: rgb(255 255 255 / 0.7);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgb(255 255 255 / 0.55);
-  border-radius: var(--radius-glass);
-  box-shadow: var(--shadow-glass);
+/*
+ * Glass — CHỈ cho chrome: header, nav, sidebar, bottom nav (glass-chrome);
+ * popover, menu, modal, sheet, toast (glass-popover). Thẻ/bảng nội dung luôn đặc.
+ * Không set radius — phần tử tự chọn rounded-*. Có fallback đặc khi không hỗ trợ blur
+ * hoặc người dùng bật "giảm trong suốt".
+ */
+@utility glass-chrome {
+  background-color: rgb(255 255 255 / 0.74);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border-color: var(--color-line);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--color-surface-container-lowest);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface-container-lowest);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
-.glass-panel {
-  background: rgb(255 255 255 / 0.55);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgb(255 255 255 / 0.55);
-  border-radius: var(--radius-glass);
-  box-shadow: var(--shadow-glass);
+@utility glass-popover {
+  background-color: rgb(255 255 255 / 0.88);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  border: 1px solid var(--color-line);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    var(--shadow-pop);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--color-surface-container-lowest);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface-container-lowest);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Thẻ nội dung (tên cũ "glass-card", nay là thẻ trắng đặc). Ngoài @layer như bản cũ để không đổi thứ tự ưu tiên. */
+.glass-card {
+  background: var(--color-surface-container-lowest);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 @layer components {
@@ -334,76 +417,78 @@ body {
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Full-screen overlay — inset cố định; form pages cuộn bằng overflow-y-auto trên shell */
-  .app-vv-shell {
-    position: fixed;
-    inset: 0;
-  }
 }
 
 @layer components {
+  /* Nút chính (nền nâu). Chữ thường, không viết hoa — dễ đọc dấu tiếng Việt. */
   .btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     border-radius: var(--radius-control);
+    border: 1px solid transparent;
     background: var(--color-primary);
     color: var(--color-on-primary);
     font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 0.875rem 1.25rem;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0;
+    padding: 0.75rem 1.125rem;
+    box-shadow: var(--shadow-card);
     transition:
-      background-color 0.2s ease,
-      transform 0.2s ease,
-      box-shadow 0.2s ease;
+      background-color 0.15s ease,
+      transform 0.15s ease;
   }
 
   .btn-primary:hover:not(:disabled) {
     background: var(--color-primary-container);
-    transform: translateY(-1px);
   }
 
   .btn-primary:active:not(:disabled) {
-    transform: translateY(0) scale(0.98);
+    transform: scale(0.98);
   }
 
   .btn-primary:disabled {
-    opacity: 0.6;
+    opacity: 0.55;
     cursor: not-allowed;
   }
 
+  /* Nút phụ (tên cũ "btn-glass", nay là nền trắng đặc + viền mảnh) */
   .btn-glass {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     border-radius: var(--radius-control);
-    background: rgb(255 255 255 / 0.75);
-    border: 1px solid rgb(255 255 255 / 0.55);
+    background: var(--color-surface-container-lowest);
+    border: 1px solid var(--color-line-strong);
     color: var(--color-primary);
     font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 0.875rem 1.25rem;
-    backdrop-filter: blur(12px);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0;
+    padding: 0.75rem 1.125rem;
     transition:
-      background-color 0.2s ease,
-      transform 0.2s ease;
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      transform 0.15s ease;
   }
 
   .btn-glass:hover:not(:disabled) {
-    background: rgb(255 255 255 / 0.9);
-    transform: translateY(-1px);
+    background: var(--color-surface-container-low);
+    border-color: rgb(74 48 32 / 0.28);
   }
 
   .btn-glass:active:not(:disabled) {
-    transform: translateY(0) scale(0.98);
+    transform: scale(0.98);
+  }
+
+  .btn-glass:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 }
 
@@ -528,8 +613,8 @@ body {
 }
 
 .lift-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 18px 40px rgba(74, 48, 32, 0.12);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-pop);
 }
 
 /* Image loading shimmer */
@@ -641,16 +726,16 @@ body {
 .input-glass {
   width: 100%;
   border-radius: var(--radius-control);
-  border: 1px solid rgb(74 48 32 / 0.2);
-  background: transparent;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-container-lowest);
   padding: 0.75rem 1rem;
   font-family: var(--font-sans);
   font-size: 16px;
   color: var(--color-on-surface);
   outline: none;
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .input-glass.with-leading-icon {
@@ -662,21 +747,30 @@ body {
 }
 
 .input-glass::placeholder {
-  color: var(--color-outline-variant);
+  color: color-mix(in srgb, var(--color-outline) 75%, transparent);
+}
+
+.input-glass:hover:not(:disabled, :focus) {
+  border-color: rgb(74 48 32 / 0.3);
 }
 
 .input-glass:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 4px rgb(74 48 32 / 0.12);
+  box-shadow: 0 0 0 3px rgb(74 48 32 / 0.12);
 }
 
+.input-glass[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.input-glass:disabled {
+  background: var(--color-surface-container-low);
+  color: var(--color-on-surface-variant);
+}
+
+/* Nền trang admin/auth — phẳng, yên để bảng số dễ đọc */
 .mist-bg {
-  background: linear-gradient(
-    135deg,
-    var(--color-surface-bright) 0%,
-    var(--color-background) 45%,
-    var(--color-surface-dim) 100%
-  );
+  background: var(--color-background);
 }
 
 .mesh-wash {
@@ -688,64 +782,11 @@ body {
   filter: blur(60px);
 }
 
-@keyframes blob {
-  0% {
-    transform: translate(0, 0) scale(1);
-  }
-  33% {
-    transform: translate(30px, -50px) scale(1.1);
-  }
-  66% {
-    transform: translate(-20px, 20px) scale(0.9);
-  }
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-}
-
-.animate-blob {
-  animation: blob 10s infinite alternate;
-}
-
-.animate-blob-slow {
-  animation: blob 15s infinite alternate-reverse;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0.25;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.4s ease;
-}
-
-@keyframes kenburns {
-  0% {
-    transform: scale(1);
-  }
-  100% {
-    transform: scale(1.05);
-  }
-}
-
-.animate-ken-burns {
-  animation: kenburns 20s ease-out infinite alternate;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  .animate-blob,
-  .animate-blob-slow,
-  .animate-ken-burns,
-  .animate-fade-in,
   .lift-card {
     animation: none !important;
     transition: none !important;

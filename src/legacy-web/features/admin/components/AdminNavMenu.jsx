@@ -10,10 +10,10 @@ import {
 function linkClass(isActive, nested = false, animatedCompact = false) {
   return [
     'group relative flex items-center gap-3 rounded-xl text-sm font-medium transition-[background-color,color,box-shadow] duration-200',
-    nested ? 'px-3 py-2.5' : 'px-4 py-3',
+    nested ? 'px-3 py-2' : 'px-4 py-2.5',
     isActive
-      ? animatedCompact ? 'text-on-primary' : 'bg-primary text-on-primary shadow-[0_8px_20px_rgba(74,48,32,0.16)]'
-      : animatedCompact ? 'text-on-surface-variant hover:text-primary' : 'text-on-surface-variant hover:bg-surface-container-low hover:text-primary',
+      ? animatedCompact ? 'text-on-primary' : 'bg-primary text-on-primary'
+      : animatedCompact ? 'text-on-surface-variant hover:text-primary' : 'text-on-surface-variant hover:bg-surface-container hover:text-primary',
   ].join(' ')
 }
 
@@ -24,8 +24,8 @@ function insetBackgroundClass(compact, active, group = false) {
       ? '-left-1.5 w-[3.25rem] rounded-tl-2xl rounded-bl-2xl rounded-br-2xl rounded-tr-md'
       : 'left-0 w-full rounded-xl',
     active
-      ? group ? 'bg-primary/10' : 'bg-primary shadow-[0_8px_20px_rgba(74,48,32,0.16)]'
-      : 'bg-transparent group-hover:bg-surface-container-low',
+      ? group ? 'bg-primary/[0.08]' : 'bg-primary'
+      : 'bg-transparent group-hover:bg-surface-container',
   ].join(' ')
 }
 
@@ -45,7 +45,7 @@ function NavItemLink({ item, nested = false, onNavigate, compact = false, animat
     >
       {({ isActive }) => <>
         {animatedCompact ? <span aria-hidden="true" className={insetBackgroundClass(compact, isActive)} /> : null}
-        <MaterialIcon name={item.icon} className={`relative z-10 shrink-0 transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 motion-reduce:transition-none ${animatedCompact && compact ? '-translate-x-[7px]' : 'translate-x-0'} ${nested ? 'text-[1.15rem]' : 'text-[1.25rem]'}`} />
+        <MaterialIcon name={item.icon} className={`relative z-10 shrink-0 transition-transform duration-300 ease-out motion-reduce:transition-none ${animatedCompact && compact ? '-translate-x-[7px]' : 'translate-x-0'} ${nested ? 'text-[1.15rem]' : 'text-[1.25rem]'}`} />
         {animatedCompact || !compact ? <span className={`relative z-10 ${animatedCompact ? animatedLabelClass(compact) : 'truncate'}`}>{item.label}</span> : null}
       </>}
     </NavLink>
@@ -64,17 +64,17 @@ function AccordionGroup({ section, open, onToggle, onNavigate, compact = false, 
         onClick={onToggle}
         aria-expanded={compact ? undefined : open}
         className={[
-          'group relative flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition-colors',
+          'group relative flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition-colors',
           compact && !animatedCompact ? '!justify-center !gap-0 !px-2' : '',
           showActive
-            ? animatedCompact ? 'text-primary' : 'bg-primary/10 text-primary'
-            : animatedCompact ? 'text-on-surface hover:text-primary' : 'text-on-surface hover:bg-surface-container-low hover:text-primary',
+            ? animatedCompact ? 'text-primary' : 'bg-primary/[0.08] text-primary'
+            : animatedCompact ? 'text-on-surface hover:text-primary' : 'text-on-surface hover:bg-surface-container hover:text-primary',
         ].join(' ')}
         title={compact ? section.label : undefined}
         aria-label={section.label}
       >
         {animatedCompact ? <span aria-hidden="true" className={insetBackgroundClass(compact, showActive, true)} /> : null}
-        <MaterialIcon name={section.icon} className={`relative z-10 shrink-0 text-[1.25rem] transition-transform duration-300 ease-out group-hover:-translate-y-0.5 group-hover:scale-110 motion-reduce:transition-none ${animatedCompact && compact ? '-translate-x-[7px]' : 'translate-x-0'}`} />
+        <MaterialIcon name={section.icon} className={`relative z-10 shrink-0 text-[1.25rem] transition-transform duration-300 ease-out motion-reduce:transition-none ${animatedCompact && compact ? '-translate-x-[7px]' : 'translate-x-0'}`} />
         {animatedCompact || !compact ? <span className={`relative z-10 flex-1 ${animatedCompact ? animatedLabelClass(compact) : 'min-w-0 truncate'}`}>{section.label}</span> : null}
         {animatedCompact || !compact ? <MaterialIcon
           name="expand_more"
@@ -93,7 +93,7 @@ function AccordionGroup({ section, open, onToggle, onNavigate, compact = false, 
         ].join(' ')}
       >
         <div className="overflow-hidden">
-          <div className="ml-3 space-y-0.5 border-l border-outline-variant/25 py-0.5 pl-3">
+          <div className="ml-[1.6rem] space-y-0.5 border-l border-line py-0.5 pl-2">
             {section.children.map((item) => (
               <NavItemLink key={item.to} item={item} nested onNavigate={onNavigate} />
             ))}
@@ -109,9 +109,9 @@ function LinkSection({ section, onNavigate, compact = false, animatedCompact = f
     <div className="space-y-1.5">
       {animatedCompact ? (
         <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${compact ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100 delay-100'}`}>
-          <p className="overflow-hidden px-4 text-[10px] font-semibold tracking-[0.14em] text-outline uppercase">{section.label}</p>
+          <p className="overflow-hidden px-4 text-xs font-medium text-outline">{section.label}</p>
         </div>
-      ) : !compact ? <p className="px-4 text-[10px] font-semibold tracking-[0.14em] text-outline uppercase">{section.label}</p> : null}
+      ) : !compact ? <p className="px-4 text-xs font-medium text-outline">{section.label}</p> : null}
       <NavItemLink item={section.item} onNavigate={onNavigate} compact={compact} animatedCompact={animatedCompact} />
     </div>
   )

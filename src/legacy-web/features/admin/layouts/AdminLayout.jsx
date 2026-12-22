@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NotificationsProvider } from '../../../context/NotificationsContext'
 import AnimatedOutlet from '../../../components/motion/AnimatedOutlet'
-import MaterialIcon from '../../../components/common/MaterialIcon'
+import IconButton from '../../../components/ui/IconButton'
 import { DEFAULT_THEME_COLOR, setThemeColor } from '../../../utils/themeColor'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminMobileBottomNav from '../mobile/AdminMobileBottomNav'
@@ -11,26 +11,21 @@ import NotificationBell from '../components/NotificationBell'
 import AdminAssistant from '../components/AdminAssistant'
 import { ADMIN_MOBILE_MORE_SECTIONS } from '../constants/adminNavItems'
 
-/** Trùng surface-container-lowest — status bar / header cùng màu trắng */
-const ADMIN_HEADER_THEME = '#ffffff'
+/** Gần màu topbar glass (trắng 74% trên nền kem) — status bar liền với header */
+const ADMIN_HEADER_THEME = '#fefdfb'
 
 function AdminMobileTopBar({ onOpenMenu }) {
+  // Màu glass nhưng KHÔNG backdrop-filter: blur biến header thành containing block cho popup
+  // position:fixed của NotificationBell (mobile) → popup lệch. Nội dung không cuộn dưới thanh này nên blur cũng vô ích.
   return (
-    <header className="admin-mobile-topbar flex items-center justify-between border-b border-outline-variant/20 bg-surface-container-lowest px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] lg:hidden">
+    <header className="admin-mobile-topbar flex items-center justify-between border-b border-line bg-white/75 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] lg:hidden">
       <div className="flex min-w-0 items-center gap-2">
         <BrandLogo size="xs" />
-        <p className="font-display truncate text-base leading-none text-primary">QOA Florist</p>
+        <p className="font-display truncate text-[15px] leading-none text-primary">QOA Florist</p>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         <NotificationBell mobile />
-        <button
-          type="button"
-          onClick={onOpenMenu}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary"
-          aria-label="Mở menu thêm"
-        >
-          <MaterialIcon name="menu" className="text-[1.35rem]" />
-        </button>
+        <IconButton icon="menu" label="Mở menu thêm" onClick={onOpenMenu} />
       </div>
     </header>
   )
@@ -68,7 +63,7 @@ function AdminLayout() {
 
   return (
     <NotificationsProvider>
-      <div className="mist-bg flex h-dvh overflow-hidden overscroll-none">
+      <div className="flex h-dvh overflow-hidden overscroll-none bg-background">
         <AdminSidebar />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

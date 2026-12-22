@@ -3,6 +3,13 @@
  * type: 'link' = 1 mục, click chuyển trang (không dropdown)
  * type: 'group' = click tên nhóm để xổ menu con
  */
+/** Sổ đơn theo tháng (dạng bảng giống Google Sheet). Route/page do agent khác thêm. */
+export const ADMIN_LEDGER_ITEM = {
+  to: '/admin/ledger',
+  label: 'Sổ đơn tháng',
+  icon: 'table_view',
+}
+
 export const ADMIN_SIDEBAR_SECTIONS = [
   {
     id: 'overview',
@@ -55,6 +62,7 @@ export const ADMIN_SIDEBAR_SECTIONS = [
         label: 'Quản lý đơn',
         icon: 'receipt_long',
       },
+      ADMIN_LEDGER_ITEM,
       {
         to: '/admin/orders/trash',
         label: 'Đơn đã xóa',
@@ -160,7 +168,7 @@ export const ADMIN_MOBILE_TABS = [
     icon: 'storefront',
     to: '/admin/manage',
     defaultTo: '/admin/manage',
-    matchPrefixes: ['/admin/manage', '/admin/orders', '/admin/calendar', '/admin/orders/trash'],
+    matchPrefixes: ['/admin/manage', '/admin/orders', '/admin/calendar', '/admin/orders/trash', '/admin/ledger'],
   },
   {
     id: 'catalog',
@@ -174,9 +182,12 @@ export const ADMIN_MOBILE_TABS = [
 ]
 
 /** Mục phụ trong menu góc phải (không nằm 4 tab) */
-export const ADMIN_MOBILE_MORE_SECTIONS = ADMIN_SIDEBAR_SECTIONS.filter(
-  (section) => section.id === 'finance' || section.id === 'system',
-)
+export const ADMIN_MOBILE_MORE_SECTIONS = [
+  { id: 'ledger', label: 'Bán hàng', type: 'link', item: ADMIN_LEDGER_ITEM },
+  ...ADMIN_SIDEBAR_SECTIONS.filter(
+    (section) => section.id === 'finance' || section.id === 'system',
+  ),
+]
 
 export function isAdminNavItemActive(pathname, item) {
   if (!item) return false

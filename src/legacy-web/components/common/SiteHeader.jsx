@@ -181,11 +181,12 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
     : 'text-on-surface-variant hover:text-primary'
   const activeClass = isHero ? 'text-primary md:text-white' : 'text-primary'
   const underlineClass = isHero ? 'bg-primary md:bg-white' : 'bg-primary'
+  // Trên ảnh hero (desktop): glass tối để chữ trắng đọc được; còn lại glass sáng chuẩn
   const barClass = isHero
-    ? 'border-outline-variant/25 bg-surface/80 backdrop-blur-2xl md:border-white/20 md:bg-black/20 md:shadow-[0_12px_40px_rgba(74,48,32,0.08)] md:backdrop-blur-xl'
-    : 'border-outline-variant/25 bg-surface/80 shadow-none backdrop-blur-2xl md:border-white/55 md:bg-surface/70 md:shadow-[0_12px_40px_rgba(74,48,32,0.08)]'
+    ? 'glass-chrome md:border-white/20 md:bg-black/25 md:shadow-pop'
+    : 'glass-chrome md:shadow-pop'
   const menuBtnClass = isHero ? 'text-primary md:text-white' : 'text-primary'
-  const mobilePanelClass = 'border-outline-variant/25 bg-surface/90 backdrop-blur-2xl'
+  const mobilePanelClass = 'glass-popover'
   const mobileInactive = 'text-on-surface-variant'
   const mobileActive = 'text-primary'
   const mobileBar = 'bg-primary'
@@ -212,7 +213,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
         <div ref={mobileMenuRef} className="pointer-events-auto w-full md:mx-auto md:max-w-7xl">
           <nav
             className={[
-              'w-full border-b md:overflow-hidden md:rounded-[2.5rem] md:border',
+              'w-full border-b md:overflow-hidden md:rounded-full md:border',
               barClass,
             ].join(' ')}
           >
@@ -242,7 +243,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
                         data-nav-id={item.id}
                         aria-current={isActive ? 'true' : undefined}
                         className={[
-                          'label-caps relative px-3 py-2 transition-colors duration-200',
+                          'relative px-3 py-2 text-sm font-medium transition-colors duration-200',
                           isActive ? activeClass : inactiveClass,
                         ].join(' ')}
                         onClick={() => handleNav(item)}
@@ -265,7 +266,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
                 <button
                   type="button"
                   className={[
-                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full lg:hidden',
+                    '-my-1 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full lg:hidden',
                     menuBtnClass,
                   ].join(' ')}
                   aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
@@ -289,7 +290,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18, ease: 'easeOut' }}
-                className={['w-full border-b md:mt-2 md:overflow-hidden md:rounded-3xl md:border lg:hidden', mobilePanelClass].join(' ')}
+                className={['w-full border-b md:mt-2 md:overflow-hidden md:rounded-2xl md:border lg:hidden', mobilePanelClass].join(' ')}
               >
                 <div className="mx-auto flex max-w-7xl flex-col gap-0.5 px-3 py-2">
                   {SITE_NAV_ITEMS.map((item) => {
@@ -300,7 +301,7 @@ function SiteHeader({ variant = 'page', activeId, scrollSections = [] }) {
                         type="button"
                         aria-current={isActive ? 'true' : undefined}
                         className={[
-                          'label-caps relative rounded-xl px-3 py-2.5 text-left transition-colors duration-200',
+                          'relative rounded-xl px-3 py-3 text-left text-[15px] font-medium transition-colors duration-200',
                           isActive ? mobileActive : mobileInactive,
                         ].join(' ')}
                         onClick={() => handleNav(item)}

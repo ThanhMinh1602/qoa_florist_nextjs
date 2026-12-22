@@ -39,10 +39,10 @@ function AdminMobileDrawer({ isOpen, onClose, sections = ADMIN_MOBILE_MORE_SECTI
           />
 
           <motion.aside
-            className="absolute inset-y-0 right-0 flex w-[min(100vw-4rem,20rem)] flex-col border-l border-white/55 bg-surface-container-lowest/95 shadow-[0_12px_40px_rgba(74,48,32,0.12)] backdrop-blur-[28px]"
+            className="glass-popover absolute inset-y-0 right-0 flex w-[min(100vw-4rem,20rem)] flex-col pt-[env(safe-area-inset-top)]"
             {...drawerEnter}
           >
-            <div className="flex items-center justify-between border-b border-outline-variant/20 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <BrandLogo size="sm" />
                 <p className="font-display truncate text-lg leading-none text-primary">QOA Florist</p>
@@ -57,22 +57,22 @@ function AdminMobileDrawer({ isOpen, onClose, sections = ADMIN_MOBILE_MORE_SECTI
               </button>
             </div>
 
-            <div className="border-b border-outline-variant/15 px-4 py-4">
+            <div className="border-b border-line px-4 py-3">
               {username ? (
                 <p className="text-xs text-on-surface-variant">
                   Đăng nhập: <span className="font-medium text-on-surface">{username}</span>
                 </p>
               ) : null}
-              <p className="mt-1 text-[11px] text-outline">Sổ quỹ & cài đặt hệ thống</p>
+              <p className="mt-0.5 text-xs text-outline">Sổ đơn, sổ quỹ & cài đặt hệ thống</p>
             </div>
 
             <AdminNavMenu onNavigate={onClose} sections={sections} className="min-h-0" />
 
-            <div className="border-t border-outline-variant/20 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="border-t border-line p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-outline-variant/40 px-4 py-3 text-sm font-medium text-on-surface-variant transition-colors hover:border-primary/30 hover:bg-surface-container-low hover:text-primary"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line-strong text-sm font-medium text-on-surface-variant transition-colors hover:border-danger/30 hover:bg-danger-soft hover:text-danger"
               >
                 <MaterialIcon name="logout" className="text-[1.15rem]" />
                 Đăng xuất

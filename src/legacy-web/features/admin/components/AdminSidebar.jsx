@@ -30,13 +30,13 @@ function AdminSidebar() {
         onBlurCapture={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false)
         }}
-        className={`absolute inset-y-0 left-0 flex h-dvh flex-col overflow-hidden border-r border-white/55 bg-surface-container-lowest/95 backdrop-blur-xl transition-[width,box-shadow] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${expanded ? 'w-64 shadow-[12px_0_32px_rgba(74,48,32,0.16)]' : 'w-[4.5rem]'}`}
+        className={`absolute inset-y-0 left-0 glass-chrome flex h-dvh flex-col overflow-hidden border-r transition-[width,box-shadow] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${expanded ? 'w-64 shadow-[12px_0_40px_-12px_rgba(74,48,32,0.22)]' : 'w-[4.5rem]'}`}
       >
-        <div className="flex h-[5.25rem] w-64 shrink-0 items-center gap-3 border-b border-outline-variant/20 px-4 py-5">
+        <div className="flex h-[4.5rem] w-64 shrink-0 items-center gap-3 border-b border-line px-4">
           <div className={`transition-transform duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${expanded ? 'translate-x-0' : '-translate-x-1'}`}>
             <BrandLogo size="sm" />
           </div>
-          <p className={`font-display whitespace-nowrap text-xl leading-none text-primary transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'translate-x-0 opacity-100 delay-100' : '-translate-x-2 opacity-0'}`}>QOA Florist</p>
+          <p className={`font-display whitespace-nowrap text-lg leading-none text-primary transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'translate-x-0 opacity-100 delay-100' : '-translate-x-2 opacity-0'}`}>QOA Florist</p>
         </div>
 
         <AdminNavMenu compact={!expanded} animatedCompact className="w-64 shrink-0" />
@@ -46,21 +46,21 @@ function AdminSidebar() {
           className={`grid w-64 shrink-0 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100 delay-100' : 'pointer-events-none grid-rows-[0fr] opacity-0'}`}
         >
           <div className="overflow-hidden">
-            <div className="border-t border-outline-variant/20 p-4">
+            <div className="border-t border-line p-3">
               {username ? (
-                <div className="mb-3 rounded-2xl bg-surface-container-low px-3 py-3">
+                <div className="mb-2 rounded-xl bg-surface-container-low px-3 py-2.5">
                   <p className="truncate text-sm font-semibold text-on-surface">{username}</p>
-                  <p className="mt-0.5 text-xs text-on-surface-variant">Manager</p>
+                  <p className="mt-0.5 text-xs text-outline">Quản lý</p>
                 </div>
               ) : null}
               <button
                 type="button"
                 onClick={() => void handleLogout()}
                 tabIndex={expanded ? 0 : -1}
-                className="flex w-full items-center gap-3 rounded-xl border border-outline-variant/40 px-4 py-2.5 text-sm font-medium text-on-surface-variant transition-colors hover:border-primary/30 hover:bg-surface-container-low hover:text-primary"
+                className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface-variant transition-colors hover:bg-danger-soft hover:text-danger"
                 aria-label="Đăng xuất"
               >
-                <MaterialIcon name="logout" className="shrink-0 text-[1.15rem] transition-transform duration-300 hover:scale-110" />
+                <MaterialIcon name="logout" className="shrink-0 text-[1.15rem]" />
                 <span className="whitespace-nowrap">Đăng xuất</span>
               </button>
             </div>

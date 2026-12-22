@@ -70,7 +70,7 @@ function AdminFloatingMenu({ open, anchorRef, onClose, className = '', align = '
     <div
       ref={menuRef}
       role="menu"
-      className={`fixed z-[100] border bg-surface-container-lowest ${variant === 'picker' ? 'flex flex-col overflow-hidden rounded-2xl border-outline-variant/30 shadow-[0_18px_48px_rgba(57,39,27,0.18)]' : 'overflow-y-auto rounded-xl border-outline-variant/25 py-1 shadow-xl shadow-primary/10'} ${className}`}
+      className={`glass-popover fixed z-[100] ${variant === 'picker' ? 'flex flex-col overflow-hidden rounded-2xl' : 'overflow-y-auto rounded-xl py-1'} ${className}`}
       style={position || { visibility: 'hidden', ...(matchAnchorWidth ? { width: anchorRef.current?.getBoundingClientRect().width } : {}), ...(maxHeight ? { maxHeight } : {}) }}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
