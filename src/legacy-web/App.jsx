@@ -7,6 +7,7 @@ const CashbookPage = lazy(() => import('./features/admin/pages/CashbookPage'))
 const ChangePasswordPage = lazy(() => import('./features/admin/pages/ChangePasswordPage'))
 const CreateOrderPage = lazy(() => import('./features/admin/pages/CreateOrderPage'))
 const EditOrderPage = lazy(() => import('./features/admin/pages/EditOrderPage'))
+const LedgerPage = lazy(() => import('./features/admin/pages/LedgerPage'))
 const ImportOrdersPage = lazy(() => import('./features/admin/pages/ImportOrdersPage'))
 const OrderDetailPage = lazy(() => import('./features/admin/pages/OrderDetailPage'))
 const DeletedOrdersPage = lazy(() => import('./features/admin/pages/DeletedOrdersPage'))
@@ -67,6 +68,7 @@ function App() {
           <Route path="qr" element={<QrListPage />} />
           <Route path="manage" element={<AdminManagePage />} />
           <Route path="calendar" element={<AdminCalendarPage />} />
+          <Route path="ledger" element={<LedgerPage />} />
           <Route path="orders" element={<Navigate to="/admin/manage" replace />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="products/inventory" element={<InventoryOverviewPage />} />
