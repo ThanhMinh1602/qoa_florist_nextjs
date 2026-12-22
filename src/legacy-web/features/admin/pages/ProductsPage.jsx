@@ -128,7 +128,7 @@ function ProductCard({ product, index, selected, onToggle, onRestock, onToggleAc
       <label
         className={cx(
           'absolute left-2 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white/85 shadow-e1 backdrop-blur-sm transition-opacity duration-(--motion-fast)',
-          selected ? 'opacity-100' : 'max-lg:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100',
+          selected ? 'opacity-100' : 'opacity-0 [@media(hover:none)]:opacity-100 max-lg:opacity-100 lg:group-hover:opacity-100 lg:focus-within:opacity-100',
         )}
       >
         <input

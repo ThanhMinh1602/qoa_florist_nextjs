@@ -136,7 +136,7 @@ function DropdownMenu({ trigger, items, label, align = 'start', placement = 'bot
                         onPointerMove={() => !item.disabled && setActive(index)}
                         onClick={() => select(item)}
                         className={cx(
-                          'flex h-8 cursor-pointer select-none items-center gap-2 rounded-item px-2 text-body',
+                          'flex h-8 pointer-coarse:h-11 cursor-pointer select-none items-center gap-2 rounded-item px-2 text-body',
                           item.danger ? 'text-danger' : 'text-on-surface',
                           active === index && (item.danger ? 'bg-danger-soft' : 'bg-warm-100'),
                           item.disabled && 'cursor-not-allowed opacity-45',

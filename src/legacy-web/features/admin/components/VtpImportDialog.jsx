@@ -107,7 +107,7 @@ function VtpImportDialog({ open, onClose, onApplied }) {
               {mismatches.length ? ` · ${mismatches.length} lệch COD` : ''}
               {unmatched ? ` · ${unmatched} chưa có trên web` : ''}
             </p>
-            <Table dense maxHeight="55vh">
+            <Table dense maxHeight="55dvh">
               <thead>
                 <tr>
                   <Th>Mã vận đơn</Th>

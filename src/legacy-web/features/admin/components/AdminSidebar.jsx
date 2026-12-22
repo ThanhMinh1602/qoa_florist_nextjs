@@ -80,7 +80,7 @@ function AdminSidebar() {
   const { pathname } = useLocation()
   const { logout, username } = useAuth()
   const { confirm } = useDialog()
-  const [rail, setRail] = usePersistentState(RAIL_KEY, false)
+  const [rail, setRail] = usePersistentState(RAIL_KEY, typeof window !== 'undefined' && window.innerWidth < 1280) // iPad ngang (1024) mặc định rail
   const [collapsed, setCollapsed] = usePersistentState(COLLAPSED_KEY, [])
 
   // "[" thu gọn / mở sidebar (như Linear) — bỏ qua khi đang gõ

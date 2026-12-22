@@ -59,7 +59,7 @@ export function Input({ id: idProp, label, hint, error, required, icon, numeric 
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
             inputMode={numeric ? 'numeric' : undefined}
-            className={cx(CONTROL, borderClass(invalid), 'h-10 px-3', icon && 'pl-10', numeric && 'text-right tabular-nums', inputClassName)}
+            className={cx(CONTROL, borderClass(invalid), 'h-10 pointer-coarse:h-11 px-3', icon && 'pl-10', numeric && 'text-right tabular-nums', inputClassName)}
             {...props}
           />
         </div>
@@ -97,7 +97,7 @@ export function Select({ id: idProp, label, hint, error, required, options, plac
             required={required}
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
-            className={cx(CONTROL, borderClass(invalid), 'h-10 cursor-pointer appearance-none pl-3 pr-9', inputClassName)}
+            className={cx(CONTROL, borderClass(invalid), 'h-10 pointer-coarse:h-11 cursor-pointer appearance-none pl-3 pr-9', inputClassName)}
             {...props}
           >
             {placeholder ? <option value="">{placeholder}</option> : null}

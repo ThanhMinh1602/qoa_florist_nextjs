@@ -46,8 +46,8 @@ function Tabs({ items, value, onChange, variant = 'underline', label, className 
             className={cx(
               'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium transition-colors',
               segmented
-                ? cx('h-8 rounded-item px-3', selected ? 'bg-surface-container-lowest text-on-surface shadow-e1' : 'text-warm-600 hover:text-on-surface')
-                : cx('h-10 border-b-2 px-3', selected ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-primary'),
+                ? cx('h-8 pointer-coarse:h-10 rounded-item px-3', selected ? 'bg-surface-container-lowest text-on-surface shadow-e1' : 'text-warm-600 hover:text-on-surface')
+                : cx('h-10 pointer-coarse:h-11 border-b-2 px-3', selected ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-primary'),
             )}
           >
             {item.label}

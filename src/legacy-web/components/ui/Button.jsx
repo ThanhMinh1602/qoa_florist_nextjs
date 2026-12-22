@@ -11,8 +11,8 @@ const VARIANTS = {
 }
 
 const SIZES = {
-  sm: 'h-8 gap-1.5 rounded-lg px-3 text-[13px]',
-  md: 'h-10 gap-2 rounded-xl px-4 text-sm',
+  sm: 'h-8 pointer-coarse:h-10 gap-1.5 rounded-lg px-3 text-[13px]',
+  md: 'h-10 pointer-coarse:h-11 gap-2 rounded-xl px-4 text-sm',
   lg: 'h-12 gap-2 rounded-xl px-5 text-[15px]',
 }
 

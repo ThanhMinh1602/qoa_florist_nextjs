@@ -152,7 +152,7 @@ function CommandPalette({ open, onClose, items = [], sources = [], recentKey = '
   return createPortal(
     <AnimatePresence>
       {open ? (
-        <div className="fixed inset-0 z-[140] flex justify-center px-2 pt-2 font-ui sm:px-4 sm:pt-[12vh]">
+        <div className="fixed inset-0 z-[140] flex justify-center px-2 pt-2 font-ui sm:px-4 sm:pt-[12dvh]">
           <motion.div
             aria-hidden="true"
             className="absolute inset-0 bg-warm-900/25"

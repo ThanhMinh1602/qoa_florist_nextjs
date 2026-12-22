@@ -75,7 +75,7 @@ function KanbanCard({ item, index, fresh, dup, dragging, moving, menuItems, onPo
           label={`Chuyển đơn ${item.code}`}
           align="end"
           items={menuItems}
-          trigger={(props) => <IconButton icon="more_horiz" label="Chuyển cột" size="sm" className="h-7 w-7" {...props} onClick={(event) => { event.stopPropagation(); props.onClick?.(event) }} />}
+          trigger={(props) => <IconButton icon="more_horiz" label="Chuyển cột" size="sm" className="h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10" {...props} onClick={(event) => { event.stopPropagation(); props.onClick?.(event) }} />}
         />
       </div>
       <CardBody item={item} dup={dup} mismatch={mismatch} moving={moving} />

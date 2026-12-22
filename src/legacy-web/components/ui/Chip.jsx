@@ -52,7 +52,7 @@ export function FilterChip({ selected = false, icon, count, menu = false, classN
       type="button"
       aria-pressed={menu ? undefined : selected}
       className={cx(
-        'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-dense font-medium transition-colors duration-(--motion-fast)',
+        'inline-flex h-8 pointer-coarse:h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-dense font-medium transition-colors duration-(--motion-fast)',
         selected
           ? 'border-primary/35 bg-primary-fixed text-primary'
           : 'border-line-strong bg-surface-container-lowest text-warm-700 hover:border-warm-400 hover:text-on-surface',

@@ -362,7 +362,7 @@ function ImportOrdersPage() {
                 rowKey={(order) => `${activeSheetName}-${order.rowLabel}-${order.invoiceCode || order.customerName}`}
                 showControls={false}
                 defaultDensity="compact"
-                maxHeight="min(55vh, 32rem)"
+                maxHeight="min(55dvh, 32rem)"
                 empty={{ icon: 'table_view', title: 'Sheet này chưa có đơn' }}
               />
               <div className="flex flex-wrap items-center justify-between gap-2">

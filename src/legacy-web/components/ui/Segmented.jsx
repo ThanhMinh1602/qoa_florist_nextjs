@@ -5,8 +5,8 @@ import { springs } from '../../lib/motion'
 import { cx } from './cx'
 
 const SIZES = {
-  sm: { root: 'h-8 p-0.5', item: 'h-7 px-2.5 text-dense', radius: 'rounded-[8px]' },
-  md: { root: 'h-10 p-1', item: 'h-8 px-3 text-body', radius: 'rounded-item' },
+  sm: { root: 'h-8 pointer-coarse:h-10 p-0.5', item: 'h-7 pointer-coarse:h-9 px-2.5 text-dense', radius: 'rounded-[8px]' },
+  md: { root: 'h-10 pointer-coarse:h-11 p-1', item: 'h-8 pointer-coarse:h-9 px-3 text-body', radius: 'rounded-item' },
 }
 
 /**

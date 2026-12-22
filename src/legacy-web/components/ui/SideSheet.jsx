@@ -9,7 +9,7 @@ import IconButton from './IconButton'
 import { useFocusTrap } from './useFocusTrap'
 import { cx } from './cx'
 
-const WIDTHS = { sm: 'sm:w-[400px]', md: 'sm:w-[560px]', lg: 'sm:w-[760px]' }
+const WIDTHS = { sm: 'sm:w-[min(400px,55vw)]', md: 'sm:w-[min(560px,65vw)]', lg: 'sm:w-[min(760px,75vw)]' }
 
 /**
  * Ngăn kéo bên phải — xem/sửa nhanh mà không rời danh sách.
