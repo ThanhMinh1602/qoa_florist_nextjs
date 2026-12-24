@@ -37,7 +37,7 @@ function AccessoriesPage() {
   const [search, setSearch] = useState('')
   const [hiddenOnly, setHiddenOnly] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ name: '', price: '', active: true })
+  const [form, setForm] = useState({ name: '', price: '', cost: '', active: true })
   const [loadedFor, setLoadedFor] = useState(null)
   const [confirmState, setConfirmState] = useState(null)
   const lastTitle = useRef('Thêm phụ kiện')
@@ -49,7 +49,7 @@ function AccessoriesPage() {
   // Nạp form một lần mỗi khi mở sheet (không ghi đè khi danh sách tải lại nền).
   if (sheet.value && loadedFor !== sheet.value && (sheet.value === 'new' || editing)) {
     setLoadedFor(sheet.value)
-    setForm(editing ? { name: editing.name, price: editing.price, active: editing.active !== false } : { name: '', price: '', active: true })
+    setForm(editing ? { name: editing.name, price: editing.price, cost: editing.cost || '', active: editing.active !== false } : { name: '', price: '', cost: '', active: true })
   }
   if (!sheet.value && loadedFor !== null) setLoadedFor(null)
   if (sheet.value) lastTitle.current = editingId ? 'Sửa phụ kiện' : 'Thêm phụ kiện'
@@ -70,7 +70,7 @@ function AccessoriesPage() {
     if (duplicate) return toast.error('Trùng phụ kiện', { description: `Phụ kiện “${duplicate.name}” đã tồn tại.` })
     setBusy(true)
     try {
-      const payload = { name, price: Number(form.price), active: form.active }
+      const payload = { name, price: Number(form.price), cost: Number(form.cost) || 0, active: form.active }
       if (editingId) await updateAccessoryApi(editingId, payload)
       else await createAccessoryApi(payload)
       await refresh()
@@ -234,6 +234,10 @@ function AccessoriesPage() {
           <label className="block">
             <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">Giá bán</span>
             <MoneyInput value={form.price} onChange={(price) => setForm((old) => ({ ...old, price }))} placeholder="0" aria-label="Giá phụ kiện" className={`${fieldClass} text-right tabular-nums`} />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-medium text-on-surface-variant">Giá vốn</span>
+            <MoneyInput value={form.cost} onChange={(cost) => setForm((old) => ({ ...old, cost }))} placeholder="0" aria-label="Giá vốn phụ kiện" className={`${fieldClass} text-right tabular-nums`} />
           </label>
           <label className="flex min-h-11 items-center gap-3 text-sm text-on-surface">
             <input type="checkbox" className="h-5 w-5 accent-primary" checked={form.active} onChange={(event) => setForm((old) => ({ ...old, active: event.target.checked }))} />

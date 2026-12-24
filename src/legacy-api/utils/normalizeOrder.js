@@ -93,6 +93,7 @@ export function serializeOrder(doc) {
         name: String(item.name || '').trim(),
         amount: Number(item.amount) || 0,
         quantity: Math.max(1, Math.trunc(Number(item.quantity) || 1)),
+        cost: Math.max(0, Number(item.cost) || 0),
         ...(item.accessoryId ? { accessoryId: String(item.accessoryId) } : {}),
       }))
       : [],

@@ -19,6 +19,22 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    // Thiếu field (tài khoản cũ) được đọc như 'owner' qua normalizeRole; không backfill DB.
+    role: {
+      type: String,
+      enum: ['owner', 'manager', 'staff'],
+      default: 'owner',
+    },
+    displayName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    // false = bị khóa: không đăng nhập được, token cũ bị từ chối.
+    active: {
+      type: Boolean,
+      default: true,
+    },
   },
   {
     versionKey: false,

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 
-export const ORDER_EVENT_TYPES = ['created', 'status', 'shipping', 'payment', 'money', 'items', 'vtp', 'deleted', 'restored']
+export const ORDER_EVENT_TYPES = ['created', 'status', 'shipping', 'payment', 'money', 'items', 'vtp', 'deleted', 'restored', 'notify']
 
 /** Nhật ký thay đổi đơn (audit log). Ghi best-effort, không bao giờ làm hỏng request chính. */
 const orderEventSchema = new mongoose.Schema(

@@ -1,18 +1,19 @@
+import JsonLd from '../components/JsonLd'
 import LegacyEntry from '../components/LegacyEntry'
+import { homeMetadata, organizationJsonLd, websiteJsonLd } from '../lib/seo'
+import { facebookUrl, getSeoCopy } from '../services/seo'
 
-export const metadata = {
-  title: 'QOA Florist | Hoa handmade & thiệp QR',
-  description:
-    'Hoa handmade làm theo đơn, kèm thiệp QR có lời chúc riêng. Chọn hoa theo mức giá, đặt qua Messenger.',
-  openGraph: {
-    title: 'QOA Florist | Hoa handmade & thiệp QR',
-    description: 'Hoa handmade làm theo đơn, kèm thiệp QR có lời chúc riêng.',
-    images: ['/logo.jpg'],
-    locale: 'vi_VN',
-    type: 'website',
-  },
+export async function generateMetadata() {
+  return homeMetadata(await getSeoCopy())
 }
 
-export default function HomePage() {
-  return <LegacyEntry />
+export default async function HomePage() {
+  const copy = await getSeoCopy()
+  return (
+    <>
+      <JsonLd data={organizationJsonLd(copy, { facebookUrl: facebookUrl() })} />
+      <JsonLd data={websiteJsonLd(copy)} />
+      <LegacyEntry />
+    </>
+  )
 }

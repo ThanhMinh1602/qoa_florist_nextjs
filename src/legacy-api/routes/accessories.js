@@ -11,6 +11,7 @@ const serialize = (item) => ({
   id: item.id,
   name: item.name,
   price: item.price,
+  cost: item.cost || 0,
   active: item.active !== false,
   createdAt: item.createdAt?.toISOString?.() ?? item.createdAt,
 })
@@ -28,6 +29,11 @@ function parseFields(body, partial = false) {
     const price = Number(body.price)
     if (!Number.isSafeInteger(price) || price < 0) throw new Error('Giá phụ kiện phải là số tiền không âm.')
     fields.price = price
+  }
+  if (body?.cost !== undefined && body.cost !== '') {
+    const cost = Number(body.cost)
+    if (!Number.isSafeInteger(cost) || cost < 0) throw new Error('Giá vốn phụ kiện phải là số tiền không âm.')
+    fields.cost = cost
   }
   if (body?.active !== undefined) {
     if (typeof body.active !== 'boolean') throw new Error('Trạng thái phụ kiện không hợp lệ.')

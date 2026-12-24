@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+import { normalizeRole } from '../../lib/permissions.js'
 import { User } from '../models/User.js'
 import { logger } from '../utils/logger.js'
 
@@ -14,7 +15,7 @@ export function getJwtSecret() {
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d'
 
 export function signToken(user) {
-  return jwt.sign({ sub: user._id.toString(), username: user.username, tv: user.tokenVersion || 0 }, getJwtSecret(), {
+  return jwt.sign({ sub: user._id.toString(), username: user.username, role: normalizeRole(user.role), tv: user.tokenVersion || 0 }, getJwtSecret(), {
     expiresIn: JWT_EXPIRES_IN,
   })
 }
@@ -23,12 +24,15 @@ export function verifyToken(token) {
   return jwt.verify(token, getJwtSecret())
 }
 
-/** Token còn hiệu lực và chưa bị vô hiệu hóa bởi đổi mật khẩu (thiếu tv = 0). Ném lỗi nếu không. */
+/**
+ * Token còn hiệu lực, chưa bị thu hồi (tokenVersion) và tài khoản chưa bị khóa. Ném lỗi nếu không.
+ * Role lấy từ DB (không tin role trong JWT) → đổi vai trò có hiệu lực ngay.
+ */
 export async function verifyTokenCurrent(token) {
   const payload = verifyToken(token)
-  const user = await User.findById(payload.sub).select('tokenVersion').lean()
-  if (!user || (user.tokenVersion || 0) !== (payload.tv || 0)) throw new Error('Token đã bị thu hồi.')
-  return payload
+  const user = await User.findById(payload.sub).select('tokenVersion role active').lean()
+  if (!user || user.active === false || (user.tokenVersion || 0) !== (payload.tv || 0)) throw new Error('Token đã bị thu hồi.')
+  return { ...payload, role: normalizeRole(user.role) }
 }
 
 export async function findUserByUsername(username) {

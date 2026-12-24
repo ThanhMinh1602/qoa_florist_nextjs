@@ -18,6 +18,7 @@ const TYPE_META = {
   vtp: { icon: 'package_2', label: 'Viettel Post', tone: 'text-info' },
   deleted: { icon: 'delete', label: 'Xóa đơn', tone: 'text-danger' },
   restored: { icon: 'restore_from_trash', label: 'Khôi phục', tone: 'text-success' },
+  notify: { icon: 'sms', label: 'Tin nhắn khách', tone: 'text-info' },
 }
 
 function valueLabel(type, note, value) {

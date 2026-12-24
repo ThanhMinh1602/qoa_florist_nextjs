@@ -16,6 +16,8 @@ const productColorSchema = new mongoose.Schema(
     name: { type: String, default: '', trim: true },
     hex: { type: String, default: '#C4A484', trim: true },
     stock: { type: Number, default: 0 },
+    /** Giá vốn riêng của màu; 0 = dùng giá vốn SP */
+    costPrice: { type: Number, default: 0, min: 0 },
     images: { type: [productImageSchema], default: [] },
   },
   { _id: false },

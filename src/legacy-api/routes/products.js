@@ -215,6 +215,7 @@ function normalizeColors(colors, fallbackImages = [], productStock = 0) {
           (colorIndex === 0 ? 'Mặc định' : `Màu ${colorIndex + 1}`),
         hex: normalizeHexColor(color?.hex),
         stock: color?.stock,
+        costPrice: Math.max(0, Number(color?.costPrice) || 0),
         images,
       }
     })
@@ -385,7 +386,7 @@ router.get('/low-stock', async (req, res, next) => {
   }
 })
 
-/** Sửa hàng loạt: bật/tắt bán, thêm vào danh mục, đặt giá bán. */
+/** Sửa hàng loạt: bật/tắt bán, thêm vào danh mục, đặt giá bán, đặt giá vốn. */
 router.post('/bulk-update', async (req, res, next) => {
   try {
     const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))]
@@ -398,6 +399,11 @@ router.post('/bulk-update', async (req, res, next) => {
       const price = Number(input.sellPrice)
       if (!Number.isFinite(price) || price < 0) return res.status(400).json({ success: false, message: 'Giá bán không hợp lệ.' })
       $set.sellPrice = price
+    }
+    if (input.costPrice !== undefined && input.costPrice !== '') {
+      const cost = Number(input.costPrice)
+      if (!Number.isFinite(cost) || cost < 0) return res.status(400).json({ success: false, message: 'Giá vốn không hợp lệ.' })
+      $set.costPrice = cost
     }
     if (input.categoryId) {
       const categoryId = String(input.categoryId).trim()

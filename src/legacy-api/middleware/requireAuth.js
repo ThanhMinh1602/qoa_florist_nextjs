@@ -1,3 +1,4 @@
+import { can } from '../../lib/permissions.js'
 import { verifyTokenCurrent } from '../services/authService.js'
 
 export async function requireAuth(req, res, next) {
@@ -27,4 +28,15 @@ export async function getOptionalUser(req) {
   } catch {
     return null
   }
+}
+
+/** Cổng quyền thuần (không I/O): req.user.role đã được requireAuth điền từ DB. */
+export function permissionGate(permission, req, res, next) {
+  if (can(req.user?.role, permission)) return next()
+  return res.status(403).json({ success: false, message: 'Bạn không có quyền thực hiện thao tác này.' })
+}
+
+/** requireAuth + kiểm tra quyền. Dùng thay requireAuth cho route nhạy cảm. */
+export function requirePermission(permission) {
+  return (req, res, next) => requireAuth(req, res, () => permissionGate(permission, req, res, next))
 }

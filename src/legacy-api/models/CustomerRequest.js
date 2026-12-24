@@ -159,6 +159,8 @@ const customerRequestSchema = new mongoose.Schema(
         amount: { type: Number, required: true, min: 0 },
         quantity: { type: Number, default: 1, min: 1 },
         accessoryId: { type: String, default: '' },
+        /** Giá vốn / 1 phụ kiện, chụp lúc tạo đơn */
+        cost: { type: Number, default: 0, min: 0 },
         _id: false,
       }],
       default: [],

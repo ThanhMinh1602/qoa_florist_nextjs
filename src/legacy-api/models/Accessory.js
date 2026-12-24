@@ -5,6 +5,8 @@ const accessorySchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   nameKey: { type: String, required: true, unique: true },
   price: { type: Number, required: true, min: 0 },
+  /** Giá vốn phụ kiện (0 = chưa nhập) */
+  cost: { type: Number, default: 0, min: 0 },
   active: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now },
 }, { versionKey: false })
